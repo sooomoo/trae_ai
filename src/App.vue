@@ -18,7 +18,6 @@ onMounted(() => {
   // Initialize canvas
   canvas.init({
     dpr: window.devicePixelRatio,
-    font: '16px Arial',
     width: 1100,
     height: 800
   });
@@ -73,7 +72,6 @@ function createElements() {
     left: 120,
     top: 80,
     text: 'Hello Canvas Library!',
-    font: '24px Arial',
     fill: '#ffffff',
     maxWidth: 180
   });
@@ -112,7 +110,6 @@ function createElements() {
     left: 100,
     top: 380,
     text: 'Flex Layout Demo',
-    font: '18px Arial Bold',
     fill: '#2c3e50'
   });
   canvas.addElement(flexSectionTitle);
@@ -200,7 +197,6 @@ function createElements() {
     left: 800,
     top: 100,
     text: 'Relative Layout Demo',
-    font: '18px Arial Bold',
     fill: '#2c3e50'
   });
   canvas.addElement(relativeSectionTitle);
@@ -255,7 +251,6 @@ function createElements() {
     left: 30,
     top: 80,
     text: 'Item 1',
-    font: '14px Arial',
     fill: '#ffffff'
   });
   canvas.addElement(relativeText1, relativeContainer.id);
@@ -264,7 +259,6 @@ function createElements() {
     left: 130,
     top: 100,
     text: 'Item 2',
-    font: '14px Arial',
     fill: '#ffffff'
   });
   canvas.addElement(relativeText2, relativeContainer.id);
@@ -273,7 +267,6 @@ function createElements() {
     left: 230,
     top: 120,
     text: 'Item 3',
-    font: '14px Arial',
     fill: '#ffffff'
   });
   canvas.addElement(relativeText3, relativeContainer.id);
@@ -322,7 +315,7 @@ function startAnimation() {
 
 <style scoped>
 .app {
-  font-family: Arial, sans-serif;
+  font: 18px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   max-width: 1000px;
   margin: 0 auto;
   padding: 20px;

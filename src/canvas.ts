@@ -71,6 +71,17 @@ export class Canvas {
     const dpr = options.dpr || window.devicePixelRatio;
     const width = options.width || this.canvas.width;
     const height = options.height || this.canvas.height;
+    
+    // Get default font from canvas parent element if not provided
+    let defaultFont = options.font;
+    if (!defaultFont && this.canvas.parentElement) {
+      const computedStyle = getComputedStyle(this.canvas.parentElement);
+      defaultFont = computedStyle.font;
+    }
+    // Fallback to a default font if we couldn't get one
+    if (!defaultFont) {
+      defaultFont = '16px Arial';
+    }
 
     // Create offscreen canvas
     this.offscreenCanvas = this.canvas.transferControlToOffscreen();
@@ -81,7 +92,7 @@ export class Canvas {
       canvas: this.offscreenCanvas,
       options: {
         dpr,
-        font: options.font,
+        font: defaultFont,
         width,
         height
       }
@@ -422,7 +433,7 @@ export namespace Elements {
     left: number;
     top: number;
     text: string;
-    font: string;
+    font?: string;
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
