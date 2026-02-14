@@ -1,0 +1,72 @@
+import type { Element } from './canvas.share';
+
+/**
+ * Renderer interface for canvas rendering
+ * All renderers must implement these methods
+ */
+export interface Renderer {
+  /**
+   * Initialize the renderer
+   * @param canvas The canvas element to render to
+   * @param options Initialization options
+   */
+  init(canvas: OffscreenCanvas, options: RendererInitOptions): void;
+
+  /**
+   * Clear the canvas
+   */
+  clear(): void;
+
+  /**
+   * Render elements to the canvas
+   * @param elements Flat array of elements obtained through DFS traversal of UI tree
+   * The first element is the root node, and the last element is the rightmost node of the tallest subtree
+   */
+  render(elements: Element[]): void;
+
+  /**
+   * Resize the canvas
+   * @param width New width
+   * @param height New height
+   */
+  resize(width: number, height: number): void;
+
+  /**
+   * Destroy the renderer and clean up resources
+   */
+  destroy(): void;
+}
+
+/**
+ * Renderer initialization options
+ */
+export interface RendererInitOptions {
+  /**
+   * Device pixel ratio
+   */
+  dpr: number;
+  /**
+   * Default font
+   */
+  font?: string;
+  /**
+   * Initial width
+   */
+  width: number;
+  /**
+   * Initial height
+   */
+  height: number;
+}
+
+/**
+ * Renderer factory function type
+ */
+export type RendererFactory = (type: RendererType) => Renderer;
+
+/**
+ * Renderer types
+ */
+export enum RendererType {
+  TWO_D = '2d'
+}
