@@ -12,6 +12,7 @@ export class Renderer2D implements Renderer {
   private width: number = 0;
   private height: number = 0;
   private defaultFont: string = '16px Arial';
+  private textWrapCache: Map<string, string[]> = new Map();
 
   /**
    * Initialize the renderer
@@ -23,6 +24,8 @@ export class Renderer2D implements Renderer {
     this.defaultFont = options.font || this.defaultFont;
     this.width = options.width;
     this.height = options.height;
+    this.ctx.textRendering = 'optimizeLegibility';
+    this.ctx.textBaseline = 'top';
 
     // Set canvas size with dpr and apply scaling
     this.resize(options.width, options.height);
@@ -43,9 +46,11 @@ export class Renderer2D implements Renderer {
    * Render elements to the canvas
    */
   render(elements: Element[]): void {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.canvas) return;
 
-    this.clear();
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); // Reset transform
+    // this.ctx.scale(this.dpr, this.dpr);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     // Render each element - dpr scaling is already applied
     // Worker has already calculated absolute coordinates
@@ -60,16 +65,16 @@ export class Renderer2D implements Renderer {
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    
+
     if (this.canvas) {
       this.canvas.width = width * this.dpr;
       this.canvas.height = height * this.dpr;
     }
-    
+
     // Re-apply dpr scaling after resize
     if (this.ctx) {
-      this.ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset first
-      this.ctx.scale(this.dpr, this.dpr); // Re-apply scaling
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); // Reset transform
+      // this.ctx.scale(this.dpr, this.dpr); // Re-apply scaling
     }
   }
 
@@ -88,8 +93,8 @@ export class Renderer2D implements Renderer {
     if (!this.ctx) return;
 
     // Apply common style properties
-    this.ctx.save();
-    
+    // this.ctx.save();
+
     if (element.opacity !== undefined) {
       this.ctx.globalAlpha = element.opacity;
     }
@@ -110,7 +115,7 @@ export class Renderer2D implements Renderer {
         break;
     }
 
-    this.ctx.restore();
+    // this.ctx.restore();
   }
 
   /**
@@ -123,24 +128,12 @@ export class Renderer2D implements Renderer {
     const height = element.height;
     const borderRadius = element.borderRadius || 0;
 
-    // Begin path
+    // Begin path - necessary for rect and roundRect
     this.ctx.beginPath();
 
     // Handle border radius
-    if (typeof borderRadius === 'number') {
-      const radius = Math.min(borderRadius, width / 2, height / 2);
-      if (typeof this.ctx.roundRect === 'function') {
-        this.ctx.roundRect(left, top, width, height, radius);
-      } else {
-        this.drawRoundRectFallback(left, top, width, height, radius);
-      }
-    } else if (Array.isArray(borderRadius)) {
-      if (typeof this.ctx.roundRect === 'function') {
-        this.ctx.roundRect(left, top, width, height, borderRadius);
-      } else {
-        const radius = Math.min(Number(borderRadius[0] || 0), width / 2, height / 2);
-        this.drawRoundRectFallback(left, top, width, height, radius);
-      }
+    if (borderRadius) {
+      this.ctx.roundRect(left, top, width, height, borderRadius);
     } else {
       this.ctx.rect(left, top, width, height);
     }
@@ -157,25 +150,6 @@ export class Renderer2D implements Renderer {
       this.ctx.lineWidth = element.strokeWidth;
       this.ctx.stroke();
     }
-  }
-
-  /**
-   * Fallback for roundRect
-   */
-  private drawRoundRectFallback(x: number, y: number, width: number, height: number, radius: number): void {
-    if (!this.ctx) return;
-
-    // Draw rounded rectangle using arcs
-    this.ctx.moveTo(x + radius, y);
-    this.ctx.lineTo(x + width - radius, y);
-    this.ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-    this.ctx.lineTo(x + width, y + height - radius);
-    this.ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-    this.ctx.lineTo(x + radius, y + height);
-    this.ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-    this.ctx.lineTo(x, y + radius);
-    this.ctx.quadraticCurveTo(x, y, x + radius, y);
-    this.ctx.closePath();
   }
 
   /**
@@ -233,12 +207,19 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Render a line
+   * Render a line using Path2D
    */
   private renderLine(element: LineElement, left: number, top: number): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
     const points = element.points;
+    const path = new Path2D();
+
+    // Build path
+    path.moveTo(left + points[0][0], top + points[0][1]);
+    for (let i = 1; i < points.length; i++) {
+      path.lineTo(left + points[i][0], top + points[i][1]);
+    }
 
     // Set line properties
     if (element.stroke) {
@@ -254,53 +235,34 @@ export class Renderer2D implements Renderer {
       this.ctx.lineJoin = element.lineJoin;
     }
 
-    // Begin path
-    this.ctx.beginPath();
-    this.ctx.moveTo(left + points[0][0], top + points[0][1]);
-
-    // Draw line segments
-    for (let i = 1; i < points.length; i++) {
-      this.ctx.lineTo(left + points[i][0], top + points[i][1]);
-    }
-
     // Stroke
-    this.ctx.stroke();
+    this.ctx.stroke(path);
   }
 
   /**
-   * Render a path
+   * Render a path using Path2D
    */
   private renderPath(element: PathElement, left: number, top: number): void {
     if (!this.ctx || !element.commands || element.commands.length === 0) return;
 
-    // Set path properties
-    if (element.fill) {
-      this.ctx.fillStyle = element.fill;
-    }
-    if (element.stroke && element.strokeWidth) {
-      this.ctx.strokeStyle = element.stroke;
-      this.ctx.lineWidth = element.strokeWidth;
-    }
+    const path = new Path2D();
 
-    // Begin path
-    this.ctx.beginPath();
-
-    // Process path commands
+    // Build path
     for (const command of element.commands) {
       switch (command.type) {
         case 'moveTo':
           if (command.params.length >= 2) {
-            this.ctx.moveTo(left + command.params[0], top + command.params[1]);
+            path.moveTo(left + command.params[0], top + command.params[1]);
           }
           break;
         case 'lineTo':
           if (command.params.length >= 2) {
-            this.ctx.lineTo(left + command.params[0], top + command.params[1]);
+            path.lineTo(left + command.params[0], top + command.params[1]);
           }
           break;
         case 'quadraticCurveTo':
           if (command.params.length >= 4) {
-            this.ctx.quadraticCurveTo(
+            path.quadraticCurveTo(
               left + command.params[0], top + command.params[1],
               left + command.params[2], top + command.params[3]
             );
@@ -308,7 +270,7 @@ export class Renderer2D implements Renderer {
           break;
         case 'bezierCurveTo':
           if (command.params.length >= 6) {
-            this.ctx.bezierCurveTo(
+            path.bezierCurveTo(
               left + command.params[0], top + command.params[1],
               left + command.params[2], top + command.params[3],
               left + command.params[4], top + command.params[5]
@@ -317,7 +279,7 @@ export class Renderer2D implements Renderer {
           break;
         case 'arc':
           if (command.params.length >= 5) {
-            this.ctx.arc(
+            path.arc(
               left + command.params[0], top + command.params[1],
               command.params[2],
               command.params[3],
@@ -328,7 +290,7 @@ export class Renderer2D implements Renderer {
           break;
         case 'arcTo':
           if (command.params.length >= 5) {
-            this.ctx.arcTo(
+            path.arcTo(
               left + command.params[0], top + command.params[1],
               left + command.params[2], top + command.params[3],
               command.params[4]
@@ -340,17 +302,19 @@ export class Renderer2D implements Renderer {
 
     // Close path if needed
     if (element.closed) {
-      this.ctx.closePath();
+      path.closePath();
     }
 
-    // Fill
+    // Set path properties
     if (element.fill) {
-      this.ctx.fill();
+      this.ctx.fillStyle = element.fill;
+      this.ctx.fill(path);
     }
 
-    // Stroke
     if (element.stroke && element.strokeWidth) {
-      this.ctx.stroke();
+      this.ctx.strokeStyle = element.stroke;
+      this.ctx.lineWidth = element.strokeWidth;
+      this.ctx.stroke(path);
     }
   }
 
@@ -359,6 +323,13 @@ export class Renderer2D implements Renderer {
    */
   private wrapText(text: string, font: string, maxWidth: number): string[] {
     if (!this.ctx) return [text];
+
+    const cacheKey = `${text}|${font}|${maxWidth}`;
+    const cachedLines = this.textWrapCache.get(cacheKey);
+    
+    if (cachedLines) {
+      return cachedLines;
+    }
 
     const originalFont = this.ctx.font;
     this.ctx.font = font;
@@ -382,6 +353,8 @@ export class Renderer2D implements Renderer {
 
     lines.push(currentLine);
     this.ctx.font = originalFont;
+
+    this.textWrapCache.set(cacheKey, lines);
 
     return lines;
   }

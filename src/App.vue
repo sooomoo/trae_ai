@@ -287,15 +287,15 @@ function createElements() {
   });
   canvas.addElement(stressContainer);
 
-  // Create 1000 rectangles arranged in grid
-  const cols = 40;
-  const rows = 25;
-  const rectWidth = 20;
-  const rectHeight = 20;
+  // Create 2000 rectangles arranged in grid
+  const cols = 50;
+  const rows = 40;
+  const rectWidth = 16;
+  const rectHeight = 16;
   const spacingX = 2;
   const spacingY = 2;
-  const startX = 50;
-  const startY = 50;
+  const startX = 30;
+  const startY = 30;
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -310,7 +310,7 @@ function createElements() {
         width: rectWidth,
         height: rectHeight,
         fill: `hsl(${hue}, 80%, 60%)`,
-        borderRadius: 2
+        // borderRadius: 2
       });
       
       canvas.addElement(stressRect, stressContainer.id);
@@ -338,13 +338,13 @@ function startAnimation() {
   }, 1500);
 
   // ============ Stress Test Animation ============
-  const cols = 40;
-  const rows = 25;
-  const rectWidth = 20;
-  const rectHeight = 20;
+  const cols = 50;
+  const rows = 40;
+  const rectWidth = 16;
+  const rectHeight = 16;
   const spacingY = 2;
-  const startY = 50;
-  const bounceOffset = 50;
+  const startY = 30;
+  const bounceOffset = 40;
   let stressTestDirection = 1;
 
   function startStressTestAnimation() {
