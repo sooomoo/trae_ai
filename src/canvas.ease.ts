@@ -138,6 +138,18 @@ export class EaseInOutExpo extends BaseEasing {
   }
 }
 
+// Elastic easing (橡皮筋效果)
+export class EaseOutElastic extends BaseEasing {
+  constructor() {
+    super((t) => {
+      if (t === 0) return 0;
+      if (t === 1) return 1;
+      const c4 = (2 * Math.PI) / 3;
+      return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1;
+    });
+  }
+}
+
 // Easing function registry
 export const easingFunctions = {
   linear: new LinearEasing(),
@@ -152,7 +164,8 @@ export const easingFunctions = {
   easeInOutCubic: new EaseInOutCubic(),
   easeInExpo: new EaseInExpo(),
   easeOutExpo: new EaseOutExpo(),
-  easeInOutExpo: new EaseInOutExpo()
+  easeInOutExpo: new EaseInOutExpo(),
+  easeOutElastic: new EaseOutElastic()
 };
 
 // Get easing function by name

@@ -40,6 +40,8 @@ onUnmounted(() => {
   }
 });
 
+const stressTestElementIds: string[] = [];
+
 function createElements() {
   if (!canvas) return;
 
@@ -270,6 +272,51 @@ function createElements() {
     fill: '#ffffff'
   });
   canvas.addElement(relativeText3, relativeContainer.id);
+
+  // ============ Stress Test Section ============
+  const stressContainer = Elements.createRect({
+    id: 'stressContainer',
+    left: 0,
+    top: 0,
+    width: 1100,
+    height: 800,
+    fill: 'transparent',
+    layout: 'relative',
+    layoutOptions: Layout.relative(),
+    children: []
+  });
+  canvas.addElement(stressContainer);
+
+  // Create 1000 rectangles arranged in grid
+  const cols = 40;
+  const rows = 25;
+  const rectWidth = 20;
+  const rectHeight = 20;
+  const spacingX = 2;
+  const spacingY = 2;
+  const startX = 50;
+  const startY = 50;
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const left = startX + col * (rectWidth + spacingX);
+      const top = startY + row * (rectHeight + spacingY);
+      const hue = (col + row) * 10;
+      
+      const stressRect = Elements.createRect({
+        id: `stressRect_${row}_${col}`,
+        left,
+        top,
+        width: rectWidth,
+        height: rectHeight,
+        fill: `hsl(${hue}, 80%, 60%)`,
+        borderRadius: 2
+      });
+      
+      canvas.addElement(stressRect, stressContainer.id);
+      stressTestElementIds.push(stressRect.id);
+    }
+  }
 }
 
 function startAnimation() {
@@ -289,6 +336,38 @@ function startAnimation() {
     canvas.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
     relativeItemDirection = relativeItemDirection === 1 ? -1 : 1;
   }, 1500);
+
+  // ============ Stress Test Animation ============
+  const cols = 40;
+  const rows = 25;
+  const rectWidth = 20;
+  const rectHeight = 20;
+  const spacingY = 2;
+  const startY = 50;
+  const bounceOffset = 50;
+  let stressTestDirection = 1;
+
+  function startStressTestAnimation() {
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const index = row * cols + col;
+        const originalTop = startY + row * (rectHeight + spacingY);
+        const fromTop = stressTestDirection === 1 ? originalTop : originalTop + bounceOffset;
+        const toTop = stressTestDirection === 1 ? originalTop + bounceOffset : originalTop;
+        const delay = (row + col) * 20;
+
+        setTimeout(() => {
+          canvas.animate(`stressRect_${row}_${col}`, 'top', fromTop, toTop, 2000, 'easeOutElastic');
+        }, delay);
+      }
+    }
+
+    stressTestDirection = stressTestDirection === 1 ? -1 : 1;
+    setTimeout(startStressTestAnimation, 3000);
+  }
+
+  // Start stress test after a short delay
+  setTimeout(startStressTestAnimation, 500);
 }
 </script>
 

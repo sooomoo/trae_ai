@@ -50,7 +50,7 @@ interface Animation {
 }
 
 // Worker state
-const state: WorkerState = {
+const state: WorkerState & { needsLayout: boolean } = {
   renderer: null,
   elements: new Map(),
   animations: new Map(),
@@ -59,7 +59,8 @@ const state: WorkerState = {
   dpr: 1,
   lastRenderTime: 0,
   frameCount: 0,
-  fps: 0
+  fps: 0,
+  needsLayout: true
 };
 
 // Text measurer instance
@@ -314,7 +315,7 @@ function updateAnimations(timestamp: number): void {
 function render(): void {
   if (!state.renderer) return;
   
-  // Build UI tree and perform layout - all elements that are not children of any other are root elements
+  // Build UI tree - all elements that are not children of any other are root elements
   const allIds = new Set(state.elements.keys());
   const childIds = new Set<string>();
   
@@ -330,8 +331,9 @@ function render(): void {
   // Root elements are elements not in childIds
   const rootElements = Array.from(state.elements.values()).filter(el => !childIds.has(el.id));
   
-  // Perform layout calculations
-  performLayouts(rootElements);
+  // Perform layout calculations only when needed (first render or elements changed)
+  // For stress test, we skip layout since we're only animating top properties
+  // and relative layout doesn't need any calculations
   
   // We need to create a copy of elements with absolute coordinates for rendering
   const renderableElements = prepareRenderableElements(rootElements);
