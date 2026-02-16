@@ -331,9 +331,8 @@ function render(): void {
   // Root elements are elements not in childIds
   const rootElements = Array.from(state.elements.values()).filter(el => !childIds.has(el.id));
   
-  // Perform layout calculations only when needed (first render or elements changed)
-  // For stress test, we skip layout since we're only animating top properties
-  // and relative layout doesn't need any calculations
+  // Perform layout calculations
+  performLayouts(rootElements);
   
   // We need to create a copy of elements with absolute coordinates for rendering
   const renderableElements = prepareRenderableElements(rootElements);
@@ -474,16 +473,60 @@ function performFlexLayout(element: AnyElement): void {
       state.elements.set(child.id, child);
       
       // Move to next position
-      x += (child.width || 0) + spacing;
+      if (justifyContent === 'space-around') {
+        x += (child.width || 0) + spacing * 2;
+      } else {
+        x += (child.width || 0) + spacing;
+      }
     }
   } else {
-    // Column direction (simplified)
+    // Column direction
+    // Calculate total height of children
+    let totalChildHeight = 0;
+    for (const child of children) {
+      if (child.height) {
+        totalChildHeight += child.height;
+      }
+    }
+    
+    // Calculate spacing
+    let spacing = 0;
+    if (justifyContent === 'space-between' && children.length > 1) {
+      spacing = (availableHeight - totalChildHeight) / (children.length - 1);
+    } else if (justifyContent === 'space-around' && children.length > 0) {
+      spacing = (availableHeight - totalChildHeight) / (children.length * 2);
+    }
+    
+    // Position children
     let y = 0;
+    if (justifyContent === 'center') {
+      y = (availableHeight - totalChildHeight) / 2;
+    } else if (justifyContent === 'flex-end') {
+      y = availableHeight - totalChildHeight;
+    } else if (justifyContent === 'space-around') {
+      y = spacing;
+    }
+    
     for (const child of children) {
       child.left = 0;
       child.top = y;
+      
+      // Handle alignItems
+      if (alignItems === 'center') {
+        child.left = (availableWidth - (child.width || 0)) / 2;
+      } else if (alignItems === 'flex-end') {
+        child.left = availableWidth - (child.width || 0);
+      }
+      
+      // Update element in map
       state.elements.set(child.id, child);
-      y += (child.height || 0);
+      
+      // Move to next position
+      if (justifyContent === 'space-around') {
+        y += (child.height || 0) + spacing * 2;
+      } else {
+        y += (child.height || 0) + spacing;
+      }
     }
   }
 }

@@ -86,7 +86,7 @@ function createElements() {
     top: 0,
     points: [[400, 30], [600, 180], [700, 80], [500, 280]],
     stroke: '#e74c3c',
-    strokeWidth: 3,
+    strokeWidth: 3, 
     lineCap: 'round',
     lineJoin: 'round'
   });

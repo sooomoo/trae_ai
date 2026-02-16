@@ -139,7 +139,7 @@ export class Renderer2D implements Renderer {
     }
 
     // Fill
-    if (element.fill) {
+    if (element.fill && element.fill !== 'none') {
       this.ctx.fillStyle = element.fill;
       this.ctx.fill();
     }
@@ -171,7 +171,7 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = textBaseline;
 
     // Handle text fill
-    if (element.fill) {
+    if (element.fill && element.fill !== 'none') {
       this.ctx.fillStyle = element.fill;
     }
 
@@ -306,7 +306,7 @@ export class Renderer2D implements Renderer {
     }
 
     // Set path properties
-    if (element.fill) {
+    if (element.fill && element.fill !== 'none') {
       this.ctx.fillStyle = element.fill;
       this.ctx.fill(path);
     }
