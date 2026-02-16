@@ -274,6 +274,45 @@ function createElements() {
   });
   canvas.addElement(relativeText3, relativeContainer.id);
 
+  // ============ Layout Animation Demo Section ============
+  const layoutAnimSectionTitle = Elements.createText({
+    left: 100,
+    top: 620,
+    text: 'Layout Animation Demo',
+    fill: '#2c3e50'
+  });
+  canvas.addElement(layoutAnimSectionTitle);
+
+  const layoutAnimContainer = Elements.createRect({
+    id: 'layoutAnimContainer',
+    left: 100,
+    top: 650,
+    width: 400,
+    height: 100,
+    fill: '#3498db',
+    borderRadius: 10,
+    layout: LayoutType.FLEX,
+    layoutOptions: Layout.flex({
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      alignItems: 'center'
+    }),
+    children: []
+  });
+  canvas.addElement(layoutAnimContainer);
+
+  for (let i = 0; i < 5; i++) {
+    const layoutAnimItem = Elements.createRect({
+      left: 0,
+      top: 0,
+      width: 50,
+      height: 50,
+      fill: `hsl(${i * 72}, 70%, 60%)`,
+      borderRadius: 8
+    });
+    canvas.addElement(layoutAnimItem, layoutAnimContainer.id);
+  }
+
   // // ============ Stress Test Section ============
   // const stressContainer = Elements.createRect({
   //   id: 'stressContainer',
@@ -337,6 +376,13 @@ function startAnimation() {
     canvas.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
     relativeItemDirection = relativeItemDirection === 1 ? -1 : 1;
   }, 1500);
+
+  // ============ Layout Animation Demo ============
+  let layoutAnimDirection = 1;
+  setInterval(() => {
+    canvas.animate('layoutAnimContainer', 'left', layoutAnimDirection === 1 ? 100 : 600, layoutAnimDirection === 1 ? 600 : 100, 3000, 'easeInOutCubic');
+    layoutAnimDirection = layoutAnimDirection === 1 ? -1 : 1;
+  }, 3000);
 
   // ============ Stress Test Animation ============
   // const cols = 50;
