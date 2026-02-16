@@ -9,6 +9,8 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 const fps = ref(0);
 // Canvas instance
 let canvas: any = null;
+// Current renderer type
+const rendererType = ref<'2d' | 'webgl2'>('2d');
 
 onMounted(() => {
   if (!canvasRef.value) return;
@@ -16,12 +18,15 @@ onMounted(() => {
   // Create canvas instance
   canvas = createCanvas(canvasRef.value);
 
-  // Initialize canvas
+  // Initialize canvas (will auto-detect best renderer)
   canvas.init({
     dpr: window.devicePixelRatio,
     width: 1100,
     height: 800
   });
+
+  // Get current renderer type
+  rendererType.value = canvas.getRendererType();
 
   // Set up FPS callback
   canvas.onFPS((newFps: number) => {
@@ -416,12 +421,22 @@ function startAnimation() {
   // // Start stress test after a short delay
   // setTimeout(startStressTestAnimation, 500);
 }
+
+function switchRenderer() {
+  if (!canvas) return;
+  
+  const newRendererType = rendererType.value === '2d' ? 'webgl2' : '2d';
+  canvas.switchRenderer(newRendererType);
+  rendererType.value = newRendererType;
+}
 </script>
 
 <template>
   <div class="app">
     <h1>Canvas Library Demo</h1>
     <div class="fps-display">FPS: {{ fps }}</div>
+    <div class="renderer-display">Renderer: {{ rendererType }}</div>
+    <button class="switch-button" @click="switchRenderer">Switch Renderer</button>
     <canvas ref="canvasRef" width="800" height="750"></canvas>
     <div class="instructions">
       <h2>Features Demonstrated:</h2>
@@ -432,8 +447,10 @@ function startAnimation() {
         <li>Quadratic curve path</li>
         <li>Flex Layout (row and column with different justifications)</li>
         <li>Relative Layout (explicit left/top positioning)</li>
+        <li>Layout Animation (container moves, children follow)</li>
         <li>Animation with easing functions</li>
         <li>Real-time FPS display</li>
+        <li>WebGL2 and Canvas 2D renderer support</li>
       </ul>
     </div>
   </div>
@@ -471,6 +488,35 @@ canvas {
   padding: 10px 15px;
   border-radius: 5px;
   font-weight: bold;
+}
+
+.renderer-display {
+  position: absolute;
+  top: 60px;
+  right: 20px;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 10px 15px;
+  border-radius: 5px;
+  font-weight: bold;
+}
+
+.switch-button {
+  position: absolute;
+  top: 100px;
+  right: 20px;
+  background-color: #3498db;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background-color 0.3s;
+}
+
+.switch-button:hover {
+  background-color: #2980b9;
 }
 
 .instructions {

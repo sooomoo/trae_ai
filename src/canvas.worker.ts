@@ -21,12 +21,14 @@ import {
   LayoutType
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { getEasing } from './canvas.ease';
+import { RendererWebGL2 } from './canvas.render.webgl2';
+import type { Renderer } from './canvas.render';
+import { getEasing, type EasingName } from './canvas.ease';
 import { getTextMeasurer } from './canvas.text.measure';
 
 // Worker state
 interface WorkerState {
-  renderer: Renderer2D | null;
+  renderer: Renderer | null;
   elements: Map<string, AnyElement>;
   animations: Map<string, Animation>;
   width: number;
@@ -35,6 +37,7 @@ interface WorkerState {
   lastRenderTime: number;
   frameCount: number;
   fps: number;
+  canvas: OffscreenCanvas | null;
 }
 
 // Animation interface
@@ -45,7 +48,7 @@ interface Animation {
   to: number;
   duration: number;
   startTime: number;
-  ease: string;
+  ease: EasingName;
   id: string;
 }
 
@@ -60,7 +63,8 @@ const state: WorkerState & { needsLayout: boolean } = {
   lastRenderTime: 0,
   frameCount: 0,
   fps: 0,
-  needsLayout: true
+  needsLayout: true,
+  canvas: null
 };
 
 // Text measurer instance
@@ -98,6 +102,9 @@ self.onmessage = (event: MessageEvent<Message>) => {
     case MessageType.TEXT_MEASURE:
       handleTextMeasure(message as TextMeasureMessage);
       break;
+    case 'SWITCH_RENDERER':
+      handleSwitchRenderer(message as any);
+      break;
   }
 };
 
@@ -105,8 +112,19 @@ self.onmessage = (event: MessageEvent<Message>) => {
 function handleInit(message: InitMessage): void {
   const { canvas, options } = message;
   
-  // Create renderer
-  const renderer = new Renderer2D();
+  // Save canvas reference
+  state.canvas = canvas;
+  
+  // Create renderer based on type
+  const rendererType = options.rendererType || '2d';
+  let renderer: Renderer;
+  
+  if (rendererType === 'webgl2') {
+    renderer = new RendererWebGL2();
+  } else {
+    renderer = new Renderer2D();
+  }
+  
   renderer.init(canvas, {
     dpr: options.dpr,
     font: options.font,
@@ -541,4 +559,31 @@ function performRelativeLayout(element: AnyElement): void {
     // Child positions are already relative to parent, just ensure they're properly set
     state.elements.set(child.id, child);
   }
+}
+
+// Handle switch renderer message
+function handleSwitchRenderer(message: { rendererType: '2d' | 'webgl2' }): void {
+  if (!state.renderer || !state.canvas) return;
+  
+  // Destroy current renderer
+  state.renderer.destroy();
+  
+  // Create new renderer
+  let newRenderer: Renderer;
+  if (message.rendererType === 'webgl2') {
+    newRenderer = new RendererWebGL2();
+  } else {
+    newRenderer = new Renderer2D();
+  }
+  
+  // Initialize new renderer
+  newRenderer.init(state.canvas, {
+    dpr: state.dpr,
+    font: '16px Arial',
+    width: state.width,
+    height: state.height
+  });
+  
+  // Update state
+  state.renderer = newRenderer;
 }

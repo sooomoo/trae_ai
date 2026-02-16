@@ -39,6 +39,8 @@ export class Canvas {
   private eventListeners: Map<string, ((event: any) => void)[]> = new Map();
   // FPS callback
   private fpsCallback: ((fps: number) => void) | null = null;
+  // Current renderer type
+  private rendererType: '2d' | 'webgl2' = '2d';
 
   /**
    * Create a new Canvas instance
@@ -65,12 +67,14 @@ export class Canvas {
     font?: string;
     width?: number;
     height?: number;
+    rendererType?: '2d' | 'webgl2';
   } = {}): void {
     if (this.initialized) return;
 
     const dpr = options.dpr || window.devicePixelRatio;
     const width = options.width || this.canvas.width;
     const height = options.height || this.canvas.height;
+    this.rendererType = options.rendererType || this.detectBestRenderer();
     
     // Get default font from canvas parent element if not provided
     let defaultFont = options.font;
@@ -94,7 +98,8 @@ export class Canvas {
         dpr,
         font: defaultFont,
         width,
-        height
+        height,
+        rendererType: this.rendererType
       }
     };
 
@@ -334,6 +339,46 @@ export class Canvas {
    */
   onFPS(callback: (fps: number) => void): void {
     this.fpsCallback = callback;
+  }
+
+  /**
+   * Get current renderer type
+   * @returns Current renderer type
+   */
+  getRendererType(): '2d' | 'webgl2' {
+    return this.rendererType;
+  }
+
+  /**
+   * Switch renderer type
+   * @param rendererType New renderer type
+   */
+  switchRenderer(rendererType: '2d' | 'webgl2'): void {
+    if (!this.initialized || rendererType === this.rendererType) return;
+
+    // Send switch renderer message to worker
+    this.worker.postMessage({
+      type: 'SWITCH_RENDERER',
+      rendererType
+    });
+    
+    this.rendererType = rendererType;
+  }
+
+  /**
+   * Detect best available renderer
+   * @returns Best renderer type
+   */
+  private detectBestRenderer(): '2d' | 'webgl2' {
+    // Try to detect WebGL2 support
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    
+    if (gl) {
+      return 'webgl2';
+    }
+    
+    return '2d';
   }
 
   /**
