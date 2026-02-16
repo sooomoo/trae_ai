@@ -67,6 +67,4 @@ export type RendererFactory = (type: RendererType) => Renderer;
 /**
  * Renderer types
  */
-export enum RendererType {
-  TWO_D = '2d'
-}
+export type RendererType = '2d' | 'webgl2' | 'webgpu';

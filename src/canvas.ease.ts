@@ -39,7 +39,7 @@ abstract class BaseEasing implements Easing {
     const index = Math.round(t * (LUT_SIZE - 1));
     
     // Return value from LUT
-    return this.lut[index];
+    return this.lut[index] || t;
   }
 }
 
@@ -168,10 +168,11 @@ export const easingFunctions = {
   easeOutElastic: new EaseOutElastic()
 };
 
-// Get easing function by name
-export function getEasing(name: string): Easing {
-  return easingFunctions[name as keyof typeof easingFunctions] || easingFunctions.linear;
-}
-
 // Easing function names
 export type EasingName = keyof typeof easingFunctions;
+
+// Get easing function by name
+export function getEasing(name: EasingName): Easing {
+  return easingFunctions[name] || easingFunctions.linear;
+}
+

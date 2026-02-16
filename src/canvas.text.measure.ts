@@ -105,12 +105,12 @@ export class TextMeasurer {
       if (testWidth <= maxWidth) {
         currentLine = testLine;
       } else {
-        lines.push(currentLine);
-        currentLine = words[i];
+        lines.push(currentLine || '');
+        currentLine = words[i] || '';
       }
     }
 
-    lines.push(currentLine);
+    lines.push(currentLine || '');
     return lines;
   }
 
@@ -123,7 +123,7 @@ export class TextMeasurer {
     // Extract font size from font string
     const fontSizeMatch = font.match(/(\d+)px/);
     if (fontSizeMatch) {
-      const fontSize = parseInt(fontSizeMatch[1]);
+      const fontSize = parseInt(fontSizeMatch[1] || '16');
       // Line height is typically 1.2 times font size
       return fontSize * 1.2;
     }

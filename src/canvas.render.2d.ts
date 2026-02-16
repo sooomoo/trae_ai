@@ -212,13 +212,13 @@ export class Renderer2D implements Renderer {
   private renderLine(element: LineElement, left: number, top: number): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
-    const points = element.points;
+    const points = element.points
     const path = new Path2D();
 
     // Build path
-    path.moveTo(left + points[0][0], top + points[0][1]);
+    path.moveTo(left + points[0]![0], top + points[0]![1]);
     for (let i = 1; i < points.length; i++) {
-      path.lineTo(left + points[i][0], top + points[i][1]);
+      path.lineTo(left + points[i]![0], top + points[i]![1]);
     }
 
     // Set line properties
@@ -252,48 +252,48 @@ export class Renderer2D implements Renderer {
       switch (command.type) {
         case 'moveTo':
           if (command.params.length >= 2) {
-            path.moveTo(left + command.params[0], top + command.params[1]);
+            path.moveTo(left + command.params[0]!, top + command.params[1]!);
           }
           break;
         case 'lineTo':
           if (command.params.length >= 2) {
-            path.lineTo(left + command.params[0], top + command.params[1]);
+            path.lineTo(left + command.params[0]!, top + command.params[1]!);
           }
           break;
         case 'quadraticCurveTo':
           if (command.params.length >= 4) {
             path.quadraticCurveTo(
-              left + command.params[0], top + command.params[1],
-              left + command.params[2], top + command.params[3]
+              left + command.params[0]!, top + command.params[1]!,
+              left + command.params[2]!, top + command.params[3]!
             );
           }
           break;
         case 'bezierCurveTo':
           if (command.params.length >= 6) {
             path.bezierCurveTo(
-              left + command.params[0], top + command.params[1],
-              left + command.params[2], top + command.params[3],
-              left + command.params[4], top + command.params[5]
+              left + command.params[0]!, top + command.params[1]!,
+              left + command.params[2]!, top + command.params[3]!,
+              left + command.params[4]!, top + command.params[5]!
             );
           }
           break;
         case 'arc':
           if (command.params.length >= 5) {
             path.arc(
-              left + command.params[0], top + command.params[1],
-              command.params[2],
-              command.params[3],
-              command.params[4],
-              command.params[5] || false
+              left + command.params[0]!, top + command.params[1]!,
+              command.params[2]!,
+              command.params[3]!,
+              command.params[4]!,
+              command.params[5]! > 0 || false
             );
           }
           break;
         case 'arcTo':
           if (command.params.length >= 5) {
             path.arcTo(
-              left + command.params[0], top + command.params[1],
-              left + command.params[2], top + command.params[3],
-              command.params[4]
+              left + command.params[0]!, top + command.params[1]!,
+              left + command.params[2]!, top + command.params[3]!,
+              command.params[4]!
             );
           }
           break;
@@ -336,7 +336,7 @@ export class Renderer2D implements Renderer {
 
     const words = text.split(' ');
     const lines: string[] = [];
-    let currentLine = words[0];
+    let currentLine = words[0] || '';
 
     for (let i = 1; i < words.length; i++) {
       const testLine = `${currentLine} ${words[i]}`;
@@ -347,7 +347,7 @@ export class Renderer2D implements Renderer {
         currentLine = testLine;
       } else {
         lines.push(currentLine);
-        currentLine = words[i];
+        currentLine = words[i] || '';
       }
     }
 
