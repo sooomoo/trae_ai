@@ -316,6 +316,15 @@ function createElements() {
       borderRadius: 8
     });
     canvas.addElement(layoutAnimItem, layoutAnimContainer.id);
+
+    const layoutAnimText = Elements.createText({
+      left: 0,
+      top: 0,
+      text: `${i + 1}`,
+      fill: '#ffffff',
+      fontSize: 20
+    });
+    canvas.addElement(layoutAnimText, layoutAnimContainer.id);
   }
 
   // // ============ Stress Test Section ============
@@ -437,7 +446,7 @@ function switchRenderer() {
     <div class="fps-display">FPS: {{ fps }}</div>
     <div class="renderer-display">Renderer: {{ rendererType }}</div>
     <button class="switch-button" @click="switchRenderer">Switch Renderer</button>
-    <canvas ref="canvasRef" width="800" height="750"></canvas>
+    <canvas ref="canvasRef" width="1100" height="800"></canvas>
     <div class="instructions">
       <h2>Features Demonstrated:</h2>
       <ul>

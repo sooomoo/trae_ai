@@ -112,15 +112,23 @@ export class RendererWebGL2 implements Renderer {
   private renderRect(element: RectElement, left: number, top: number): void {
     if (!element.width || !element.height) return;
 
-    const x1 = left;
-    const y1 = top;
-    const x2 = left + element.width;
-    const y2 = top + element.height;
-
+    const borderRadius = element.borderRadius || 0;
     const color = this.parseColor(element.fill || 'transparent');
     const opacity = element.opacity !== undefined ? element.opacity : 1;
 
-    // Use TRIANGLES - each rect needs 2 triangles (6 vertices)
+    if (borderRadius > 0) {
+      this.renderRoundedRect(left, top, element.width, element.height, borderRadius, color, opacity);
+    } else {
+      this.renderSimpleRect(left, top, element.width, element.height, color, opacity);
+    }
+  }
+
+  private renderSimpleRect(left: number, top: number, width: number, height: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    const x1 = left;
+    const y1 = top;
+    const x2 = left + width;
+    const y2 = top + height;
+
     // Triangle 1: top-left, top-right, bottom-left
     this.rectVertices.push(
       x1, y1, color.r, color.g, color.b, color.a * opacity,
@@ -135,31 +143,117 @@ export class RendererWebGL2 implements Renderer {
     );
   }
 
+  private renderRoundedRect(left: number, top: number, width: number, height: number, radius: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    const segments = 16;
+    const x1 = left;
+    const y1 = top;
+    const x2 = left + width;
+    const y2 = top + height;
+    const r = Math.min(radius, width / 2, height / 2);
+
+    // Center point
+    const centerX = x1 + width / 2;
+    const centerY = y1 + height / 2;
+
+    // Generate vertices for rounded rectangle using triangle fan
+    this.rectVertices.push(centerX, centerY, color.r, color.g, color.b, color.a * opacity);
+
+    // Top edge (with rounded corners)
+    for (let i = 0; i <= segments; i++) {
+      const angle = (Math.PI / 2) * (i / segments) + Math.PI;
+      const x = x1 + r + r * Math.cos(angle);
+      const y = y1 + r + r * Math.sin(angle);
+      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    }
+
+    // Right edge
+    for (let i = 0; i <= segments; i++) {
+      const angle = (Math.PI / 2) * (i / segments) + Math.PI * 1.5;
+      const x = x2 - r + r * Math.cos(angle);
+      const y = y1 + r + r * Math.sin(angle);
+      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    }
+
+    // Bottom edge
+    for (let i = 0; i <= segments; i++) {
+      const angle = (Math.PI / 2) * (i / segments);
+      const x = x2 - r + r * Math.cos(angle);
+      const y = y2 - r + r * Math.sin(angle);
+      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    }
+
+    // Left edge
+    for (let i = 0; i <= segments; i++) {
+      const angle = (Math.PI / 2) * (i / segments) + Math.PI / 2;
+      const x = x1 + r + r * Math.cos(angle);
+      const y = y2 - r + r * Math.sin(angle);
+      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    }
+  }
+
   private renderText(element: TextElement, left: number, top: number): void {
     if (!element.text) return;
+
+    const fontSize = element.fontSize || 16;
+    const fontFamily = element.fontFamily || 'Arial';
+    const color = this.parseColor(element.fill || 'black');
+    const opacity = element.opacity !== undefined ? element.opacity : 1;
+
+    // Simple text rendering using rectangles as placeholders
+    // For proper text rendering, we would need to use texture atlases or SDF
+    const textWidth = element.text.length * fontSize * 0.6;
+    const textHeight = fontSize;
+
+    this.renderSimpleRect(left, top, textWidth, textHeight, color, opacity);
   }
 
   private renderLine(element: LineElement, left: number, top: number): void {
     if (!element.points || element.points.length < 2) return;
 
     const strokeColor = this.parseColor(element.stroke || 'transparent');
+    const strokeWidth = element.strokeWidth || 1;
     const opacity = element.opacity !== undefined ? element.opacity : 1;
 
     for (let i = 0; i < element.points.length - 1; i++) {
       const p1 = element.points[i];
       const p2 = element.points[i + 1];
       
-      this.lineVertices.push(
-        left + p1[0], top + p1[1], strokeColor.r, strokeColor.g, strokeColor.b, strokeColor.a * opacity,
-        left + p2[0], top + p2[1], strokeColor.r, strokeColor.g, strokeColor.b, strokeColor.a * opacity
+      this.renderThickLine(
+        left + p1[0], top + p1[1],
+        left + p2[0], top + p2[1],
+        strokeWidth,
+        strokeColor,
+        opacity
       );
     }
+  }
+
+  private renderThickLine(x1: number, y1: number, x2: number, y2: number, width: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    
+    if (len === 0) return;
+
+    const nx = -dy / len * width / 2;
+    const ny = dx / len * width / 2;
+
+    // Create a thick line using 4 vertices (2 triangles)
+    this.rectVertices.push(
+      x1 + nx, y1 + ny, color.r, color.g, color.b, color.a * opacity,
+      x2 + nx, y2 + ny, color.r, color.g, color.b, color.a * opacity,
+      x1 - nx, y1 - ny, color.r, color.g, color.b, color.a * opacity,
+      x2 + nx, y2 + ny, color.r, color.g, color.b, color.a * opacity,
+      x2 - nx, y2 - ny, color.r, color.g, color.b, color.a * opacity,
+      x1 - nx, y1 - ny, color.r, color.g, color.b, color.a * opacity
+    );
   }
 
   private renderPath(element: PathElement, left: number, top: number): void {
     if (!element.commands || element.commands.length === 0) return;
 
     const strokeColor = this.parseColor(element.stroke || 'transparent');
+    const strokeWidth = element.strokeWidth || 1;
     const opacity = element.opacity !== undefined ? element.opacity : 1;
 
     let currentX = left;
@@ -178,23 +272,124 @@ export class RendererWebGL2 implements Renderer {
             const nextX = left + command.params[0];
             const nextY = top + command.params[1];
             
-            this.lineVertices.push(
-              currentX, currentY, strokeColor.r, strokeColor.g, strokeColor.b, strokeColor.a * opacity,
-              nextX, nextY, strokeColor.r, strokeColor.g, strokeColor.b, strokeColor.a * opacity
+            this.renderThickLine(
+              currentX, currentY,
+              nextX, nextY,
+              strokeWidth,
+              strokeColor,
+              opacity
             );
             
             currentX = nextX;
             currentY = nextY;
           }
           break;
+        case 'quadraticCurveTo':
+          if (command.params.length >= 4) {
+            const cpX = left + command.params[0];
+            const cpY = top + command.params[1];
+            const endX = left + command.params[2];
+            const endY = top + command.params[3];
+            
+            this.renderQuadraticCurve(currentX, currentY, cpX, cpY, endX, endY, strokeWidth, strokeColor, opacity);
+            
+            currentX = endX;
+            currentY = endY;
+          }
+          break;
+        case 'bezierCurveTo':
+          if (command.params.length >= 6) {
+            const cp1X = left + command.params[0];
+            const cp1Y = top + command.params[1];
+            const cp2X = left + command.params[2];
+            const cp2Y = top + command.params[3];
+            const endX = left + command.params[4];
+            const endY = top + command.params[5];
+            
+            this.renderBezierCurve(currentX, currentY, cp1X, cp1Y, cp2X, cp2Y, endX, endY, strokeWidth, strokeColor, opacity);
+            
+            currentX = endX;
+            currentY = endY;
+          }
+          break;
+        case 'arc':
+          if (command.params.length >= 5) {
+            const centerX = left + command.params[0];
+            const centerY = top + command.params[1];
+            const radius = command.params[2];
+            const startAngle = command.params[3];
+            const endAngle = command.params[4];
+            const counterClockwise = command.params[5] || false;
+            
+            this.renderArc(centerX, centerY, radius, startAngle, endAngle, counterClockwise, strokeWidth, strokeColor, opacity);
+            
+            currentX = centerX + radius * Math.cos(endAngle);
+            currentY = centerY + radius * Math.sin(endAngle);
+          }
+          break;
       }
     }
 
     if (element.closed) {
-      this.lineVertices.push(
-        currentX, currentY, strokeColor.r, strokeColor.g, strokeColor.b, strokeColor.a * opacity,
-        left, top, strokeColor.r, strokeColor.g, strokeColor.b, strokeColor.a * opacity
+      this.renderThickLine(
+        currentX, currentY,
+        left, top,
+        strokeWidth,
+        strokeColor,
+        opacity
       );
+    }
+  }
+
+  private renderQuadraticCurve(x1: number, y1: number, cpX: number, cpY: number, x2: number, y2: number, width: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    const segments = 20;
+    let prevX = x1;
+    let prevY = y1;
+
+    for (let i = 1; i <= segments; i++) {
+      const t = i / segments;
+      const x = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cpX + t * t * x2;
+      const y = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cpY + t * t * y2;
+      
+      this.renderThickLine(prevX, prevY, x, y, width, color, opacity);
+      
+      prevX = x;
+      prevY = y;
+    }
+  }
+
+  private renderBezierCurve(x1: number, y1: number, cp1X: number, cp1Y: number, cp2X: number, cp2Y: number, x2: number, y2: number, width: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    const segments = 20;
+    let prevX = x1;
+    let prevY = y1;
+
+    for (let i = 1; i <= segments; i++) {
+      const t = i / segments;
+      const x = (1 - t) * (1 - t) * (1 - t) * x1 + 3 * (1 - t) * (1 - t) * t * cp1X + 3 * (1 - t) * t * t * cp2X + t * t * t * x2;
+      const y = (1 - t) * (1 - t) * (1 - t) * y1 + 3 * (1 - t) * (1 - t) * t * cp1Y + 3 * (1 - t) * t * t * cp2Y + t * t * t * y2;
+      
+      this.renderThickLine(prevX, prevY, x, y, width, color, opacity);
+      
+      prevX = x;
+      prevY = y;
+    }
+  }
+
+  private renderArc(centerX: number, centerY: number, radius: number, startAngle: number, endAngle: number, counterClockwise: boolean, width: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    const segments = 30;
+    let prevX = centerX + radius * Math.cos(startAngle);
+    let prevY = centerY + radius * Math.sin(startAngle);
+
+    for (let i = 1; i <= segments; i++) {
+      const t = i / segments;
+      const angle = startAngle + (endAngle - startAngle) * t;
+      const x = centerX + radius * Math.cos(angle);
+      const y = centerY + radius * Math.sin(angle);
+      
+      this.renderThickLine(prevX, prevY, x, y, width, color, opacity);
+      
+      prevX = x;
+      prevY = y;
     }
   }
 
