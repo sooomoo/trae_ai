@@ -12,7 +12,7 @@ export class RendererWebGPU implements Renderer {
   private dpr: number = 1;
   private width: number = 0;
   private height: number = 0;
-  private defaultFont: string = '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif';
+  private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
   private sampleCount: number = 4;
   
   private pipeline: GPURenderPipeline | null = null;
@@ -506,7 +506,7 @@ export class RendererWebGPU implements Renderer {
   }
 
   private drawTexts(): void {
-    if (!this.device || !this.textPipeline || !this.textVertexBuffer || !this.uniformBuffer || !this.textVertices || !this.msaaTextureView) return;
+    if (!this.device || !this.textPipeline || !this.textVertexBuffer || !this.uniformBuffer || !this.textVertices) return;
 
     const vertexData = this.textVertices.slice(0, this.textVertexCount * 8);
     this.device.queue.writeBuffer(this.textVertexBuffer, 0, vertexData);
@@ -516,8 +516,7 @@ export class RendererWebGPU implements Renderer {
 
     const renderPass = commandEncoder.beginRenderPass({
       colorAttachments: [{
-        view: this.msaaTextureView,
-        resolveTarget: textureView,
+        view: textureView,
         loadOp: 'load',
         storeOp: 'store',
       }],
@@ -877,7 +876,6 @@ export class RendererWebGPU implements Renderer {
     this.textSampler = this.device.createSampler({
       magFilter: 'linear',
       minFilter: 'linear',
-      mipmapFilter: 'linear',
       addressModeU: 'clamp-to-edge',
       addressModeV: 'clamp-to-edge',
     });
@@ -977,9 +975,6 @@ export class RendererWebGPU implements Renderer {
       primitive: {
         topology: 'triangle-list',
       },
-      multisample: {
-        count: this.sampleCount,
-      },
     });
   }
 
@@ -1006,30 +1001,35 @@ export class RendererWebGPU implements Renderer {
     this.textCtx.font = font;
     const metrics = this.textCtx.measureText(text);
     const baseWidth = Math.ceil(metrics.width || text.length * 16);
-    const baseHeight = Math.ceil(fontSize * 1.5);
+    const baseHeight = Math.ceil(fontSize * 2.0);
     const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr));
     const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr));
 
-    this.textCtx.save();
-    
     this.textCanvas.width = scaledWidth;
     this.textCanvas.height = scaledHeight;
     
+    this.textCtx.save();
+    
     this.textCtx.font = font;
-    this.textCtx.textBaseline = 'top';
+    this.textCtx.textBaseline = 'alphabetic';
     this.textCtx.textRendering = 'optimizeLegibility';
     
-    this.textCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.textCtx.clearRect(0, 0, baseWidth, baseHeight);
+    this.textCtx.setTransform(1, 0, 0, 1, 0, 0);
+    this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight);
+    
+    const scaledFont = font.replace(/\d+px/, `${fontSize * this.dpr}px`);
+    this.textCtx.font = scaledFont;
+    
+    const yPos = fontSize * this.dpr * 0.8;
     
     if (fill && fill !== 'none' && fill !== 'transparent') {
       this.textCtx.fillStyle = fill;
-      this.textCtx.fillText(text, 0, 0);
+      this.textCtx.fillText(text, 0, yPos);
     }
     if (stroke && stroke !== 'none' && stroke !== 'transparent' && strokeWidth) {
       this.textCtx.strokeStyle = stroke;
-      this.textCtx.lineWidth = strokeWidth;
-      this.textCtx.strokeText(text, 0, 0);
+      this.textCtx.lineWidth = strokeWidth * this.dpr;
+      this.textCtx.strokeText(text, 0, yPos);
     }
 
     const texture = this.device.createTexture({

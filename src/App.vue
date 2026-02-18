@@ -81,9 +81,9 @@ function createElements() {
     left: 120,
     top: 80,
     text: '内存管理优化',
-    fill: '#ffffff',
+    fill: '#000',
     maxWidth: 180,
-    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    font: '24px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text);
 
@@ -120,8 +120,8 @@ function createElements() {
     left: 100,
     top: 380,
     text: 'Flex Layout Demo',
-    fill: '#2c3e50',
-    font: '18px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    fill: '#000',
+    font: '18px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(flexSectionTitle);
 
@@ -209,7 +209,7 @@ function createElements() {
     top: 100,
     text: 'Relative Layout Demo',
     fill: '#2c3e50',
-    font: '18px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    font: '18px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeSectionTitle);
 
@@ -263,8 +263,8 @@ function createElements() {
     left: 30,
     top: 80,
     text: 'Item 1',
-    fill: '#ffffff',
-    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    fill: '#000',
+    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeText1, relativeContainer.id);
 
@@ -272,8 +272,8 @@ function createElements() {
     left: 130,
     top: 100,
     text: 'Item 2',
-    fill: '#ffffff',
-    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    fill: '#000',
+    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeText2, relativeContainer.id);
 
@@ -281,8 +281,8 @@ function createElements() {
     left: 230,
     top: 120,
     text: 'Item 3',
-    fill: '#ffffff',
-    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    fill: '#000',
+    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeText3, relativeContainer.id);
 
@@ -292,7 +292,7 @@ function createElements() {
     top: 620,
     text: 'Layout Animation Demo',
     fill: '#2c3e50',
-    font: '18px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+    font: '18px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(layoutAnimSectionTitle);
 
@@ -330,7 +330,7 @@ function createElements() {
       top: 0,
       text: `${i + 1}`,
       fill: '#ffffff',
-      font: '20px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
+      font: '20px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
     });
     canvas.addElement(layoutAnimText, layoutAnimContainer.id);
   }

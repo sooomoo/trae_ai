@@ -11,7 +11,7 @@ export class Renderer2D implements Renderer {
   private dpr: number = 1;
   private width: number = 0;
   private height: number = 0;
-  private defaultFont: string = '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif';
+  private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
   private textWrapCache: Map<string, string[]> = new Map();
 
   /**
