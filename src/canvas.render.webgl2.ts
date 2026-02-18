@@ -144,51 +144,129 @@ export class RendererWebGL2 implements Renderer {
   }
 
   private renderRoundedRect(left: number, top: number, width: number, height: number, radius: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
-    const segments = 16;
+    const segments = 8;
     const x1 = left;
     const y1 = top;
     const x2 = left + width;
     const y2 = top + height;
     const r = Math.min(radius, width / 2, height / 2);
 
-    // Center point
-    const centerX = x1 + width / 2;
-    const centerY = y1 + height / 2;
+    // Generate vertices for rounded rectangle using TRIANGLES
+    // Top-left corner
+    for (let i = 0; i < segments; i++) {
+      const angle1 = (Math.PI / 2) * (i / segments) + Math.PI;
+      const angle2 = (Math.PI / 2) * ((i + 1) / segments) + Math.PI;
+      const x0 = x1 + r;
+      const y0 = y1 + r;
+      const x1Vertex = x0 + r * Math.cos(angle1);
+      const y1Vertex = y0 + r * Math.sin(angle1);
+      const x2Vertex = x0 + r * Math.cos(angle2);
+      const y2Vertex = y0 + r * Math.sin(angle2);
+      this.rectVertices.push(
+        x0, y0, color.r, color.g, color.b, color.a * opacity,
+        x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity,
+        x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity
+      );
+    }
 
-    // Generate vertices for rounded rectangle using triangle fan
-    this.rectVertices.push(centerX, centerY, color.r, color.g, color.b, color.a * opacity);
+    // Top edge
+    this.rectVertices.push(
+      x1 + r, y1, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y1, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y1 + r, color.r, color.g, color.b, color.a * opacity
+    );
+    this.rectVertices.push(
+      x2 - r, y1, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y1 + r, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y1 + r, color.r, color.g, color.b, color.a * opacity
+    );
 
-    // Top edge (with rounded corners)
-    for (let i = 0; i <= segments; i++) {
-      const angle = (Math.PI / 2) * (i / segments) + Math.PI;
-      const x = x1 + r + r * Math.cos(angle);
-      const y = y1 + r + r * Math.sin(angle);
-      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    // Top-right corner
+    for (let i = 0; i < segments; i++) {
+      const angle1 = (Math.PI / 2) * (i / segments) + Math.PI * 1.5;
+      const angle2 = (Math.PI / 2) * ((i + 1) / segments) + Math.PI * 1.5;
+      const x0 = x2 - r;
+      const y0 = y1 + r;
+      const x1Vertex = x0 + r * Math.cos(angle1);
+      const y1Vertex = y0 + r * Math.sin(angle1);
+      const x2Vertex = x0 + r * Math.cos(angle2);
+      const y2Vertex = y0 + r * Math.sin(angle2);
+      this.rectVertices.push(
+        x0, y0, color.r, color.g, color.b, color.a * opacity,
+        x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity,
+        x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity
+      );
     }
 
     // Right edge
-    for (let i = 0; i <= segments; i++) {
-      const angle = (Math.PI / 2) * (i / segments) + Math.PI * 1.5;
-      const x = x2 - r + r * Math.cos(angle);
-      const y = y1 + r + r * Math.sin(angle);
-      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    this.rectVertices.push(
+      x2, y1 + r, color.r, color.g, color.b, color.a * opacity,
+      x2, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y1 + r, color.r, color.g, color.b, color.a * opacity
+    );
+    this.rectVertices.push(
+      x2, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y1 + r, color.r, color.g, color.b, color.a * opacity
+    );
+
+    // Bottom-right corner
+    for (let i = 0; i < segments; i++) {
+      const angle1 = (Math.PI / 2) * (i / segments);
+      const angle2 = (Math.PI / 2) * ((i + 1) / segments);
+      const x0 = x2 - r;
+      const y0 = y2 - r;
+      const x1Vertex = x0 + r * Math.cos(angle1);
+      const y1Vertex = y0 + r * Math.sin(angle1);
+      const x2Vertex = x0 + r * Math.cos(angle2);
+      const y2Vertex = y0 + r * Math.sin(angle2);
+      this.rectVertices.push(
+        x0, y0, color.r, color.g, color.b, color.a * opacity,
+        x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity,
+        x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity
+      );
     }
 
     // Bottom edge
-    for (let i = 0; i <= segments; i++) {
-      const angle = (Math.PI / 2) * (i / segments);
-      const x = x2 - r + r * Math.cos(angle);
-      const y = y2 - r + r * Math.sin(angle);
-      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
+    this.rectVertices.push(
+      x1 + r, y2, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y2, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y2 - r, color.r, color.g, color.b, color.a * opacity
+    );
+    this.rectVertices.push(
+      x2 - r, y2, color.r, color.g, color.b, color.a * opacity,
+      x2 - r, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y2 - r, color.r, color.g, color.b, color.a * opacity
+    );
+
+    // Bottom-left corner
+    for (let i = 0; i < segments; i++) {
+      const angle1 = (Math.PI / 2) * (i / segments) + Math.PI / 2;
+      const angle2 = (Math.PI / 2) * ((i + 1) / segments) + Math.PI / 2;
+      const x0 = x1 + r;
+      const y0 = y2 - r;
+      const x1Vertex = x0 + r * Math.cos(angle1);
+      const y1Vertex = y0 + r * Math.sin(angle1);
+      const x2Vertex = x0 + r * Math.cos(angle2);
+      const y2Vertex = y0 + r * Math.sin(angle2);
+      this.rectVertices.push(
+        x0, y0, color.r, color.g, color.b, color.a * opacity,
+        x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity,
+        x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity
+      );
     }
 
     // Left edge
-    for (let i = 0; i <= segments; i++) {
-      const angle = (Math.PI / 2) * (i / segments) + Math.PI / 2;
-      const x = x1 + r + r * Math.cos(angle);
-      const y = y2 - r + r * Math.sin(angle);
-      this.rectVertices.push(x, y, color.r, color.g, color.b, color.a * opacity);
-    }
+    this.rectVertices.push(
+      x1, y1 + r, color.r, color.g, color.b, color.a * opacity,
+      x1, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y1 + r, color.r, color.g, color.b, color.a * opacity
+    );
+    this.rectVertices.push(
+      x1, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y2 - r, color.r, color.g, color.b, color.a * opacity,
+      x1 + r, y1 + r, color.r, color.g, color.b, color.a * opacity
+    );
   }
 
   private renderText(element: TextElement, left: number, top: number): void {
