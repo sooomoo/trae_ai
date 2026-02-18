@@ -17,7 +17,7 @@ export class Renderer2D implements Renderer {
   /**
    * Initialize the renderer
    */
-  init(canvas: OffscreenCanvas, options: RendererInitOptions): void {
+  init(canvas: OffscreenCanvas, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
     this.dpr = options.dpr;
@@ -29,6 +29,7 @@ export class Renderer2D implements Renderer {
 
     // Set canvas size with dpr and apply scaling
     this.resize(options.width, options.height);
+    return Promise.resolve();
   }
 
   /**

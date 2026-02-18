@@ -79,8 +79,10 @@ export class RendererWebGPU implements Renderer {
       this.renderElement(element);
     }
 
-    if (this.vertexCount > 0 && this.pipeline && this.vertexBuffer && this.uniformBuffer && this.bindGroup) {
+    if (this.pipeline && this.vertexBuffer && this.uniformBuffer && this.bindGroup && this.rectVertices) {
       this.drawRects();
+    } else {
+      this.clear();
     }
   }
 
@@ -589,8 +591,8 @@ export class RendererWebGPU implements Renderer {
       this.rectVertices = newVertices;
     }
     const index = this.vertexCount * 6;
-    this.rectVertices[index] = x;
-    this.rectVertices[index + 1] = y;
+    this.rectVertices[index] = x * this.dpr;
+    this.rectVertices[index + 1] = y * this.dpr;
     this.rectVertices[index + 2] = r;
     this.rectVertices[index + 3] = g;
     this.rectVertices[index + 4] = b;

@@ -10,7 +10,7 @@ export interface Renderer {
    * @param canvas The canvas element to render to
    * @param options Initialization options
    */
-  init(canvas: OffscreenCanvas, options: RendererInitOptions): void;
+  init(canvas: OffscreenCanvas, options: RendererInitOptions): Promise<void>;
 
   /**
    * Clear the canvas
