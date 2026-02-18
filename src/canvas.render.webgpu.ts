@@ -25,6 +25,19 @@ export class RendererWebGPU implements Renderer {
   
   private rectVertices: Float32Array | null = null;
   private vertexCount: number = 0;
+  
+  private textCanvas: OffscreenCanvas | null = null;
+  private textCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private textPipeline: GPURenderPipeline | null = null;
+  private textVertexBuffer: GPUBuffer | null = null;
+  private textVertices: Float32Array | null = null;
+  private textVertexCount: number = 0;
+  private textTextures: Map<string, { texture: GPUTexture, width: number, height: number, lastUsed: number }> = new Map();
+  private textBindGroups: Map<string, GPUBindGroup> = new Map();
+  private textSampler: GPUSampler | null = null;
+  private currentTextBindGroups: { key: string, width: number, height: number }[] = [];
+  private textUniformBindGroup: GPUBindGroup | null = null;
+  private maxCacheSize = 100;
 
   async init(canvas: OffscreenCanvas, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -32,6 +45,11 @@ export class RendererWebGPU implements Renderer {
     this.defaultFont = options.font || this.defaultFont;
     this.width = options.width;
     this.height = options.height;
+
+    this.textCanvas = new OffscreenCanvas(2048, 512);
+    this.textCtx = this.textCanvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
+    this.textCtx.textBaseline = 'top';
+    this.textCtx.textRendering = 'optimizeLegibility';
 
     if (!navigator.gpu) {
       throw new Error('WebGPU not supported');
@@ -50,6 +68,7 @@ export class RendererWebGPU implements Renderer {
     }
 
     await this.initPipeline();
+    await this.initTextPipeline();
     await this.initBuffers();
     await this.createBindGroup();
     this.resize(options.width, options.height);
@@ -79,6 +98,8 @@ export class RendererWebGPU implements Renderer {
     if (!this.device || !this.context) return;
 
     this.vertexCount = 0;
+    this.textVertexCount = 0;
+    this.currentTextBindGroups = [];
 
     for (const element of elements) {
       this.renderElement(element);
@@ -86,6 +107,9 @@ export class RendererWebGPU implements Renderer {
 
     if (this.pipeline && this.vertexBuffer && this.uniformBuffer && this.bindGroup && this.rectVertices) {
       this.drawRects();
+      if (this.textPipeline && this.textVertexBuffer && this.textVertices && this.textVertexCount > 0) {
+        this.drawTexts();
+      }
     } else {
       this.clear();
     }
@@ -146,6 +170,16 @@ export class RendererWebGPU implements Renderer {
       this.uniformBuffer.destroy();
       this.uniformBuffer = null;
     }
+    if (this.textVertexBuffer) {
+      this.textVertexBuffer.destroy();
+      this.textVertexBuffer = null;
+    }
+    for (const { texture } of this.textTextures.values()) {
+      texture.destroy();
+    }
+    this.textTextures.clear();
+    this.textBindGroups.clear();
+    this.textUniformBindGroup = null;
     if (this.msaaTexture) {
       this.msaaTexture.destroy();
       this.msaaTexture = null;
@@ -154,6 +188,8 @@ export class RendererWebGPU implements Renderer {
     this.device = null;
     this.context = null;
     this.canvas = null;
+    this.textCanvas = null;
+    this.textCtx = null;
   }
 
   private renderElement(element: Element): void {
@@ -418,17 +454,133 @@ export class RendererWebGPU implements Renderer {
   }
 
   private renderText(element: TextElement, left: number, top: number): void {
-    if (!element.text) return;
+    if (!element.text || !this.device || !this.textCanvas || !this.textCtx) return;
 
-    const fontSize = element.fontSize || 16;
-    const fontFamily = element.fontFamily || 'Arial';
-    const color = this.parseColor(element.fill || 'black');
+    const text = element.text;
+    const font = element.font || this.defaultFont;
+    const fill = element.fill || 'black';
+    const stroke = element.stroke || 'transparent';
+    const strokeWidth = element.strokeWidth || 0;
+    const textAlign = element.textAlign || 'left';
+    const textBaseline = element.textBaseline || 'top';
+    const maxWidth = element.maxWidth;
+    const lineHeight = element.lineHeight || 1.2;
     const opacity = element.opacity !== undefined ? element.opacity : 1;
 
-    const textWidth = element.text.length * fontSize * 0.6;
-    const textHeight = fontSize;
+    let lines: string[] = [text];
+    if (maxWidth) {
+      lines = this.wrapText(text, font, maxWidth);
+    }
 
-    this.renderSimpleRect(left, top, textWidth, textHeight, color, opacity);
+    let y = top;
+    for (const line of lines) {
+      const { texture, width, height, key } = this.createTextTexture(line, font, fill, stroke, strokeWidth);
+      this.createTextBindGroup(key, texture);
+      this.currentTextBindGroups.push({ key, width, height });
+
+      let xOffset = 0;
+      if (textAlign === 'center') {
+        this.textCtx.font = font;
+        const metrics = this.textCtx.measureText(line);
+        xOffset = -metrics.width / 2;
+      } else if (textAlign === 'right') {
+        this.textCtx.font = font;
+        const metrics = this.textCtx.measureText(line);
+        xOffset = -metrics.width;
+      }
+
+      const x1 = left + xOffset;
+      const y1 = y;
+      const x2 = x1 + width;
+      const y2 = y1 + height;
+
+      this.addTextVertex(x1, y1, 0, 0, 1, 1, 1, opacity);
+      this.addTextVertex(x2, y1, 1, 0, 1, 1, 1, opacity);
+      this.addTextVertex(x1, y2, 0, 1, 1, 1, 1, opacity);
+      this.addTextVertex(x2, y1, 1, 0, 1, 1, 1, opacity);
+      this.addTextVertex(x2, y2, 1, 1, 1, 1, 1, opacity);
+      this.addTextVertex(x1, y2, 0, 1, 1, 1, 1, opacity);
+
+      y += parseInt(font) * lineHeight;
+    }
+  }
+
+  private drawTexts(): void {
+    if (!this.device || !this.textPipeline || !this.textVertexBuffer || !this.uniformBuffer || !this.textVertices || !this.msaaTextureView) return;
+
+    const vertexData = this.textVertices.slice(0, this.textVertexCount * 8);
+    this.device.queue.writeBuffer(this.textVertexBuffer, 0, vertexData);
+
+    const commandEncoder = this.device.createCommandEncoder();
+    const textureView = this.context!.getCurrentTexture().createView();
+
+    const renderPass = commandEncoder.beginRenderPass({
+      colorAttachments: [{
+        view: this.msaaTextureView,
+        resolveTarget: textureView,
+        loadOp: 'load',
+        storeOp: 'store',
+      }],
+    });
+
+    renderPass.setPipeline(this.textPipeline);
+    
+    if (!this.textUniformBindGroup) {
+      this.textUniformBindGroup = this.device.createBindGroup({
+        layout: this.textPipeline.getBindGroupLayout(0),
+        entries: [{
+          binding: 0,
+          resource: { buffer: this.uniformBuffer },
+        }],
+      });
+    }
+    
+    renderPass.setBindGroup(0, this.textUniformBindGroup);
+    renderPass.setVertexBuffer(0, this.textVertexBuffer);
+
+    let vertexOffset = 0;
+    const linesPerText = 6;
+    
+    for (const { key } of this.currentTextBindGroups) {
+      const bindGroup = this.textBindGroups.get(key);
+      if (bindGroup) {
+        renderPass.setBindGroup(1, bindGroup);
+        renderPass.draw(linesPerText, 1, vertexOffset, 0);
+        vertexOffset += linesPerText;
+      }
+    }
+    
+    renderPass.end();
+    this.device.queue.submit([commandEncoder.finish()]);
+  }
+
+  private wrapText(text: string, font: string, maxWidth: number): string[] {
+    if (!this.textCtx) return [text];
+
+    const originalFont = this.textCtx.font;
+    this.textCtx.font = font;
+
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let currentLine = words[0] || '';
+
+    for (let i = 1; i < words.length; i++) {
+      const testLine = `${currentLine} ${words[i]}`;
+      const metrics = this.textCtx.measureText(testLine);
+      const testWidth = metrics.width;
+
+      if (testWidth <= maxWidth) {
+        currentLine = testLine;
+      } else {
+        lines.push(currentLine);
+        currentLine = words[i] || '';
+      }
+    }
+
+    lines.push(currentLine);
+    this.textCtx.font = originalFont;
+
+    return lines;
   }
 
   private renderLine(element: LineElement, left: number, top: number): void {
@@ -717,7 +869,239 @@ export class RendererWebGPU implements Renderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
+    this.textVertexBuffer = this.device.createBuffer({
+      size: 6 * 10000 * 24,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+
+    this.textSampler = this.device.createSampler({
+      magFilter: 'linear',
+      minFilter: 'linear',
+      addressModeU: 'clamp-to-edge',
+      addressModeV: 'clamp-to-edge',
+    });
+
     this.device.queue.writeBuffer(this.uniformBuffer, 0, new Float32Array([this.width * this.dpr, this.height * this.dpr]));
+  }
+
+  private async initTextPipeline(): Promise<void> {
+    if (!this.device) return;
+
+    const shaderModule = this.device.createShaderModule({
+      code: `
+        struct Uniforms {
+          resolution: vec2f,
+        }
+
+        @group(0) @binding(0) var<uniform> uniforms: Uniforms;
+        @group(1) @binding(0) var textureSampler: sampler;
+        @group(1) @binding(1) var textTexture: texture_2d<f32>;
+
+        struct VertexOutput {
+          @builtin(position) position: vec4f,
+          @location(0) texCoord: vec2f,
+          @location(1) color: vec4f,
+        }
+
+        @vertex
+        fn vertexMain(
+          @location(0) position: vec2f,
+          @location(1) texCoord: vec2f,
+          @location(2) color: vec4f
+        ) -> VertexOutput {
+          var output: VertexOutput;
+          let clipSpace = vec2f(
+            (position.x / uniforms.resolution.x) * 2.0 - 1.0,
+            (position.y / uniforms.resolution.y) * -2.0 + 1.0
+          );
+          output.position = vec4f(clipSpace, 0.0, 1.0);
+          output.texCoord = texCoord;
+          output.color = color;
+          return output;
+        }
+
+        @fragment
+        fn fragmentMain(@location(0) texCoord: vec2f, @location(1) color: vec4f) -> @location(0) vec4f {
+          let texColor = textureSample(textTexture, textureSampler, texCoord);
+          return vec4f(texColor.rgb, texColor.a) * color;
+        }
+      `
+    });
+
+    this.textPipeline = this.device.createRenderPipeline({
+      layout: 'auto',
+      vertex: {
+        module: shaderModule,
+        entryPoint: 'vertexMain',
+        buffers: [{
+          arrayStride: 32,
+          attributes: [
+            {
+              shaderLocation: 0,
+              offset: 0,
+              format: 'float32x2',
+            },
+            {
+              shaderLocation: 1,
+              offset: 8,
+              format: 'float32x2',
+            },
+            {
+              shaderLocation: 2,
+              offset: 16,
+              format: 'float32x4',
+            },
+          ],
+        }],
+      },
+      fragment: {
+        module: shaderModule,
+        entryPoint: 'fragmentMain',
+        targets: [{
+          format: navigator.gpu.getPreferredCanvasFormat(),
+          blend: {
+            color: {
+              srcFactor: 'src-alpha',
+              dstFactor: 'one-minus-src-alpha',
+              operation: 'add',
+            },
+            alpha: {
+              srcFactor: 'src-alpha',
+              dstFactor: 'one-minus-src-alpha',
+              operation: 'add',
+            },
+          },
+        }],
+      },
+      primitive: {
+        topology: 'triangle-list',
+      },
+      multisample: {
+        count: this.sampleCount,
+      },
+    });
+  }
+
+  private createTextTexture(text: string, font: string, fill: string, stroke: string, strokeWidth: number): { texture: GPUTexture, width: number, height: number, key: string } {
+    if (!this.device || !this.textCanvas || !this.textCtx) {
+      throw new Error('Device or text canvas not initialized');
+    }
+
+    const key = `${text}|${font}|${fill}|${stroke}|${strokeWidth}|${this.dpr}`;
+    const now = Date.now();
+    
+    let cached = this.textTextures.get(key);
+    if (cached) {
+      cached.lastUsed = now;
+      this.textTextures.set(key, cached);
+      return { texture: cached.texture, width: cached.width, height: cached.height, key };
+    }
+
+    if (this.textTextures.size >= this.maxCacheSize) {
+      this.cleanupOldCache();
+    }
+
+    const fontSize = parseInt(font);
+    this.textCtx.font = font;
+    const metrics = this.textCtx.measureText(text);
+    const baseWidth = Math.ceil(metrics.width || text.length * 16);
+    const baseHeight = Math.ceil(fontSize * 1.5);
+    const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr));
+    const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr));
+
+    this.textCtx.save();
+    this.textCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight);
+    
+    if (fill && fill !== 'none' && fill !== 'transparent') {
+      this.textCtx.fillStyle = fill;
+      this.textCtx.fillText(text, 0, 0);
+    }
+    if (stroke && stroke !== 'none' && stroke !== 'transparent' && strokeWidth) {
+      this.textCtx.strokeStyle = stroke;
+      this.textCtx.lineWidth = strokeWidth;
+      this.textCtx.strokeText(text, 0, 0);
+    }
+
+    const texture = this.device.createTexture({
+      size: [scaledWidth, scaledHeight, 1],
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+
+    const imageData = this.textCtx.getImageData(0, 0, scaledWidth, scaledHeight);
+    this.device.queue.writeTexture(
+      { texture },
+      imageData.data,
+      { bytesPerRow: scaledWidth * 4 },
+      { width: scaledWidth, height: scaledHeight }
+    );
+
+    this.textCtx.restore();
+    
+    this.textTextures.set(key, { texture, width: baseWidth, height: baseHeight, lastUsed: now });
+    
+    return { texture, width: baseWidth, height: baseHeight, key };
+  }
+
+  private cleanupOldCache(): void {
+    if (!this.device) return;
+
+    const entries = Array.from(this.textTextures.entries());
+    entries.sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    
+    const toRemove = entries.slice(0, Math.ceil(entries.length * 0.3));
+    for (const [key] of toRemove) {
+      const entry = this.textTextures.get(key);
+      if (entry) {
+        entry.texture.destroy();
+      }
+      this.textTextures.delete(key);
+      this.textBindGroups.delete(key);
+    }
+  }
+
+  private createTextBindGroup(key: string, texture: GPUTexture): GPUBindGroup {
+    if (!this.device || !this.textPipeline) {
+      throw new Error('Device or text pipeline not initialized');
+    }
+
+    let cachedBindGroup = this.textBindGroups.get(key);
+    if (cachedBindGroup) {
+      return cachedBindGroup;
+    }
+
+    const bindGroup = this.device.createBindGroup({
+      layout: this.textPipeline.getBindGroupLayout(1),
+      entries: [
+        { binding: 0, resource: this.textSampler! },
+        { binding: 1, resource: texture.createView() }
+      ]
+    });
+
+    this.textBindGroups.set(key, bindGroup);
+    return bindGroup;
+  }
+
+  private addTextVertex(x: number, y: number, u: number, v: number, r: number, g: number, b: number, a: number): void {
+    if (!this.textVertices) {
+      this.textVertices = new Float32Array(6 * 10000);
+    }
+    if (this.textVertexCount * 8 >= this.textVertices.length) {
+      const newVertices = new Float32Array(this.textVertices.length * 2);
+      newVertices.set(this.textVertices);
+      this.textVertices = newVertices;
+    }
+    const index = this.textVertexCount * 8;
+    this.textVertices[index] = x * this.dpr;
+    this.textVertices[index + 1] = y * this.dpr;
+    this.textVertices[index + 2] = u;
+    this.textVertices[index + 3] = v;
+    this.textVertices[index + 4] = r;
+    this.textVertices[index + 5] = g;
+    this.textVertices[index + 6] = b;
+    this.textVertices[index + 7] = a;
+    this.textVertexCount++;
   }
 
   private async createBindGroup(): Promise<void> {
