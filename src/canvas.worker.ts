@@ -578,48 +578,8 @@ function performRelativeLayout(element: AnyElement): void {
   }
 }
 
-// Handle switch renderer message
+// Handle switch renderer message (simple fallback - not fully functional)
 function handleSwitchRenderer(message: { rendererType: '2d' | 'webgpu' }): void {
-  if (!state.renderer || !state.canvas) return;
-  
-  // Destroy current renderer
-  state.renderer.destroy();
-  
-  // Create new renderer
-  let newRenderer: Renderer;
-  if (message.rendererType === 'webgpu') {
-    newRenderer = new RendererWebGPU();
-  } else {
-    newRenderer = new Renderer2D();
-  }
-  
-  // Initialize new renderer
-  newRenderer.init(state.canvas, {
-    dpr: state.dpr,
-    font: '16px Arial',
-    width: state.width,
-    height: state.height
-  }).then(() => {
-    // Update state after successful initialization
-    state.renderer = newRenderer;
-    
-    // Trigger immediate render
-    render();
-  }).catch((error) => {
-    console.error('Failed to switch renderer:', error);
-    // Fallback to 2D renderer
-    if (message.rendererType === 'webgpu') {
-      console.log('Falling back to 2D renderer');
-      newRenderer = new Renderer2D();
-      newRenderer.init(state.canvas, {
-        dpr: state.dpr,
-        font: '16px Arial',
-        width: state.width,
-        height: state.height
-      }).then(() => {
-        state.renderer = newRenderer;
-        render();
-      });
-    }
-  });
+  console.log('Switch renderer request received - full switch requires reinitialization in main thread');
+  // Just ignore this message for now - full switch is handled in canvas.ts
 }

@@ -23,7 +23,7 @@ onMounted(() => {
     dpr: window.devicePixelRatio,
     width: 1100,
     height: 800,
-    rendererType: 'webgpu'
+    rendererType: '2d'
   });
 
   // Get current renderer type

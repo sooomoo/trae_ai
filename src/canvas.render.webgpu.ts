@@ -1012,7 +1012,7 @@ export class RendererWebGPU implements Renderer {
     
     this.textCtx.font = font;
     this.textCtx.textBaseline = 'alphabetic';
-    this.textCtx.textRendering = 'optimizeLegibility';
+    this.textCtx.textRendering = 'auto';
     
     this.textCtx.setTransform(1, 0, 0, 1, 0, 0);
     this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight);

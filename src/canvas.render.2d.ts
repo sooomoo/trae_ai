@@ -19,7 +19,11 @@ export class Renderer2D implements Renderer {
    */
   init(canvas: OffscreenCanvas, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to get 2D context');
+    }
+    this.ctx = ctx;
     this.dpr = options.dpr;
     this.defaultFont = options.font || this.defaultFont;
     this.width = options.width;

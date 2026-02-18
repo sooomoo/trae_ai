@@ -48,6 +48,8 @@ export class Canvas {
   private fpsCallback: ((fps: number) => void) | null = null;
   // Current renderer type
   private rendererType: '2d' | 'webgpu' = '2d';
+  // Saved init options
+  private savedInitOptions: any = null;
 
   /**
    * Create a new Canvas instance
@@ -94,6 +96,17 @@ export class Canvas {
       defaultFont = '16px Arial';
     }
 
+    // Only save init options if not already saved (initial init)
+    if (!this.savedInitOptions) {
+      this.savedInitOptions = {
+        dpr,
+        font: defaultFont,
+        width,
+        height,
+        rendererType: this.rendererType
+      };
+    }
+
     // Create offscreen canvas
     this.offscreenCanvas = this.canvas.transferControlToOffscreen();
 
@@ -122,17 +135,34 @@ export class Canvas {
   destroy(): void {
     if (!this.initialized) return;
 
-    // Send destroy message to worker
-    this.worker.postMessage({ type: MessageType.DESTROY });
+    try {
+      // Send destroy message to worker
+      this.worker.postMessage({ type: MessageType.DESTROY });
+    } catch (e) {
+      // Ignore errors
+    }
 
-    // Terminate worker
-    this.worker.terminate();
+    try {
+      // Terminate worker
+      this.worker.terminate();
+    } catch (e) {
+      // Ignore errors
+    }
 
-    // Clear resources
-    this.elements.clear();
+    // Clear resources except savedInitOptions and elements
     this.eventListeners.clear();
     this.offscreenCanvas = null;
     this.initialized = false;
+    // Don't clear this.elements here - we might need them for switchRenderer
+  }
+
+  /**
+   * Full destroy - clean up everything
+   */
+  fullDestroy(): void {
+    this.destroy();
+    this.elements.clear();
+    this.savedInitOptions = null;
   }
 
   /**
@@ -360,13 +390,74 @@ export class Canvas {
   switchRenderer(rendererType: '2d' | 'webgpu'): void {
     if (!this.initialized || rendererType === this.rendererType) return;
 
-    // Send switch renderer message to worker
-    this.worker.postMessage({
-      type: 'SWITCH_RENDERER',
-      rendererType
+    // Save current state
+    const elements = Array.from(this.elements.values());
+    const width = this.canvas.width;
+    const height = this.canvas.height;
+    const parent = this.canvas.parentElement;
+    const nextSibling = this.canvas.nextSibling;
+    
+    if (!parent) return;
+
+    // Clean up existing resources
+    this.destroy();
+
+    // Create new canvas element
+    const newCanvas = document.createElement('canvas');
+    newCanvas.width = width;
+    newCanvas.height = height;
+    
+    // Copy canvas styles
+    const computedStyle = getComputedStyle(this.canvas);
+    Array.from(computedStyle).forEach(key => {
+      newCanvas.style.setProperty(key, computedStyle.getPropertyValue(key), computedStyle.getPropertyPriority(key));
     });
     
+    // Copy canvas attributes
+    for (let i = 0; i < this.canvas.attributes.length; i++) {
+      const attr = this.canvas.attributes[i];
+      if (attr.name !== 'width' && attr.name !== 'height') {
+        newCanvas.setAttribute(attr.name, attr.value);
+      }
+    }
+
+    // Replace old canvas with new canvas
+    parent.insertBefore(newCanvas, nextSibling);
+    parent.removeChild(this.canvas);
+    
+    // Update our canvas reference
+    this.canvas = newCanvas;
+    
+    // Clear elements map for fresh start
+    this.elements.clear();
+    
+    // Recreate worker
+    this.worker = new Worker(new URL('./canvas.worker.ts', import.meta.url), {
+      type: 'module'
+    });
+    this.worker.onmessage = this.handleWorkerMessage.bind(this);
+    
+    // Reset state
+    this.initialized = false;
     this.rendererType = rendererType;
+    
+    // Reinitialize with the new renderer type
+    const initOptions = {
+      dpr: this.savedInitOptions?.dpr || window.devicePixelRatio,
+      font: this.savedInitOptions?.font || '16px Arial',
+      width,
+      height,
+      rendererType
+    };
+    
+    this.init(initOptions);
+    
+    // Re-add all elements
+    setTimeout(() => {
+      for (const element of elements) {
+        this.addElement(element);
+      }
+    }, 200);
   }
 
   /**
