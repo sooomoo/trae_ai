@@ -164,7 +164,7 @@ export class RendererWebGPU implements Renderer {
 
     if (color.a > 0) {
       if (borderRadius > 0) {
-        this.renderRoundedRect(left, top, element.width, element.height, borderRadius, color, opacity);
+        this.renderSimpleRect(left, top, element.width, element.height, color, opacity);
       } else {
         this.renderSimpleRect(left, top, element.width, element.height, color, opacity);
       }
@@ -172,7 +172,7 @@ export class RendererWebGPU implements Renderer {
 
     if (strokeWidth > 0 && strokeColor.a > 0) {
       if (borderRadius > 0) {
-        this.renderRoundedRectStroke(left, top, element.width, element.height, borderRadius, strokeWidth, strokeColor, opacity);
+        this.renderSimpleRectStroke(left, top, element.width, element.height, strokeWidth, strokeColor, opacity);
       } else {
         this.renderSimpleRectStroke(left, top, element.width, element.height, strokeWidth, strokeColor, opacity);
       }
