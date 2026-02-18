@@ -10,7 +10,7 @@ const fps = ref(0);
 // Canvas instance
 let canvas: any = null;
 // Current renderer type
-const rendererType = ref<'2d' | 'webgl2'>('2d');
+const rendererType = ref<'2d' | 'webgpu'>('webgpu');
 
 onMounted(() => {
   if (!canvasRef.value) return;
@@ -22,7 +22,8 @@ onMounted(() => {
   canvas.init({
     dpr: window.devicePixelRatio,
     width: 1100,
-    height: 800
+    height: 800,
+    rendererType: 'webgpu'
   });
 
   // Get current renderer type
@@ -434,7 +435,7 @@ function startAnimation() {
 function switchRenderer() {
   if (!canvas) return;
   
-  const newRendererType = rendererType.value === '2d' ? 'webgl2' : '2d';
+  const newRendererType = rendererType.value === '2d' ? 'webgpu' : '2d';
   canvas.switchRenderer(newRendererType);
   rendererType.value = newRendererType;
 }
@@ -459,7 +460,7 @@ function switchRenderer() {
         <li>Layout Animation (container moves, children follow)</li>
         <li>Animation with easing functions</li>
         <li>Real-time FPS display</li>
-        <li>WebGL2 and Canvas 2D renderer support</li>
+        <li>WebGPU and Canvas 2D renderer support</li>
       </ul>
     </div>
   </div>

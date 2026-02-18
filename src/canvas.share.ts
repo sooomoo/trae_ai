@@ -30,7 +30,7 @@ export interface InitOptions {
   font?: string;
   width: number;
   height: number;
-  rendererType?: '2d' | 'webgl2';
+  rendererType?: '2d' | 'webgpu';
 }
 
 // Render message

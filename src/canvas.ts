@@ -20,6 +20,13 @@ import {
   LayoutType
 } from './canvas.share';
 
+// Extend Navigator interface to include WebGPU support
+declare global {
+  interface Navigator {
+    gpu?: any;
+  }
+}
+
 /**
  * Canvas library main class
  * Handles communication with web worker and provides API for creating and managing elements
@@ -40,7 +47,7 @@ export class Canvas {
   // FPS callback
   private fpsCallback: ((fps: number) => void) | null = null;
   // Current renderer type
-  private rendererType: '2d' | 'webgl2' = '2d';
+  private rendererType: '2d' | 'webgpu' = '2d';
 
   /**
    * Create a new Canvas instance
@@ -67,14 +74,14 @@ export class Canvas {
     font?: string;
     width?: number;
     height?: number;
-    rendererType?: '2d' | 'webgl2';
+    rendererType?: '2d' | 'webgpu';
   } = {}): void {
     if (this.initialized) return;
 
     const dpr = options.dpr || window.devicePixelRatio;
     const width = options.width || this.canvas.width;
     const height = options.height || this.canvas.height;
-    this.rendererType = options.rendererType || this.detectBestRenderer();
+    this.rendererType = options.rendererType || '2d';
     
     // Get default font from canvas parent element if not provided
     let defaultFont = options.font;
@@ -272,9 +279,6 @@ export class Canvas {
         return;
       }
 
-      // Generate unique ID for this measurement
-      const id = `measure_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
       // Set up temporary message handler
       const originalHandler = this.worker.onmessage;
       this.worker.onmessage = (event: MessageEvent) => {
@@ -290,7 +294,7 @@ export class Canvas {
           });
         } else if (originalHandler) {
           // Call original handler for other messages
-          originalHandler(event);
+          originalHandler.call(this.worker, event);
         }
       };
 
@@ -345,7 +349,7 @@ export class Canvas {
    * Get current renderer type
    * @returns Current renderer type
    */
-  getRendererType(): '2d' | 'webgl2' {
+  getRendererType(): '2d' | 'webgpu' {
     return this.rendererType;
   }
 
@@ -353,7 +357,7 @@ export class Canvas {
    * Switch renderer type
    * @param rendererType New renderer type
    */
-  switchRenderer(rendererType: '2d' | 'webgl2'): void {
+  switchRenderer(rendererType: '2d' | 'webgpu'): void {
     if (!this.initialized || rendererType === this.rendererType) return;
 
     // Send switch renderer message to worker
@@ -363,22 +367,6 @@ export class Canvas {
     });
     
     this.rendererType = rendererType;
-  }
-
-  /**
-   * Detect best available renderer
-   * @returns Best renderer type
-   */
-  private detectBestRenderer(): '2d' | 'webgl2' {
-    // Try to detect WebGL2 support
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2');
-    
-    if (gl) {
-      return 'webgl2';
-    }
-    
-    return '2d';
   }
 
   /**

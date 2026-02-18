@@ -67,4 +67,4 @@ export type RendererFactory = (type: RendererType) => Renderer;
 /**
  * Renderer types
  */
-export type RendererType = '2d' | 'webgl2' | 'webgpu';
+export type RendererType = '2d' | 'webgpu';

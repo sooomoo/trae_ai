@@ -3,7 +3,6 @@ declare const self: Worker & {
 };
 
 import type {
-  Message,
   InitMessage,
   RenderMessage,
   ResizeMessage,
@@ -13,7 +12,6 @@ import type {
   AnimateMessage,
   TextMeasureMessage,
   TextMeasureResultMessage,
-  Element,
   AnyElement
 } from './canvas.share';
 import {
@@ -21,7 +19,7 @@ import {
   LayoutType
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { RendererWebGL2 } from './canvas.render.webgl2';
+import { RendererWebGPU } from './canvas.render.webgpu';
 import type { Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { getTextMeasurer } from './canvas.text.measure';
@@ -71,7 +69,7 @@ const state: WorkerState & { needsLayout: boolean } = {
 const textMeasurer = getTextMeasurer();
 
 // Handle messages from main thread
-self.onmessage = (event: MessageEvent<Message>) => {
+self.onmessage = (event: MessageEvent) => {
   const message = event.data;
   
   switch (message.type) {
@@ -119,8 +117,8 @@ function handleInit(message: InitMessage): void {
   const rendererType = options.rendererType || '2d';
   let renderer: Renderer;
   
-  if (rendererType === 'webgl2') {
-    renderer = new RendererWebGL2();
+  if (rendererType === 'webgpu') {
+    renderer = new RendererWebGPU();
   } else {
     renderer = new Renderer2D();
   }
@@ -130,17 +128,37 @@ function handleInit(message: InitMessage): void {
     font: options.font,
     width: options.width,
     height: options.height
+  }).then(() => {
+    // Update state after successful initialization
+    state.renderer = renderer;
+    state.width = options.width;
+    state.height = options.height;
+    state.dpr = options.dpr;
+    state.lastRenderTime = performance.now();
+    
+    // Start render loop
+    requestAnimationFrame(renderLoop);
+  }).catch((error) => {
+    console.error('Failed to initialize renderer:', error);
+    // Fallback to 2D renderer
+    if (rendererType === 'webgpu') {
+      console.log('Falling back to 2D renderer');
+      renderer = new Renderer2D();
+      renderer.init(canvas, {
+        dpr: options.dpr,
+        font: options.font,
+        width: options.width,
+        height: options.height
+      }).then(() => {
+        state.renderer = renderer;
+        state.width = options.width;
+        state.height = options.height;
+        state.dpr = options.dpr;
+        state.lastRenderTime = performance.now();
+        requestAnimationFrame(renderLoop);
+      });
+    }
   });
-  
-  // Update state
-  state.renderer = renderer;
-  state.width = options.width;
-  state.height = options.height;
-  state.dpr = options.dpr;
-  state.lastRenderTime = performance.now();
-  
-  // Start render loop
-  requestAnimationFrame(renderLoop);
 }
 
 // Handle render message
@@ -217,7 +235,7 @@ function handleUpdateElement(message: UpdateElementMessage): void {
   const element = state.elements.get(elementId);
   
   if (element) {
-    const updatedElement = { ...element, ...properties };
+    const updatedElement = { ...element, ...properties } as AnyElement;
     state.elements.set(elementId, updatedElement);
     render();
   }
@@ -228,7 +246,8 @@ function handleAnimate(message: AnimateMessage): void {
   const animation: Animation = {
     ...message,
     startTime: performance.now(),
-    id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+    id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    ease: message.ease as EasingName
   };
   
   state.animations.set(animation.id, animation);
@@ -298,7 +317,7 @@ function updateAnimations(timestamp: number): void {
       // Mark as animating
       updatedElement.isAnimating = true;
       
-      state.elements.set(anim.elementId, updatedElement);
+      state.elements.set(anim.elementId, updatedElement as AnyElement);
     }
     
     // Check if animation is complete
@@ -318,7 +337,7 @@ function updateAnimations(timestamp: number): void {
         // Clear animating flag
         finalElement.isAnimating = false;
         
-        state.elements.set(anim.elementId, finalElement);
+        state.elements.set(anim.elementId, finalElement as AnyElement);
       }
     }
   }
@@ -334,7 +353,6 @@ function render(): void {
   if (!state.renderer) return;
   
   // Build UI tree - all elements that are not children of any other are root elements
-  const allIds = new Set(state.elements.keys());
   const childIds = new Set<string>();
   
   // Collect all child IDs
@@ -442,7 +460,6 @@ function performFlexLayout(element: AnyElement): void {
   const flexDirection = (layoutOptions as any).flexDirection || 'row';
   const justifyContent = (layoutOptions as any).justifyContent || 'flex-start';
   const alignItems = (layoutOptions as any).alignItems || 'stretch';
-  const flexWrap = (layoutOptions as any).flexWrap || 'nowrap';
   
   // Calculate available space
   const availableWidth = element.width || state.width;
@@ -562,7 +579,7 @@ function performRelativeLayout(element: AnyElement): void {
 }
 
 // Handle switch renderer message
-function handleSwitchRenderer(message: { rendererType: '2d' | 'webgl2' }): void {
+function handleSwitchRenderer(message: { rendererType: '2d' | 'webgpu' }): void {
   if (!state.renderer || !state.canvas) return;
   
   // Destroy current renderer
@@ -570,8 +587,8 @@ function handleSwitchRenderer(message: { rendererType: '2d' | 'webgl2' }): void 
   
   // Create new renderer
   let newRenderer: Renderer;
-  if (message.rendererType === 'webgl2') {
-    newRenderer = new RendererWebGL2();
+  if (message.rendererType === 'webgpu') {
+    newRenderer = new RendererWebGPU();
   } else {
     newRenderer = new Renderer2D();
   }
@@ -582,8 +599,27 @@ function handleSwitchRenderer(message: { rendererType: '2d' | 'webgl2' }): void 
     font: '16px Arial',
     width: state.width,
     height: state.height
+  }).then(() => {
+    // Update state after successful initialization
+    state.renderer = newRenderer;
+    
+    // Trigger immediate render
+    render();
+  }).catch((error) => {
+    console.error('Failed to switch renderer:', error);
+    // Fallback to 2D renderer
+    if (message.rendererType === 'webgpu') {
+      console.log('Falling back to 2D renderer');
+      newRenderer = new Renderer2D();
+      newRenderer.init(state.canvas, {
+        dpr: state.dpr,
+        font: '16px Arial',
+        width: state.width,
+        height: state.height
+      }).then(() => {
+        state.renderer = newRenderer;
+        render();
+      });
+    }
   });
-  
-  // Update state
-  state.renderer = newRenderer;
 }

@@ -93,7 +93,7 @@ export class Renderer2D implements Renderer {
     if (!this.ctx) return;
 
     // Apply common style properties
-    // this.ctx.save();
+    this.ctx.save();
 
     if (element.opacity !== undefined) {
       this.ctx.globalAlpha = element.opacity;
@@ -115,7 +115,7 @@ export class Renderer2D implements Renderer {
         break;
     }
 
-    // this.ctx.restore();
+    this.ctx.restore();
   }
 
   /**
