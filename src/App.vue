@@ -80,9 +80,10 @@ function createElements() {
   const text = Elements.createText({
     left: 120,
     top: 80,
-    text: 'Hello Canvas Library!',
+    text: '内存管理优化',
     fill: '#ffffff',
-    maxWidth: 180
+    maxWidth: 180,
+    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(text);
 
@@ -119,7 +120,8 @@ function createElements() {
     left: 100,
     top: 380,
     text: 'Flex Layout Demo',
-    fill: '#2c3e50'
+    fill: '#2c3e50',
+    font: '18px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(flexSectionTitle);
 
@@ -206,7 +208,8 @@ function createElements() {
     left: 800,
     top: 100,
     text: 'Relative Layout Demo',
-    fill: '#2c3e50'
+    fill: '#2c3e50',
+    font: '18px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(relativeSectionTitle);
 
@@ -260,7 +263,8 @@ function createElements() {
     left: 30,
     top: 80,
     text: 'Item 1',
-    fill: '#ffffff'
+    fill: '#ffffff',
+    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(relativeText1, relativeContainer.id);
 
@@ -268,7 +272,8 @@ function createElements() {
     left: 130,
     top: 100,
     text: 'Item 2',
-    fill: '#ffffff'
+    fill: '#ffffff',
+    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(relativeText2, relativeContainer.id);
 
@@ -276,7 +281,8 @@ function createElements() {
     left: 230,
     top: 120,
     text: 'Item 3',
-    fill: '#ffffff'
+    fill: '#ffffff',
+    font: '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(relativeText3, relativeContainer.id);
 
@@ -285,7 +291,8 @@ function createElements() {
     left: 100,
     top: 620,
     text: 'Layout Animation Demo',
-    fill: '#2c3e50'
+    fill: '#2c3e50',
+    font: '18px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
   });
   canvas.addElement(layoutAnimSectionTitle);
 
@@ -323,7 +330,7 @@ function createElements() {
       top: 0,
       text: `${i + 1}`,
       fill: '#ffffff',
-      fontSize: 20
+      font: '20px "Microsoft YaHei", "微软雅黑", Arial, sans-serif'
     });
     canvas.addElement(layoutAnimText, layoutAnimContainer.id);
   }

@@ -6,13 +6,13 @@ import { ElementType } from './canvas.share';
  * WebGPU Renderer implementation
  */
 export class RendererWebGPU implements Renderer {
+  private canvas: OffscreenCanvas | null = null;
   private device: GPUDevice | null = null;
   private context: GPUCanvasContext | null = null;
-  private canvas: OffscreenCanvas | null = null;
   private dpr: number = 1;
   private width: number = 0;
   private height: number = 0;
-  private defaultFont: string = '16px Arial';
+  private defaultFont: string = '16px "Microsoft YaHei", "微软雅黑", Arial, sans-serif';
   private sampleCount: number = 4;
   
   private pipeline: GPURenderPipeline | null = null;
@@ -877,6 +877,7 @@ export class RendererWebGPU implements Renderer {
     this.textSampler = this.device.createSampler({
       magFilter: 'linear',
       minFilter: 'linear',
+      mipmapFilter: 'linear',
       addressModeU: 'clamp-to-edge',
       addressModeV: 'clamp-to-edge',
     });
@@ -1010,8 +1011,16 @@ export class RendererWebGPU implements Renderer {
     const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr));
 
     this.textCtx.save();
+    
+    this.textCanvas.width = scaledWidth;
+    this.textCanvas.height = scaledHeight;
+    
+    this.textCtx.font = font;
+    this.textCtx.textBaseline = 'top';
+    this.textCtx.textRendering = 'optimizeLegibility';
+    
     this.textCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight);
+    this.textCtx.clearRect(0, 0, baseWidth, baseHeight);
     
     if (fill && fill !== 'none' && fill !== 'transparent') {
       this.textCtx.fillStyle = fill;
@@ -1026,7 +1035,7 @@ export class RendererWebGPU implements Renderer {
     const texture = this.device.createTexture({
       size: [scaledWidth, scaledHeight, 1],
       format: 'rgba8unorm',
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
 
     const imageData = this.textCtx.getImageData(0, 0, scaledWidth, scaledHeight);
