@@ -13,11 +13,15 @@ export class RendererWebGPU implements Renderer {
   private width: number = 0;
   private height: number = 0;
   private defaultFont: string = '16px Arial';
+  private sampleCount: number = 4;
   
   private pipeline: GPURenderPipeline | null = null;
   private vertexBuffer: GPUBuffer | null = null;
   private uniformBuffer: GPUBuffer | null = null;
   private bindGroup: GPUBindGroup | null = null;
+  
+  private msaaTexture: GPUTexture | null = null;
+  private msaaTextureView: GPUTextureView | null = null;
   
   private rectVertices: Float32Array | null = null;
   private vertexCount: number = 0;
@@ -52,14 +56,15 @@ export class RendererWebGPU implements Renderer {
   }
 
   clear(): void {
-    if (!this.device || !this.context) return;
+    if (!this.device || !this.context || !this.msaaTextureView) return;
     
     const commandEncoder = this.device.createCommandEncoder();
     const textureView = this.context.getCurrentTexture().createView();
     
     const renderPass = commandEncoder.beginRenderPass({
       colorAttachments: [{
-        view: textureView,
+        view: this.msaaTextureView,
+        resolveTarget: textureView,
         clearValue: { r: 0, g: 0, b: 0, a: 0 },
         loadOp: 'clear',
         storeOp: 'store',
@@ -114,6 +119,18 @@ export class RendererWebGPU implements Renderer {
         alphaMode: 'premultiplied',
       });
       
+      if (this.msaaTexture) {
+        this.msaaTexture.destroy();
+      }
+      
+      this.msaaTexture = this.device.createTexture({
+        size: [width * this.dpr, height * this.dpr],
+        sampleCount: this.sampleCount,
+        format: navigator.gpu.getPreferredCanvasFormat(),
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      this.msaaTextureView = this.msaaTexture.createView();
+      
       if (this.uniformBuffer) {
         this.device.queue.writeBuffer(this.uniformBuffer, 0, new Float32Array([width * this.dpr, height * this.dpr]));
       }
@@ -128,6 +145,11 @@ export class RendererWebGPU implements Renderer {
     if (this.uniformBuffer) {
       this.uniformBuffer.destroy();
       this.uniformBuffer = null;
+    }
+    if (this.msaaTexture) {
+      this.msaaTexture.destroy();
+      this.msaaTexture = null;
+      this.msaaTextureView = null;
     }
     this.device = null;
     this.context = null;
@@ -580,7 +602,7 @@ export class RendererWebGPU implements Renderer {
   }
 
   private drawRects(): void {
-    if (!this.device || !this.pipeline || !this.vertexBuffer || !this.uniformBuffer || !this.bindGroup || !this.rectVertices) return;
+    if (!this.device || !this.pipeline || !this.vertexBuffer || !this.uniformBuffer || !this.bindGroup || !this.rectVertices || !this.msaaTextureView) return;
 
     const vertexData = this.rectVertices.slice(0, this.vertexCount * 6);
     this.device.queue.writeBuffer(this.vertexBuffer, 0, vertexData);
@@ -590,7 +612,8 @@ export class RendererWebGPU implements Renderer {
 
     const renderPass = commandEncoder.beginRenderPass({
       colorAttachments: [{
-        view: textureView,
+        view: this.msaaTextureView,
+        resolveTarget: textureView,
         clearValue: { r: 0, g: 0, b: 0, a: 0 },
         loadOp: 'clear',
         storeOp: 'store',
@@ -674,6 +697,9 @@ export class RendererWebGPU implements Renderer {
       },
       primitive: {
         topology: 'triangle-list',
+      },
+      multisample: {
+        count: this.sampleCount,
       },
     });
   }
