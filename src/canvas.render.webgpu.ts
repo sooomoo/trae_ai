@@ -172,7 +172,7 @@ export class RendererWebGPU implements Renderer {
 
     if (strokeWidth > 0 && strokeColor.a > 0) {
       if (borderRadius > 0) {
-        this.renderSimpleRectStroke(left, top, element.width, element.height, strokeWidth, strokeColor, opacity);
+        this.renderRoundedRectStroke(left, top, element.width, element.height, borderRadius, strokeWidth, strokeColor, opacity);
       } else {
         this.renderSimpleRectStroke(left, top, element.width, element.height, strokeWidth, strokeColor, opacity);
       }
@@ -270,97 +270,129 @@ export class RendererWebGPU implements Renderer {
   }
 
   private renderRoundedRectStroke(left: number, top: number, width: number, height: number, radius: number, strokeWidth: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
-    const segments = 8;
+    const segments = 16;
     const halfStroke = strokeWidth / 2;
-    const x1 = left - halfStroke;
-    const y1 = top - halfStroke;
-    const x2 = left + width + halfStroke;
-    const y2 = top + height + halfStroke;
     const r = Math.min(radius, width / 2, height / 2);
+    
+    const outerPoints: {x: number, y: number}[] = [];
+    const innerPoints: {x: number, y: number}[] = [];
 
-    for (let i = 0; i < segments; i++) {
-      const angle1 = (Math.PI / 2) * (i / segments) + Math.PI;
-      const angle2 = (Math.PI / 2) * ((i + 1) / segments) + Math.PI;
-      const x0 = x1 + r;
-      const y0 = y1 + r;
-      const x1Vertex = x0 + r * Math.cos(angle1);
-      const y1Vertex = y0 + r * Math.sin(angle1);
-      const x2Vertex = x0 + r * Math.cos(angle2);
-      const y2Vertex = y0 + r * Math.sin(angle2);
-      this.addRectVertex(x0, y0, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity);
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const angle = Math.PI + (Math.PI / 2) * t;
+      outerPoints.push({
+        x: (left + r) + (r + halfStroke) * Math.cos(angle),
+        y: (top + r) + (r + halfStroke) * Math.sin(angle)
+      });
+      innerPoints.push({
+        x: (left + r) + (r - halfStroke) * Math.cos(angle),
+        y: (top + r) + (r - halfStroke) * Math.sin(angle)
+      });
     }
 
-    this.addRectVertex(x1 + r, y1, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - r, y1, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + r, y1 + strokeWidth, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - r, y1, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - r, y1 + strokeWidth, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + r, y1 + strokeWidth, color.r, color.g, color.b, color.a * opacity);
+    outerPoints.push({ x: left + width - r - halfStroke, y: top - halfStroke });
+    innerPoints.push({ x: left + width - r + halfStroke, y: top + halfStroke });
 
-    for (let i = 0; i < segments; i++) {
-      const angle1 = (Math.PI / 2) * (i / segments) + Math.PI * 1.5;
-      const angle2 = (Math.PI / 2) * ((i + 1) / segments) + Math.PI * 1.5;
-      const x0 = x2 - r;
-      const y0 = y1 + r;
-      const x1Vertex = x0 + r * Math.cos(angle1);
-      const y1Vertex = y0 + r * Math.sin(angle1);
-      const x2Vertex = x0 + r * Math.cos(angle2);
-      const y2Vertex = y0 + r * Math.sin(angle2);
-      this.addRectVertex(x0, y0, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity);
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const angle = Math.PI * 1.5 + (Math.PI / 2) * t;
+      outerPoints.push({
+        x: (left + width - r) + (r + halfStroke) * Math.cos(angle),
+        y: (top + r) + (r + halfStroke) * Math.sin(angle)
+      });
+      innerPoints.push({
+        x: (left + width - r) + (r - halfStroke) * Math.cos(angle),
+        y: (top + r) + (r - halfStroke) * Math.sin(angle)
+      });
     }
 
-    this.addRectVertex(x2 - strokeWidth, y1 + r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2, y1 + r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - strokeWidth, y2 - r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2, y1 + r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2, y2 - r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - strokeWidth, y2 - r, color.r, color.g, color.b, color.a * opacity);
+    outerPoints.push({ x: left + width + halfStroke, y: top + height - r - halfStroke });
+    innerPoints.push({ x: left + width - halfStroke, y: top + height - r + halfStroke });
 
-    for (let i = 0; i < segments; i++) {
-      const angle1 = (Math.PI / 2) * (i / segments);
-      const angle2 = (Math.PI / 2) * ((i + 1) / segments);
-      const x0 = x2 - r;
-      const y0 = y2 - r;
-      const x1Vertex = x0 + r * Math.cos(angle1);
-      const y1Vertex = y0 + r * Math.sin(angle1);
-      const x2Vertex = x0 + r * Math.cos(angle2);
-      const y2Vertex = y0 + r * Math.sin(angle2);
-      this.addRectVertex(x0, y0, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity);
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const angle = Math.PI * 2 + (Math.PI / 2) * t;
+      outerPoints.push({
+        x: (left + width - r) + (r + halfStroke) * Math.cos(angle),
+        y: (top + height - r) + (r + halfStroke) * Math.sin(angle)
+      });
+      innerPoints.push({
+        x: (left + width - r) + (r - halfStroke) * Math.cos(angle),
+        y: (top + height - r) + (r - halfStroke) * Math.sin(angle)
+      });
     }
 
-    this.addRectVertex(x1 + r, y2 - strokeWidth, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - r, y2 - strokeWidth, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + r, y2, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - r, y2 - strokeWidth, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x2 - r, y2, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + r, y2, color.r, color.g, color.b, color.a * opacity);
+    outerPoints.push({ x: left + r + halfStroke, y: top + height + halfStroke });
+    innerPoints.push({ x: left + r - halfStroke, y: top + height - halfStroke });
 
-    for (let i = 0; i < segments; i++) {
-      const angle1 = (Math.PI / 2) * (i / segments) + Math.PI / 2;
-      const angle2 = (Math.PI / 2) * ((i + 1) / segments) + Math.PI / 2;
-      const x0 = x1 + r;
-      const y0 = y2 - r;
-      const x1Vertex = x0 + r * Math.cos(angle1);
-      const y1Vertex = y0 + r * Math.sin(angle1);
-      const x2Vertex = x0 + r * Math.cos(angle2);
-      const y2Vertex = y0 + r * Math.sin(angle2);
-      this.addRectVertex(x0, y0, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x1Vertex, y1Vertex, color.r, color.g, color.b, color.a * opacity);
-      this.addRectVertex(x2Vertex, y2Vertex, color.r, color.g, color.b, color.a * opacity);
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const angle = Math.PI * 0.5 + (Math.PI / 2) * t;
+      outerPoints.push({
+        x: (left + r) + (r + halfStroke) * Math.cos(angle),
+        y: (top + height - r) + (r + halfStroke) * Math.sin(angle)
+      });
+      innerPoints.push({
+        x: (left + r) + (r - halfStroke) * Math.cos(angle),
+        y: (top + height - r) + (r - halfStroke) * Math.sin(angle)
+      });
     }
 
-    this.addRectVertex(x1, y1 + r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + strokeWidth, y1 + r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1, y2 - r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + strokeWidth, y1 + r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1 + strokeWidth, y2 - r, color.r, color.g, color.b, color.a * opacity);
-    this.addRectVertex(x1, y2 - r, color.r, color.g, color.b, color.a * opacity);
+    outerPoints.push({ x: left - halfStroke, y: top + r + halfStroke });
+    innerPoints.push({ x: left + halfStroke, y: top + r - halfStroke });
+
+    for (let i = 0; i < outerPoints.length - 1; i++) {
+      const p1o = outerPoints[i];
+      const p2o = outerPoints[i + 1];
+      const p1i = innerPoints[i];
+      const p2i = innerPoints[i + 1];
+
+      this.addRectVertex(p1o.x, p1o.y, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(p2o.x, p2o.y, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(p1i.x, p1i.y, color.r, color.g, color.b, color.a * opacity);
+
+      this.addRectVertex(p2o.x, p2o.y, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(p2i.x, p2i.y, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(p1i.x, p1i.y, color.r, color.g, color.b, color.a * opacity);
+    }
+
+    const firstO = outerPoints[0];
+    const lastO = outerPoints[outerPoints.length - 1];
+    const firstI = innerPoints[0];
+    const lastI = innerPoints[innerPoints.length - 1];
+
+    this.addRectVertex(lastO.x, lastO.y, color.r, color.g, color.b, color.a * opacity);
+    this.addRectVertex(firstO.x, firstO.y, color.r, color.g, color.b, color.a * opacity);
+    this.addRectVertex(lastI.x, lastI.y, color.r, color.g, color.b, color.a * opacity);
+
+    this.addRectVertex(firstO.x, firstO.y, color.r, color.g, color.b, color.a * opacity);
+    this.addRectVertex(firstI.x, firstI.y, color.r, color.g, color.b, color.a * opacity);
+    this.addRectVertex(lastI.x, lastI.y, color.r, color.g, color.b, color.a * opacity);
+  }
+
+  private renderAnnularWedge(cx: number, cy: number, rInner: number, rOuter: number, startAngle: number, endAngle: number, segments: number, color: { r: number; g: number; b: number; a: number }, opacity: number): void {
+    for (let i = 0; i < segments; i++) {
+      const t1 = i / segments;
+      const t2 = (i + 1) / segments;
+      const angle1 = startAngle + (endAngle - startAngle) * t1;
+      const angle2 = startAngle + (endAngle - startAngle) * t2;
+
+      const x1o = cx + rOuter * Math.cos(angle1);
+      const y1o = cy + rOuter * Math.sin(angle1);
+      const x2o = cx + rOuter * Math.cos(angle2);
+      const y2o = cy + rOuter * Math.sin(angle2);
+      const x1i = cx + rInner * Math.cos(angle1);
+      const y1i = cy + rInner * Math.sin(angle1);
+      const x2i = cx + rInner * Math.cos(angle2);
+      const y2i = cy + rInner * Math.sin(angle2);
+
+      this.addRectVertex(x1o, y1o, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(x2o, y2o, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(x1i, y1i, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(x2o, y2o, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(x2i, y2i, color.r, color.g, color.b, color.a * opacity);
+      this.addRectVertex(x1i, y1i, color.r, color.g, color.b, color.a * opacity);
+    }
   }
 
   private renderText(element: TextElement, left: number, top: number): void {
