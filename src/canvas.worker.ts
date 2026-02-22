@@ -51,7 +51,7 @@ interface Animation {
 }
 
 // Worker state
-const state: WorkerState & { needsLayout: boolean } = {
+const state: WorkerState & { needsLayout: boolean; rootElementsCache: AnyElement[]; elementStructureChanged: boolean } = {
   renderer: null,
   elements: new Map(),
   animations: new Map(),
@@ -62,8 +62,30 @@ const state: WorkerState & { needsLayout: boolean } = {
   frameCount: 0,
   fps: 0,
   needsLayout: true,
-  canvas: null
+  canvas: null,
+  rootElementsCache: [],
+  elementStructureChanged: true
 };
+
+// Object pool for elements
+const elementPool: AnyElement[] = [];
+const maxPoolSize = 5000;
+
+function getElementFromPool(): AnyElement {
+  return elementPool.length > 0 ? elementPool.pop()! : {} as AnyElement;
+}
+
+function returnElementToPool(element: AnyElement): void {
+  if (elementPool.length < maxPoolSize) {
+    // Clear properties
+    Object.keys(element).forEach(key => {
+      if (key !== 'id' && key !== 'type') {
+        delete (element as any)[key];
+      }
+    });
+    elementPool.push(element);
+  }
+}
 
 // Text measurer instance
 const textMeasurer = getTextMeasurer();
@@ -213,6 +235,8 @@ function handleAddElement(message: AddElementMessage): void {
   }
   
   state.elements.set(element.id, element);
+  state.elementStructureChanged = true;
+  state.needsLayout = true;
   render();
 }
 
@@ -226,6 +250,8 @@ function handleRemoveElement(message: RemoveElementMessage): void {
       state.animations.delete(animId);
     }
   }
+  state.elementStructureChanged = true;
+  state.needsLayout = true;
   render();
 }
 
@@ -311,13 +337,10 @@ function updateAnimations(timestamp: number): void {
     // Update element property
     const element = state.elements.get(anim.elementId);
     if (element) {
-      const updatedElement = { ...element };
-      (updatedElement as any)[anim.property] = currentValue;
-      
-      // Mark as animating
-      updatedElement.isAnimating = true;
-      
-      state.elements.set(anim.elementId, updatedElement as AnyElement);
+      // Directly update the element to avoid creating new objects
+      // This is safe because we're only updating animated properties
+      (element as any)[anim.property] = currentValue;
+      element.isAnimating = true;
     }
     
     // Check if animation is complete
@@ -327,17 +350,11 @@ function updateAnimations(timestamp: number): void {
       // Animation complete, perform final pixel snap
       const element = state.elements.get(anim.elementId);
       if (element) {
-        const finalElement = { ...element };
-        
-        // Snap animated property to pixel
+        // Directly update the element
         if (anim.property === 'left' || anim.property === 'top') {
-          (finalElement as any)[anim.property] = Math.round((finalElement as any)[anim.property] * state.dpr) / state.dpr;
+          (element as any)[anim.property] = Math.round((element as any)[anim.property] * state.dpr) / state.dpr;
         }
-        
-        // Clear animating flag
-        finalElement.isAnimating = false;
-        
-        state.elements.set(anim.elementId, finalElement as AnyElement);
+        element.isAnimating = false;
       }
     }
   }
@@ -353,28 +370,44 @@ function render(): void {
   if (!state.renderer) return;
   
   // Build UI tree - all elements that are not children of any other are root elements
-  const childIds = new Set<string>();
+  let rootElements: AnyElement[];
   
-  // Collect all child IDs
-  for (const element of state.elements.values()) {
-    if (element.children) {
-      for (const childId of element.children) {
-        childIds.add(childId);
+  if (state.elementStructureChanged) {
+    const childIds = new Set<string>();
+    
+    // Collect all child IDs
+    for (const element of state.elements.values()) {
+      if (element.children) {
+        for (const childId of element.children) {
+          childIds.add(childId);
+        }
       }
     }
+    
+    // Root elements are elements not in childIds
+    rootElements = Array.from(state.elements.values()).filter(el => !childIds.has(el.id));
+    state.rootElementsCache = rootElements;
+    state.elementStructureChanged = false;
+  } else {
+    rootElements = state.rootElementsCache;
   }
   
-  // Root elements are elements not in childIds
-  const rootElements = Array.from(state.elements.values()).filter(el => !childIds.has(el.id));
-  
-  // Perform layout calculations
-  performLayouts(rootElements);
+  // Perform layout calculations only if needed
+  if (state.needsLayout) {
+    performLayouts(rootElements);
+    state.needsLayout = false;
+  }
   
   // We need to create a copy of elements with absolute coordinates for rendering
   const renderableElements = prepareRenderableElements(rootElements);
   
   // Render elements
   state.renderer.render(renderableElements);
+  
+  // Return elements to pool
+  for (const element of renderableElements) {
+    returnElementToPool(element);
+  }
 }
 
 // Prepare elements with absolute coordinates for rendering
@@ -392,11 +425,11 @@ function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
       absoluteTop = Math.round(absoluteTop * state.dpr) / state.dpr;
     }
     
-    const renderElement: AnyElement = {
-      ...element,
-      left: absoluteLeft,
-      top: absoluteTop
-    };
+    // Get element from pool instead of creating new one
+    const renderElement = getElementFromPool();
+    Object.assign(renderElement, element);
+    renderElement.left = absoluteLeft;
+    renderElement.top = absoluteTop;
     
     renderable.push(renderElement);
     
