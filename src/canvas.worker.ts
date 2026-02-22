@@ -67,26 +67,6 @@ const state: WorkerState & { needsLayout: boolean; rootElementsCache: AnyElement
   elementStructureChanged: true
 };
 
-// Object pool for elements
-const elementPool: AnyElement[] = [];
-const maxPoolSize = 5000;
-
-function getElementFromPool(): AnyElement {
-  return elementPool.length > 0 ? elementPool.pop()! : {} as AnyElement;
-}
-
-function returnElementToPool(element: AnyElement): void {
-  if (elementPool.length < maxPoolSize) {
-    // Clear properties
-    Object.keys(element).forEach(key => {
-      if (key !== 'id' && key !== 'type') {
-        delete (element as any)[key];
-      }
-    });
-    elementPool.push(element);
-  }
-}
-
 // Text measurer instance
 const textMeasurer = getTextMeasurer();
 
@@ -312,7 +292,7 @@ function renderLoop(timestamp: number): void {
   // Update animations
   updateAnimations(timestamp);
   
-  // Render
+  // Always render - smoothness is more important than efficiency for 240Hz
   render();
   
   // Continue loop
@@ -322,23 +302,25 @@ function renderLoop(timestamp: number): void {
 // Update animations
 function updateAnimations(timestamp: number): void {
   const animationsToRemove: string[] = [];
+  const animations = state.animations;
+  const elements = state.elements;
+  const dpr = state.dpr;
   
-  for (const [animId, anim] of state.animations) {
+  // Fast loop with direct property access
+  for (const [animId, anim] of animations) {
     const elapsed = timestamp - anim.startTime;
     const progress = Math.min(elapsed / anim.duration, 1);
     
-    // Get easing function
-    const easing = getEasing(anim.ease);
-    const easedProgress = easing.getValue(progress);
+    // Get easing function and calculate progress
+    const easedProgress = getEasing(anim.ease).getValue(progress);
     
     // Calculate current value
     const currentValue = anim.from + (anim.to - anim.from) * easedProgress;
     
     // Update element property
-    const element = state.elements.get(anim.elementId);
+    const element = elements.get(anim.elementId);
     if (element) {
-      // Directly update the element to avoid creating new objects
-      // This is safe because we're only updating animated properties
+      // Directly update the element
       (element as any)[anim.property] = currentValue;
       element.isAnimating = true;
     }
@@ -348,20 +330,20 @@ function updateAnimations(timestamp: number): void {
       animationsToRemove.push(animId);
       
       // Animation complete, perform final pixel snap
-      const element = state.elements.get(anim.elementId);
+      const element = elements.get(anim.elementId);
       if (element) {
-        // Directly update the element
+        const props = element as any;
         if (anim.property === 'left' || anim.property === 'top') {
-          (element as any)[anim.property] = Math.round((element as any)[anim.property] * state.dpr) / state.dpr;
+          props[anim.property] = Math.round(props[anim.property] * dpr) / dpr;
         }
-        element.isAnimating = false;
+        props.isAnimating = false;
       }
     }
   }
   
   // Remove completed animations
-  for (const animId of animationsToRemove) {
-    state.animations.delete(animId);
+  for (let i = 0; i < animationsToRemove.length; i++) {
+    animations.delete(animationsToRemove[i]);
   }
 }
 
@@ -403,17 +385,32 @@ function render(): void {
   
   // Render elements
   state.renderer.render(renderableElements);
-  
-  // Return elements to pool
-  for (const element of renderableElements) {
-    returnElementToPool(element);
-  }
 }
 
 // Prepare elements with absolute coordinates for rendering
 function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
   const renderable: AnyElement[] = [];
+  const dpr = state.dpr;
   
+  // Fast path for flat hierarchy (most common case - 2000 rectangles)
+  if (elements.length > 0 && elements.every(el => !el.children || el.children.length === 0)) {
+    for (let i = 0; i < elements.length; i++) {
+      const element = elements[i];
+      // Create shallow copy
+      const renderElement = { ...element };
+      
+      // Calculate absolute coordinates (already absolute for root elements)
+      if (!element.isAnimating) {
+        renderElement.left = Math.round(element.left * dpr) / dpr;
+        renderElement.top = Math.round(element.top * dpr) / dpr;
+      }
+      
+      renderable.push(renderElement);
+    }
+    return renderable;
+  }
+  
+  // General case with hierarchy
   function dfs(element: AnyElement, parentLeft: number, parentTop: number): void {
     // Calculate absolute coordinates
     let absoluteLeft = parentLeft + element.left;
@@ -421,13 +418,12 @@ function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
     
     // Only perform pixel snap if not animating
     if (!element.isAnimating) {
-      absoluteLeft = Math.round(absoluteLeft * state.dpr) / state.dpr;
-      absoluteTop = Math.round(absoluteTop * state.dpr) / state.dpr;
+      absoluteLeft = Math.round(absoluteLeft * dpr) / dpr;
+      absoluteTop = Math.round(absoluteTop * dpr) / dpr;
     }
     
-    // Get element from pool instead of creating new one
-    const renderElement = getElementFromPool();
-    Object.assign(renderElement, element);
+    // Create shallow copy
+    const renderElement = { ...element };
     renderElement.left = absoluteLeft;
     renderElement.top = absoluteTop;
     
@@ -435,7 +431,8 @@ function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
     
     // Process children
     if (element.children) {
-      for (const childId of element.children) {
+      for (let i = 0; i < element.children.length; i++) {
+        const childId = element.children[i];
         const child = state.elements.get(childId);
         if (child) {
           dfs(child, absoluteLeft, absoluteTop);
@@ -445,8 +442,8 @@ function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
   }
   
   // Process root elements
-  for (const element of elements) {
-    dfs(element, 0, 0);
+  for (let i = 0; i < elements.length; i++) {
+    dfs(elements[i], 0, 0);
   }
   
   return renderable;

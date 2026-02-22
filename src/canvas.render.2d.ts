@@ -28,7 +28,8 @@ export class Renderer2D implements Renderer {
     this.defaultFont = options.font || this.defaultFont;
     this.width = options.width;
     this.height = options.height;
-    this.ctx.textRendering = 'optimizeLegibility';
+    
+    // Basic optimizations
     this.ctx.textBaseline = 'top';
 
     // Set canvas size with dpr and apply scaling
@@ -53,14 +54,104 @@ export class Renderer2D implements Renderer {
   render(elements: Element[]): void {
     if (!this.ctx || !this.canvas) return;
 
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); // Reset transform
-    // this.ctx.scale(this.dpr, this.dpr);
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const ctx = this.ctx;
+    const width = this.canvas.width;
+    const height = this.canvas.height;
 
-    // Render each element - dpr scaling is already applied
-    // Worker has already calculated absolute coordinates
+    // Reset transform and clear
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    // Batch rendering for rectangles - most common case
+    this.renderRectsBatch(elements, ctx);
+    
+    // Render other elements
+    this.renderOtherElements(elements, ctx);
+  }
+
+  /**
+   * Batch render rectangles for maximum performance
+   */
+  private renderRectsBatch(elements: Element[], ctx: CanvasRenderingContext2D): void {
+    const rects = elements.filter(el => el.type === 'rect');
+    if (rects.length === 0) return;
+
+    // Group rectangles by fill color to minimize state changes
+    const fillGroups = new Map<string, any[]>();
+    const strokeGroups = new Map<string, any[]>();
+
+    for (const element of rects) {
+      const rect = element as any;
+      if (!rect.width || !rect.height) continue;
+
+      // Group by fill color
+      if (rect.fill && rect.fill !== 'none') {
+        const key = rect.fill;
+        if (!fillGroups.has(key)) {
+          fillGroups.set(key, []);
+        }
+        fillGroups.get(key)!.push(rect);
+      }
+
+      // Group by stroke style
+      if (rect.stroke && rect.strokeWidth) {
+        const key = `${rect.stroke}|${rect.strokeWidth}`;
+        if (!strokeGroups.has(key)) {
+          strokeGroups.set(key, []);
+        }
+        strokeGroups.get(key)!.push(rect);
+      }
+    }
+
+    // Render fill groups first
+    for (const [fillColor, group] of fillGroups) {
+      ctx.fillStyle = fillColor;
+      
+      for (const rect of group) {
+        if (rect.borderRadius) {
+          ctx.beginPath();
+          ctx.roundRect(rect.left, rect.top, rect.width, rect.height, rect.borderRadius);
+          ctx.fill();
+        } else {
+          ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
+        }
+      }
+    }
+
+    // Render stroke groups
+    for (const [strokeKey, group] of strokeGroups) {
+      const [strokeColor, strokeWidth] = strokeKey.split('|');
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = parseFloat(strokeWidth);
+      
+      for (const rect of group) {
+        if (rect.borderRadius) {
+          ctx.beginPath();
+          ctx.roundRect(rect.left, rect.top, rect.width, rect.height, rect.borderRadius);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(rect.left, rect.top, rect.width, rect.height);
+        }
+      }
+    }
+  }
+
+  /**
+   * Render non-rectangle elements
+   */
+  private renderOtherElements(elements: Element[], ctx: CanvasRenderingContext2D): void {
     for (const element of elements) {
-      this.renderElement(element);
+      switch (element.type) {
+        case 'text':
+          this.renderText(element as any, element.left, element.top);
+          break;
+        case 'line':
+          this.renderLine(element as any, element.left, element.top);
+          break;
+        case 'path':
+          this.renderPath(element as any, element.left, element.top);
+          break;
+      }
     }
   }
 
@@ -98,7 +189,7 @@ export class Renderer2D implements Renderer {
     if (!this.ctx) return;
 
     // Apply common style properties
-    this.ctx.save();
+    // this.ctx.save();
 
     if (element.opacity !== undefined) {
       this.ctx.globalAlpha = element.opacity;
@@ -120,7 +211,7 @@ export class Renderer2D implements Renderer {
         break;
     }
 
-    this.ctx.restore();
+    // this.ctx.restore();
   }
 
   /**
@@ -321,6 +412,99 @@ export class Renderer2D implements Renderer {
       this.ctx.lineWidth = element.strokeWidth;
       this.ctx.stroke(path);
     }
+  }
+
+  /**
+   * Render multiple rectangles in batch
+   */
+  private renderRects(elements: Element[]): void {
+    if (!this.ctx || elements.length === 0) return;
+
+    this.ctx.save();
+
+    for (const element of elements) {
+      if (element.type === 'rect') {
+        const rect = element as RectElement;
+        if (!rect.width || !rect.height) continue;
+        
+        if (element.opacity !== undefined) {
+          this.ctx.globalAlpha = element.opacity;
+        }
+
+        this.renderRect(rect, element.left, element.top);
+      }
+    }
+
+    this.ctx.restore();
+  }
+
+  /**
+   * Render multiple texts in batch
+   */
+  private renderTexts(elements: Element[]): void {
+    if (!this.ctx || elements.length === 0) return;
+
+    this.ctx.save();
+
+    for (const element of elements) {
+      if (element.type === 'text') {
+        const text = element as TextElement;
+        
+        if (element.opacity !== undefined) {
+          this.ctx.globalAlpha = element.opacity;
+        }
+
+        this.renderText(text, element.left, element.top);
+      }
+    }
+
+    this.ctx.restore();
+  }
+
+  /**
+   * Render multiple lines in batch
+   */
+  private renderLines(elements: Element[]): void {
+    if (!this.ctx || elements.length === 0) return;
+
+    this.ctx.save();
+
+    for (const element of elements) {
+      if (element.type === 'line') {
+        const line = element as LineElement;
+        
+        if (element.opacity !== undefined) {
+          this.ctx.globalAlpha = element.opacity;
+        }
+
+        this.renderLine(line, element.left, element.top);
+      }
+    }
+
+    this.ctx.restore();
+  }
+
+  /**
+   * Render multiple paths in batch
+   */
+  private renderPaths(elements: Element[]): void {
+    if (!this.ctx || elements.length === 0) return;
+
+    this.ctx.save();
+
+    for (const element of elements) {
+      if (element.type === 'path') {
+        const path = element as PathElement;
+        
+        if (element.opacity !== undefined) {
+          this.ctx.globalAlpha = element.opacity;
+        }
+
+        this.renderPath(path, element.left, element.top);
+      }
+    }
+
+    this.ctx.restore();
   }
 
   /**
