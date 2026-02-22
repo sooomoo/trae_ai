@@ -11,6 +11,10 @@ const fps = ref(0);
 let canvas: any = null;
 // Current renderer type
 const rendererType = ref<'2d' | 'webgpu'>('webgpu');
+// Track which demos are created
+const demosCreated = ref<Set<string>>(new Set());
+// Background element id
+let backgroundId: string | null = null;
 
 onMounted(() => {
   if (!canvasRef.value) return;
@@ -34,11 +38,8 @@ onMounted(() => {
     fps.value = newFps;
   });
 
-  // Create elements
-  createElements();
-
-  // Start animation
-  startAnimation();
+  // Create background
+  createBackground();
 });
 
 onUnmounted(() => {
@@ -47,12 +48,9 @@ onUnmounted(() => {
   }
 });
 
-const stressTestElementIds: string[] = [];
-
-function createElements() {
+function createBackground() {
   if (!canvas) return;
 
-  // Create background rectangle
   const background = Elements.createRect({
     left: 0,
     top: 0,
@@ -61,6 +59,11 @@ function createElements() {
     fill: '#f0f0f0'
   });
   canvas.addElement(background);
+  backgroundId = background.id;
+}
+
+function createBasicDemo() {
+  if (!canvas || demosCreated.value.has('basic')) return;
 
   // Create a colored rectangle with rounded corners
   const rect = Elements.createRect({
@@ -83,7 +86,7 @@ function createElements() {
     text: '内存管理优化',
     fill: '#000',
     maxWidth: 180,
-    font: '24px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text);
 
@@ -93,7 +96,7 @@ function createElements() {
     top: 0,
     points: [[400, 30], [600, 180], [700, 80], [500, 280]],
     stroke: '#e74c3c',
-    strokeWidth: 3, 
+    strokeWidth: 3,
     lineCap: 'round',
     lineJoin: 'round'
   });
@@ -114,6 +117,12 @@ function createElements() {
     closed: false
   });
   canvas.addElement(path);
+
+  demosCreated.value.add('basic');
+}
+
+function createFlexDemo() {
+  if (!canvas || demosCreated.value.has('flex')) return;
 
   // Flex Layout Demo Section
   const flexSectionTitle = Elements.createText({
@@ -203,6 +212,12 @@ function createElements() {
   });
   canvas.addElement(flexColItem3, flexContainerCol.id);
 
+  demosCreated.value.add('flex');
+}
+
+function createRelativeDemo() {
+  if (!canvas || demosCreated.value.has('relative')) return;
+
   // Relative Layout Demo Section
   const relativeSectionTitle = Elements.createText({
     left: 800,
@@ -286,7 +301,13 @@ function createElements() {
   });
   canvas.addElement(relativeText3, relativeContainer.id);
 
-  // ============ Layout Animation Demo Section ============
+  demosCreated.value.add('relative');
+}
+
+function createAnimationDemo() {
+  if (!canvas || demosCreated.value.has('animation')) return;
+
+  // Layout Animation Demo Section
   const layoutAnimSectionTitle = Elements.createText({
     left: 100,
     top: 620,
@@ -335,7 +356,103 @@ function createElements() {
     canvas.addElement(layoutAnimText, layoutAnimContainer.id);
   }
 
-  // ============ Stress Test Section ============
+  demosCreated.value.add('animation');
+}
+
+function startAnimations() {
+  if (!canvas) return;
+
+  // Animate main rectangle position (left)
+  let mainRectDirection = 1;
+  setInterval(() => {
+    canvas.animate('animatedRect', 'left', mainRectDirection === 1 ? 100 : 500, mainRectDirection === 1 ? 500 : 100, 2000, 'easeInOutCubic');
+    mainRectDirection = mainRectDirection === 1 ? -1 : 1;
+  }, 2000);
+
+  // Animate relative item position (top)
+  let relativeItemDirection = 1;
+  setInterval(() => {
+    canvas.animate('relativeItem1', 'top', relativeItemDirection === 1 ? 10 : 150, relativeItemDirection === 1 ? 150 : 10, 1500, 'easeInOutSine');
+    canvas.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
+    relativeItemDirection = relativeItemDirection === 1 ? -1 : 1;
+  }, 1500);
+
+  // Layout Animation Demo
+  let layoutAnimDirection = 1;
+  setInterval(() => {
+    canvas.animate('layoutAnimContainer', 'left', layoutAnimDirection === 1 ? 100 : 600, layoutAnimDirection === 1 ? 600 : 100, 3000, 'easeInOutCubic');
+    layoutAnimDirection = layoutAnimDirection === 1 ? -1 : 1;
+  }, 3000);
+}
+
+function createAllDemos() {
+  createBasicDemo();
+  createFlexDemo();
+  createRelativeDemo();
+  createAnimationDemo();
+  startAnimations();
+}
+
+function switchRenderer() {
+  if (!canvas) return;
+
+  const newRendererType = rendererType.value === '2d' ? 'webgpu' : '2d';
+  canvas.switchRenderer(newRendererType);
+  rendererType.value = newRendererType;
+}
+
+let stressTestIntervals: number[] = [];
+const stressTestElementIds: string[] = [];
+
+function createStressTest() {
+  if (!canvas || demosCreated.value.has('stress')) return;
+
+  // const elementCount = 200;
+
+  // for (let i = 0; i < elementCount; i++) {
+  //   const id = `stress_${Date.now()}_${i}`;
+  //   const size = 20 + Math.random() * 30;
+  //   const x = Math.random() * 1000;
+  //   const y = Math.random() * 700;
+
+  //   const rect = Elements.createRect({
+  //     id,
+  //     left: x,
+  //     top: y,
+  //     width: size,
+  //     height: size,
+  //     borderRadius: Math.random() * 5,
+  //     fill: `hsl(${Math.random() * 360}, 70%, 50%)`,
+  //     stroke: `hsl(${Math.random() * 360}, 70%, 40%)`,
+  //     strokeWidth: 1 + Math.random() * 2
+  //   });
+
+  //   canvas.addElement(rect);
+  //   stressTestElementIds.push(id);
+
+  //   const duration = 1000 + Math.random() * 2000;
+  //   const easings = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'easeInQuad', 'easeOutQuad', 'easeInOutQuad', 'easeInCubic', 'easeOutCubic', 'easeInOutCubic'] as const;
+  //   const ease = easings[Math.floor(Math.random() * easings.length)];
+
+  //   let currentX = x;
+  //   let currentY = y;
+
+  //   const startAnimation = () => {
+  //     const nextX = Math.random() * 1000;
+  //     const nextY = Math.random() * 700;
+
+  //     canvas.animate(id, 'left', currentX, nextX, duration, ease);
+  //     canvas.animate(id, 'top', currentY, nextY, duration, ease);
+
+  //     currentX = nextX;
+  //     currentY = nextY;
+  //   };
+
+  //   startAnimation();
+  //   const intervalId = window.setInterval(startAnimation, duration);
+  //   stressTestIntervals.push(intervalId);
+  // }
+
   const stressContainer = Elements.createRect({
     id: 'stressContainer',
     left: 0,
@@ -364,55 +481,22 @@ function createElements() {
       const left = startX + col * (rectWidth + spacingX);
       const top = startY + row * (rectHeight + spacingY);
       const hue = (col + row) * 10;
-      
+
       const stressRect = Elements.createRect({
         id: `stressRect_${row}_${col}`,
         left,
         top,
         width: rectWidth,
         height: rectHeight,
-        fill: `hsl(${hue}, 80%, 60%)`,
-        // borderRadius: 2
+        fill: `hsl(${hue % 360}, 80%, 60%)`,
+        borderRadius: 4,
       });
-      
+
       canvas.addElement(stressRect, stressContainer.id);
       stressTestElementIds.push(stressRect.id);
     }
   }
-}
 
-function startAnimation() {
-  if (!canvas) return;
-
-  // Animate main rectangle position (left)
-  let mainRectDirection = 1;
-  setInterval(() => {
-    canvas.animate('animatedRect', 'left', mainRectDirection === 1 ? 100 : 500, mainRectDirection === 1 ? 500 : 100, 2000, 'easeInOutCubic');
-    mainRectDirection = mainRectDirection === 1 ? -1 : 1;
-  }, 2000);
-
-  // Animate relative item position (top)
-  let relativeItemDirection = 1;
-  setInterval(() => {
-    canvas.animate('relativeItem1', 'top', relativeItemDirection === 1 ? 10 : 150, relativeItemDirection === 1 ? 150 : 10, 1500, 'easeInOutSine');
-    canvas.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
-    relativeItemDirection = relativeItemDirection === 1 ? -1 : 1;
-  }, 1500);
-
-  // ============ Layout Animation Demo ============
-  let layoutAnimDirection = 1;
-  setInterval(() => {
-    canvas.animate('layoutAnimContainer', 'left', layoutAnimDirection === 1 ? 100 : 600, layoutAnimDirection === 1 ? 600 : 100, 3000, 'easeInOutCubic');
-    layoutAnimDirection = layoutAnimDirection === 1 ? -1 : 1;
-  }, 3000);
-
-  // ============ Stress Test Animation ============
-  const cols = 50;
-  const rows = 40;
-  const rectWidth = 16;
-  const rectHeight = 16;
-  const spacingY = 2;
-  const startY = 30;
   const bounceOffset = 40;
   let stressTestDirection = 1;
 
@@ -437,14 +521,22 @@ function startAnimation() {
 
   // Start stress test after a short delay
   setTimeout(startStressTestAnimation, 500);
+
+  demosCreated.value.add('stress');
 }
 
-function switchRenderer() {
-  if (!canvas) return;
-  
-  const newRendererType = rendererType.value === '2d' ? 'webgpu' : '2d';
-  canvas.switchRenderer(newRendererType);
-  rendererType.value = newRendererType;
+function stopStressTest() {
+  for (const intervalId of stressTestIntervals) {
+    clearInterval(intervalId);
+  }
+  stressTestIntervals.length = 0;
+
+  for (const id of stressTestElementIds) {
+    canvas.removeElement(id);
+  }
+  stressTestElementIds.length = 0;
+
+  demosCreated.value.delete('stress');
 }
 </script>
 
@@ -454,7 +546,19 @@ function switchRenderer() {
     <div class="fps-display">FPS: {{ fps }}</div>
     <div class="renderer-display">Renderer: {{ rendererType }}</div>
     <button class="switch-button" @click="switchRenderer">Switch Renderer</button>
+
+    <div class="demo-buttons">
+      <button class="demo-button" @click="createBasicDemo">Create Basic Demo</button>
+      <button class="demo-button" @click="createFlexDemo">Create Flex Demo</button>
+      <button class="demo-button" @click="createRelativeDemo">Create Relative Demo</button>
+      <button class="demo-button" @click="createAnimationDemo">Create Animation Demo</button>
+      <button class="demo-button create-all" @click="createAllDemos">Create All Demos</button>
+      <button class="demo-button stress-test" @click="createStressTest">Start Stress Test</button>
+      <button class="demo-button stop-stress" @click="stopStressTest">Stop Stress Test</button>
+    </div>
+
     <canvas ref="canvasRef" width="1100" height="800"></canvas>
+
     <div class="instructions">
       <h2>Features Demonstrated:</h2>
       <ul>
@@ -476,7 +580,7 @@ function switchRenderer() {
 <style scoped>
 .app {
   font: 18px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  max-width: 1000px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
   position: relative;
@@ -534,6 +638,54 @@ canvas {
 
 .switch-button:hover {
   background-color: #2980b9;
+}
+
+.demo-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+
+.demo-button {
+  background-color: #2ecc71;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background-color 0.3s;
+  font-size: 14px;
+}
+
+.demo-button:hover {
+  background-color: #27ae60;
+}
+
+.demo-button.create-all {
+  background-color: #e67e22;
+}
+
+.demo-button.create-all:hover {
+  background-color: #d35400;
+}
+
+.demo-button.stress-test {
+  background-color: #e74c3c;
+}
+
+.demo-button.stress-test:hover {
+  background-color: #c0392b;
+}
+
+.demo-button.stop-stress {
+  background-color: #95a5a6;
+}
+
+.demo-button.stop-stress:hover {
+  background-color: #7f8c8d;
 }
 
 .instructions {

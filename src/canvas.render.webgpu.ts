@@ -506,7 +506,7 @@ export class RendererWebGPU implements Renderer {
   }
 
   private drawTexts(): void {
-    if (!this.device || !this.textPipeline || !this.textVertexBuffer || !this.uniformBuffer || !this.textVertices) return;
+    if (!this.device || !this.textPipeline || !this.textVertexBuffer || !this.uniformBuffer || !this.textVertices || !this.msaaTextureView) return;
 
     const vertexData = this.textVertices.slice(0, this.textVertexCount * 8);
     this.device.queue.writeBuffer(this.textVertexBuffer, 0, vertexData);
@@ -516,7 +516,8 @@ export class RendererWebGPU implements Renderer {
 
     const renderPass = commandEncoder.beginRenderPass({
       colorAttachments: [{
-        view: textureView,
+        view: this.msaaTextureView,
+        resolveTarget: textureView,
         loadOp: 'load',
         storeOp: 'store',
       }],
@@ -876,6 +877,7 @@ export class RendererWebGPU implements Renderer {
     this.textSampler = this.device.createSampler({
       magFilter: 'linear',
       minFilter: 'linear',
+      mipmapFilter: 'nearest',
       addressModeU: 'clamp-to-edge',
       addressModeV: 'clamp-to-edge',
     });
@@ -975,6 +977,9 @@ export class RendererWebGPU implements Renderer {
       primitive: {
         topology: 'triangle-list',
       },
+      multisample: {
+        count: this.sampleCount,
+      },
     });
   }
 
@@ -1001,26 +1006,27 @@ export class RendererWebGPU implements Renderer {
     this.textCtx.font = font;
     const metrics = this.textCtx.measureText(text);
     const baseWidth = Math.ceil(metrics.width || text.length * 16);
-    const baseHeight = Math.ceil(fontSize * 2.0);
-    const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr));
-    const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr));
+    const baseHeight = Math.ceil(fontSize * 1.2); 
+    const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr ));
+    const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr ));
 
     this.textCanvas.width = scaledWidth;
     this.textCanvas.height = scaledHeight;
     
-    this.textCtx.save();
+    // this.textCtx.save();
     
-    this.textCtx.font = font;
+    // this.textCtx.imageSmoothingEnabled = true;
+    this.textCtx.imageSmoothingQuality = 'high';
+    
     this.textCtx.textBaseline = 'alphabetic';
     this.textCtx.textRendering = 'auto';
     
-    this.textCtx.setTransform(1, 0, 0, 1, 0, 0);
-    this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight);
+    this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight); 
+    this.textCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     
-    const scaledFont = font.replace(/\d+px/, `${fontSize * this.dpr}px`);
-    this.textCtx.font = scaledFont;
+    this.textCtx.font = font;
     
-    const yPos = fontSize * this.dpr * 0.8;
+    const yPos = fontSize * 0.8;
     
     if (fill && fill !== 'none' && fill !== 'transparent') {
       this.textCtx.fillStyle = fill;
@@ -1028,7 +1034,7 @@ export class RendererWebGPU implements Renderer {
     }
     if (stroke && stroke !== 'none' && stroke !== 'transparent' && strokeWidth) {
       this.textCtx.strokeStyle = stroke;
-      this.textCtx.lineWidth = strokeWidth * this.dpr;
+      this.textCtx.lineWidth = strokeWidth;
       this.textCtx.strokeText(text, 0, yPos);
     }
 
@@ -1046,7 +1052,7 @@ export class RendererWebGPU implements Renderer {
       { width: scaledWidth, height: scaledHeight }
     );
 
-    this.textCtx.restore();
+    // this.textCtx.restore();
     
     this.textTextures.set(key, { texture, width: baseWidth, height: baseHeight, lastUsed: now });
     

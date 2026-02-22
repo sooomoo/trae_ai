@@ -392,8 +392,8 @@ export class Canvas {
 
     // Save current state
     const elements = Array.from(this.elements.values());
-    const width = this.canvas.width;
-    const height = this.canvas.height;
+    const width = this.savedInitOptions?.width || this.canvas.width;
+    const height = this.savedInitOptions?.height || this.canvas.height;
     const parent = this.canvas.parentElement;
     const nextSibling = this.canvas.nextSibling;
     
@@ -404,8 +404,6 @@ export class Canvas {
 
     // Create new canvas element
     const newCanvas = document.createElement('canvas');
-    newCanvas.width = width;
-    newCanvas.height = height;
     
     // Copy canvas styles
     const computedStyle = getComputedStyle(this.canvas);
