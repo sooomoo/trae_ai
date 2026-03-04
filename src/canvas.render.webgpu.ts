@@ -29,7 +29,7 @@ class TinySDF {
     this.size = this.fontSize + this.buffer * 2;
 
     this.canvas = new OffscreenCanvas(this.size, this.size);
-    const ctx = this.canvas.getContext('2d');
+    const ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
       throw new Error('Failed to create OffscreenCanvas context');
     }
@@ -1031,9 +1031,7 @@ export class RendererWebGPU implements Renderer {
         @fragment
         fn fragmentMain(@location(0) texCoord: vec2f, @location(1) color: vec4f) -> @location(0) vec4f {
           let texColor = textureSample(textTexture, textureSampler, texCoord);
-          let distance = texColor.r;
-          let alpha = smoothstep(0.45, 0.55, distance);
-          return vec4f(color.rgb, alpha * color.a);
+          return vec4f(color.rgb, texColor.a * color.a);
         }
       `
     });
@@ -1113,44 +1111,40 @@ export class RendererWebGPU implements Renderer {
 
     const fontSize = parseInt(font);
     const fontName = font.replace(/^\d+px\s*/, '');
-    const sdfKey = `${fontName}|${fontSize}`;
     
-    let sdfGenerator = this.sdfGenerators.get(sdfKey);
-    if (!sdfGenerator) {
-      sdfGenerator = new TinySDF(fontSize, 3, 2, 128, fontName);
-      this.sdfGenerators.set(sdfKey, sdfGenerator);
-    }
-
-    const charSize = fontSize + 6; // Including buffer
-    const baseWidth = Math.ceil(text.length * charSize);
+    // Calculate text dimensions
+    const charWidth = fontSize * 0.6;
+    const baseWidth = Math.ceil(text.length * charWidth);
     const baseHeight = Math.ceil(fontSize * 1.5);
     const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr));
     const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr));
 
+    // Create canvas and context
     const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     
     if (!ctx) {
       throw new Error('Failed to create canvas context');
     }
 
+    // Clear canvas and set up context
     ctx.clearRect(0, 0, scaledWidth, scaledHeight);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.font = font;
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = fill;
 
-    let x = 0;
-    const baseline = fontSize * 1.2;
-    for (const char of text) {
-      const glyph = sdfGenerator.draw(char);
-      ctx.putImageData(glyph, x, baseline - fontSize - 3);
-      x += charSize;
-    }
+    // Draw text directly
+    ctx.fillText(text, 0, 0);
 
+    // Create GPU texture
     const texture = this.device.createTexture({
       size: [scaledWidth, scaledHeight, 1],
       format: 'rgba8unorm',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
 
+    // Write image data to texture
     const imageData = ctx.getImageData(0, 0, scaledWidth, scaledHeight);
     this.device.queue.writeTexture(
       { texture },
@@ -1159,6 +1153,7 @@ export class RendererWebGPU implements Renderer {
       { width: scaledWidth, height: scaledHeight }
     );
 
+    // Cache the texture
     this.textTextures.set(key, { texture, width: baseWidth, height: baseHeight, lastUsed: now });
     
     return { texture, width: baseWidth, height: baseHeight, key };
