@@ -2,6 +2,129 @@ import type { Renderer, RendererInitOptions } from './canvas.render';
 import type { Element, RectElement, TextElement, LineElement, PathElement } from './canvas.share';
 import { ElementType } from './canvas.share';
 
+// Custom TinySDF wrapper that works in both main thread and Web Worker
+class TinySDF {
+  private fontSize: number;
+  private buffer: number;
+  private radius: number;
+  private cutoff: number;
+  private fontFamily: string;
+  private size: number;
+  private canvas: OffscreenCanvas;
+  private ctx: OffscreenCanvasRenderingContext2D;
+  private middle: number;
+  private gridOuter: Float64Array;
+  private gridInner: Float64Array;
+  private f: Float64Array;
+  private d: Float64Array;
+  private z: Float64Array;
+  private v: Int16Array;
+
+  constructor(fontSize: number, buffer: number, radius: number, cutoff: number, fontFamily: string) {
+    this.fontSize = fontSize || 24;
+    this.buffer = buffer === undefined ? 3 : buffer;
+    this.cutoff = cutoff || 0.25;
+    this.fontFamily = fontFamily || 'sans-serif';
+    this.radius = radius || 8;
+    this.size = this.fontSize + this.buffer * 2;
+
+    this.canvas = new OffscreenCanvas(this.size, this.size);
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to create OffscreenCanvas context');
+    }
+    this.ctx = ctx;
+    this.ctx.font = fontSize + 'px ' + this.fontFamily;
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillStyle = 'black';
+
+    // temporary arrays for the distance transform
+    this.gridOuter = new Float64Array(this.size * this.size);
+    this.gridInner = new Float64Array(this.size * this.size);
+    this.f = new Float64Array(this.size);
+    this.d = new Float64Array(this.size);
+    this.z = new Float64Array(this.size + 1);
+    this.v = new Int16Array(this.size);
+
+    // Set middle to center of canvas
+    this.middle = Math.round(this.size / 2);
+  }
+
+  draw(char: string): ImageData {
+    this.ctx.clearRect(0, 0, this.size, this.size);
+    this.ctx.fillText(char, this.buffer, this.middle);
+
+    const imgData = this.ctx.getImageData(0, 0, this.size, this.size);
+    const data = imgData.data;
+
+    for (let i = 0; i < this.size * this.size; i++) {
+      const a = data[i * 4 + 3] / 255; // alpha value
+      this.gridOuter[i] = a === 1 ? 0 : a === 0 ? 1e20 : Math.pow(Math.max(0, 0.5 - a), 2);
+      this.gridInner[i] = a === 1 ? 1e20 : a === 0 ? 0 : Math.pow(Math.max(0, a - 0.5), 2);
+    }
+
+    this.edt(this.gridOuter, this.size, this.size);
+    this.edt(this.gridInner, this.size, this.size);
+
+    for (let i = 0; i < this.size * this.size; i++) {
+      const d = this.gridOuter[i] - this.gridInner[i];
+      const c = Math.max(0, Math.min(255, Math.round(255 - 255 * (d / this.radius + this.cutoff))));
+      data[4 * i + 0] = c;
+      data[4 * i + 1] = c;
+      data[4 * i + 2] = c;
+      data[4 * i + 3] = 255;
+    }
+
+    return imgData;
+  }
+
+  // 2D Euclidean distance transform by Felzenszwalb & Huttenlocher https://cs.brown.edu/~pff/dt/
+  private edt(data: Float64Array, width: number, height: number): void {
+    for (let x = 0; x < width; x++) {
+      for (let y = 0; y < height; y++) {
+        this.f[y] = data[y * width + x];
+      }
+      this.edt1d(this.f, this.d, this.v, this.z, height);
+      for (let y = 0; y < height; y++) {
+        data[y * width + x] = this.d[y];
+      }
+    }
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        this.f[x] = data[y * width + x];
+      }
+      this.edt1d(this.f, this.d, this.v, this.z, width);
+      for (let x = 0; x < width; x++) {
+        data[y * width + x] = Math.sqrt(this.d[x]);
+      }
+    }
+  }
+
+  // 1D squared distance transform
+  private edt1d(f: Float64Array, d: Float64Array, v: Int16Array, z: Float64Array, n: number): void {
+    v[0] = 0;
+    z[0] = -1e20;
+    z[1] = 1e20;
+
+    for (let q = 1, k = 0; q < n; q++) {
+      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) {
+        k--;
+        s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      }
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = 1e20;
+    }
+
+    for (let q = 0, k = 0; q < n; q++) {
+      while (z[k + 1] < q) k++;
+      d[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
+    }
+  }
+}
+
 /**
  * WebGPU Renderer implementation
  */
@@ -26,8 +149,6 @@ export class RendererWebGPU implements Renderer {
   private rectVertices: Float32Array | null = null;
   private vertexCount: number = 0;
   
-  private textCanvas: OffscreenCanvas | null = null;
-  private textCtx: OffscreenCanvasRenderingContext2D | null = null;
   private textPipeline: GPURenderPipeline | null = null;
   private textVertexBuffer: GPUBuffer | null = null;
   private textVertices: Float32Array | null = null;
@@ -38,6 +159,7 @@ export class RendererWebGPU implements Renderer {
   private currentTextBindGroups: { key: string, width: number, height: number }[] = [];
   private textUniformBindGroup: GPUBindGroup | null = null;
   private maxCacheSize = 100;
+  private sdfGenerators: Map<string, TinySDF> = new Map();
 
   async init(canvas: OffscreenCanvas, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -45,11 +167,6 @@ export class RendererWebGPU implements Renderer {
     this.defaultFont = options.font || this.defaultFont;
     this.width = options.width;
     this.height = options.height;
-
-    this.textCanvas = new OffscreenCanvas(2048, 512);
-    this.textCtx = this.textCanvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
-    this.textCtx.textBaseline = 'top';
-    this.textCtx.textRendering = 'optimizeLegibility';
 
     if (!navigator.gpu) {
       throw new Error('WebGPU not supported');
@@ -188,8 +305,6 @@ export class RendererWebGPU implements Renderer {
     this.device = null;
     this.context = null;
     this.canvas = null;
-    this.textCanvas = null;
-    this.textCtx = null;
   }
 
   private renderElement(element: Element): void {
@@ -454,7 +569,7 @@ export class RendererWebGPU implements Renderer {
   }
 
   private renderText(element: TextElement, left: number, top: number): void {
-    if (!element.text || !this.device || !this.textCanvas || !this.textCtx) return;
+    if (!element.text || !this.device) return;
 
     const text = element.text;
     const font = element.font || this.defaultFont;
@@ -480,13 +595,9 @@ export class RendererWebGPU implements Renderer {
 
       let xOffset = 0;
       if (textAlign === 'center') {
-        this.textCtx.font = font;
-        const metrics = this.textCtx.measureText(line);
-        xOffset = -metrics.width / 2;
+        xOffset = -width / 2;
       } else if (textAlign === 'right') {
-        this.textCtx.font = font;
-        const metrics = this.textCtx.measureText(line);
-        xOffset = -metrics.width;
+        xOffset = -width;
       }
 
       const x1 = left + xOffset;
@@ -494,12 +605,13 @@ export class RendererWebGPU implements Renderer {
       const x2 = x1 + width;
       const y2 = y1 + height;
 
-      this.addTextVertex(x1, y1, 0, 0, 1, 1, 1, opacity);
-      this.addTextVertex(x2, y1, 1, 0, 1, 1, 1, opacity);
-      this.addTextVertex(x1, y2, 0, 1, 1, 1, 1, opacity);
-      this.addTextVertex(x2, y1, 1, 0, 1, 1, 1, opacity);
-      this.addTextVertex(x2, y2, 1, 1, 1, 1, 1, opacity);
-      this.addTextVertex(x1, y2, 0, 1, 1, 1, 1, opacity);
+      const color = this.parseColor(fill);
+      this.addTextVertex(x1, y1, 0, 0, color.r, color.g, color.b, color.a * opacity);
+      this.addTextVertex(x2, y1, 1, 0, color.r, color.g, color.b, color.a * opacity);
+      this.addTextVertex(x1, y2, 0, 1, color.r, color.g, color.b, color.a * opacity);
+      this.addTextVertex(x2, y1, 1, 0, color.r, color.g, color.b, color.a * opacity);
+      this.addTextVertex(x2, y2, 1, 1, color.r, color.g, color.b, color.a * opacity);
+      this.addTextVertex(x1, y2, 0, 1, color.r, color.g, color.b, color.a * opacity);
 
       y += parseInt(font) * lineHeight;
     }
@@ -555,19 +667,16 @@ export class RendererWebGPU implements Renderer {
   }
 
   private wrapText(text: string, font: string, maxWidth: number): string[] {
-    if (!this.textCtx) return [text];
-
-    const originalFont = this.textCtx.font;
-    this.textCtx.font = font;
-
+    const fontSize = parseInt(font);
+    const charWidth = fontSize * 0.6;
+    
     const words = text.split(' ');
     const lines: string[] = [];
     let currentLine = words[0] || '';
 
     for (let i = 1; i < words.length; i++) {
       const testLine = `${currentLine} ${words[i]}`;
-      const metrics = this.textCtx.measureText(testLine);
-      const testWidth = metrics.width;
+      const testWidth = testLine.length * charWidth;
 
       if (testWidth <= maxWidth) {
         currentLine = testLine;
@@ -578,8 +687,6 @@ export class RendererWebGPU implements Renderer {
     }
 
     lines.push(currentLine);
-    this.textCtx.font = originalFont;
-
     return lines;
   }
 
@@ -924,7 +1031,9 @@ export class RendererWebGPU implements Renderer {
         @fragment
         fn fragmentMain(@location(0) texCoord: vec2f, @location(1) color: vec4f) -> @location(0) vec4f {
           let texColor = textureSample(textTexture, textureSampler, texCoord);
-          return vec4f(texColor.rgb, texColor.a) * color;
+          let distance = texColor.r;
+          let alpha = smoothstep(0.45, 0.55, distance);
+          return vec4f(color.rgb, alpha * color.a);
         }
       `
     });
@@ -984,8 +1093,8 @@ export class RendererWebGPU implements Renderer {
   }
 
   private createTextTexture(text: string, font: string, fill: string, stroke: string, strokeWidth: number): { texture: GPUTexture, width: number, height: number, key: string } {
-    if (!this.device || !this.textCanvas || !this.textCtx) {
-      throw new Error('Device or text canvas not initialized');
+    if (!this.device) {
+      throw new Error('Device not initialized');
     }
 
     const key = `${text}|${font}|${fill}|${stroke}|${strokeWidth}|${this.dpr}`;
@@ -1003,39 +1112,37 @@ export class RendererWebGPU implements Renderer {
     }
 
     const fontSize = parseInt(font);
-    this.textCtx.font = font;
-    const metrics = this.textCtx.measureText(text);
-    const baseWidth = Math.ceil(metrics.width || text.length * 16);
-    const baseHeight = Math.ceil(fontSize * 1.2); 
-    const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr ));
-    const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr ));
-
-    this.textCanvas.width = scaledWidth;
-    this.textCanvas.height = scaledHeight;
+    const fontName = font.replace(/^\d+px\s*/, '');
+    const sdfKey = `${fontName}|${fontSize}`;
     
-    // this.textCtx.save();
-    
-    // this.textCtx.imageSmoothingEnabled = true;
-    this.textCtx.imageSmoothingQuality = 'high';
-    
-    this.textCtx.textBaseline = 'alphabetic';
-    this.textCtx.textRendering = 'auto';
-    
-    this.textCtx.clearRect(0, 0, scaledWidth, scaledHeight); 
-    this.textCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    
-    this.textCtx.font = font;
-    
-    const yPos = fontSize * 0.8;
-    
-    if (fill && fill !== 'none' && fill !== 'transparent') {
-      this.textCtx.fillStyle = fill;
-      this.textCtx.fillText(text, 0, yPos);
+    let sdfGenerator = this.sdfGenerators.get(sdfKey);
+    if (!sdfGenerator) {
+      sdfGenerator = new TinySDF(fontSize, 3, 2, 128, fontName);
+      this.sdfGenerators.set(sdfKey, sdfGenerator);
     }
-    if (stroke && stroke !== 'none' && stroke !== 'transparent' && strokeWidth) {
-      this.textCtx.strokeStyle = stroke;
-      this.textCtx.lineWidth = strokeWidth;
-      this.textCtx.strokeText(text, 0, yPos);
+
+    const charSize = fontSize + 6; // Including buffer
+    const baseWidth = Math.ceil(text.length * charSize);
+    const baseHeight = Math.ceil(fontSize * 1.5);
+    const scaledWidth = Math.max(1, Math.ceil(baseWidth * this.dpr));
+    const scaledHeight = Math.max(1, Math.ceil(baseHeight * this.dpr));
+
+    const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
+    const ctx = canvas.getContext('2d');
+    
+    if (!ctx) {
+      throw new Error('Failed to create canvas context');
+    }
+
+    ctx.clearRect(0, 0, scaledWidth, scaledHeight);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    let x = 0;
+    const baseline = fontSize * 1.2;
+    for (const char of text) {
+      const glyph = sdfGenerator.draw(char);
+      ctx.putImageData(glyph, x, baseline - fontSize - 3);
+      x += charSize;
     }
 
     const texture = this.device.createTexture({
@@ -1044,7 +1151,7 @@ export class RendererWebGPU implements Renderer {
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
 
-    const imageData = this.textCtx.getImageData(0, 0, scaledWidth, scaledHeight);
+    const imageData = ctx.getImageData(0, 0, scaledWidth, scaledHeight);
     this.device.queue.writeTexture(
       { texture },
       imageData.data,
@@ -1052,8 +1159,6 @@ export class RendererWebGPU implements Renderer {
       { width: scaledWidth, height: scaledHeight }
     );
 
-    // this.textCtx.restore();
-    
     this.textTextures.set(key, { texture, width: baseWidth, height: baseHeight, lastUsed: now });
     
     return { texture, width: baseWidth, height: baseHeight, key };
