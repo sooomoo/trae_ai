@@ -96,6 +96,7 @@ export class Canvas {
       defaultFont = '16px Arial';
     }
 
+    console.log('Using font:', defaultFont);
     // Only save init options if not already saved (initial init)
     if (!this.savedInitOptions) {
       this.savedInitOptions = {

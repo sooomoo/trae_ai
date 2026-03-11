@@ -114,6 +114,7 @@ function handleInit(message: InitMessage): void {
   
   // Save canvas reference
   state.canvas = canvas;
+  console.log('Init message received:', message);
   
   // Create renderer based on type
   const rendererType = options.rendererType || '2d';

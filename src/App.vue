@@ -27,7 +27,8 @@ onMounted(() => {
     dpr: window.devicePixelRatio,
     width: 1100,
     height: 800,
-    rendererType: 'webgpu'
+    rendererType: 'webgpu',
+    font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
 
   // Get current renderer type
@@ -579,7 +580,7 @@ function stopStressTest() {
 
 <style scoped>
 .app {
-  font: 18px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font: 18px '阿里巴巴普惠体 3.0', Tahoma, Geneva, Verdana, sans-serif;
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
