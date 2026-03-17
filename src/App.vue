@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-import { createCanvas, Elements, Layout } from './canvas';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { Canvas, createCanvas, Elements, Layout } from './canvas';
 import { LayoutType } from './canvas.share';
+import { dpr } from './dpr';
 
 // Canvas ref
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 // FPS display
 const fps = ref(0);
 // Canvas instance
-let canvas: any = null;
+let canvas: Canvas | null = null;
 // Current renderer type
-const rendererType = ref<'2d' | 'webgpu'>('webgpu');
+const rendererType = ref<'2d' | 'webgpu'>('2d');
 // Track which demos are created
 const demosCreated = ref<Set<string>>(new Set());
-// Background element id
-let backgroundId: string | null = null;
+watch(dpr, (newDpr) => {
+  canvas?.resize(1100, 800 );
+});
 
 onMounted(() => {
   if (!canvasRef.value) return;
@@ -27,7 +29,7 @@ onMounted(() => {
     dpr: window.devicePixelRatio,
     width: 1100,
     height: 800,
-    rendererType: 'webgpu',
+    rendererType: rendererType.value,
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
 
@@ -38,9 +40,6 @@ onMounted(() => {
   canvas.onFPS((newFps: number) => {
     fps.value = newFps;
   });
-
-  // Create background
-  createBackground();
 });
 
 onUnmounted(() => {
@@ -49,19 +48,6 @@ onUnmounted(() => {
   }
 });
 
-function createBackground() {
-  if (!canvas) return;
-
-  const background = Elements.createRect({
-    left: 0,
-    top: 0,
-    width: 1100,
-    height: 800,
-    fill: '#f0f0f0'
-  });
-  canvas.addElement(background);
-  backgroundId = background.id;
-}
 
 function createBasicDemo() {
   if (!canvas || demosCreated.value.has('basic')) return;
@@ -80,14 +66,25 @@ function createBasicDemo() {
   });
   canvas.addElement(rect);
 
-  // Create text element
-  const text = Elements.createText({
+  const rect2 = Elements.createRect({ 
     left: 120,
     top: 80,
-    text: '内存管理优化',
+    width: 200,
+    height: 100,
+    borderRadius: 10,
+    fill: '#f0f0f0',
+    stroke: '#2980b9',
+    strokeWidth: 1
+  });
+  canvas.addElement(rect2);
+  // Create text element
+  const text = Elements.createText({
+    left: 126,
+    top: 86,
+    text: '修复 TypeScript 编译错误 - 在构建过程中发现并修复了以下问题',
     fill: '#000',
-    maxWidth: 180,
-    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    maxWidth: 188, 
+    font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text);
 
@@ -131,7 +128,7 @@ function createFlexDemo() {
     top: 380,
     text: 'Flex Layout Demo',
     fill: '#000',
-    font: '18px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(flexSectionTitle);
 
@@ -225,7 +222,7 @@ function createRelativeDemo() {
     top: 100,
     text: 'Relative Layout Demo',
     fill: '#2c3e50',
-    font: '18px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeSectionTitle);
 
@@ -280,7 +277,7 @@ function createRelativeDemo() {
     top: 80,
     text: 'Item 1',
     fill: '#000',
-    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeText1, relativeContainer.id);
 
@@ -289,7 +286,7 @@ function createRelativeDemo() {
     top: 100,
     text: 'Item 2',
     fill: '#000',
-    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeText2, relativeContainer.id);
 
@@ -298,7 +295,7 @@ function createRelativeDemo() {
     top: 120,
     text: 'Item 3',
     fill: '#000',
-    font: '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(relativeText3, relativeContainer.id);
 
@@ -314,7 +311,7 @@ function createAnimationDemo() {
     top: 620,
     text: 'Layout Animation Demo',
     fill: '#2c3e50',
-    font: '18px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    font: '18px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(layoutAnimSectionTitle);
 
@@ -352,7 +349,7 @@ function createAnimationDemo() {
       top: 0,
       text: `${i + 1}`,
       fill: '#ffffff',
-      font: '20px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace'
+      font: '20px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
     });
     canvas.addElement(layoutAnimText, layoutAnimContainer.id);
   }
@@ -366,22 +363,22 @@ function startAnimations() {
   // Animate main rectangle position (left)
   let mainRectDirection = 1;
   setInterval(() => {
-    canvas.animate('animatedRect', 'left', mainRectDirection === 1 ? 100 : 500, mainRectDirection === 1 ? 500 : 100, 2000, 'easeInOutCubic');
+    canvas?.animate('animatedRect', 'left', mainRectDirection === 1 ? 100 : 500, mainRectDirection === 1 ? 500 : 100, 2000, 'easeInOutCubic');
     mainRectDirection = mainRectDirection === 1 ? -1 : 1;
   }, 2000);
 
   // Animate relative item position (top)
   let relativeItemDirection = 1;
   setInterval(() => {
-    canvas.animate('relativeItem1', 'top', relativeItemDirection === 1 ? 10 : 150, relativeItemDirection === 1 ? 150 : 10, 1500, 'easeInOutSine');
-    canvas.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
+    canvas?.animate('relativeItem1', 'top', relativeItemDirection === 1 ? 10 : 150, relativeItemDirection === 1 ? 150 : 10, 1500, 'easeInOutSine');
+    canvas?.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
     relativeItemDirection = relativeItemDirection === 1 ? -1 : 1;
   }, 1500);
 
   // Layout Animation Demo
   let layoutAnimDirection = 1;
   setInterval(() => {
-    canvas.animate('layoutAnimContainer', 'left', layoutAnimDirection === 1 ? 100 : 600, layoutAnimDirection === 1 ? 600 : 100, 3000, 'easeInOutCubic');
+    canvas?.animate('layoutAnimContainer', 'left', layoutAnimDirection === 1 ? 100 : 600, layoutAnimDirection === 1 ? 600 : 100, 3000, 'easeInOutCubic');
     layoutAnimDirection = layoutAnimDirection === 1 ? -1 : 1;
   }, 3000);
 }
@@ -393,15 +390,7 @@ function createAllDemos() {
   createAnimationDemo();
   startAnimations();
 }
-
-function switchRenderer() {
-  if (!canvas) return;
-
-  const newRendererType = rendererType.value === '2d' ? 'webgpu' : '2d';
-  canvas.switchRenderer(newRendererType);
-  rendererType.value = newRendererType;
-}
-
+ 
 let stressTestIntervals: number[] = [];
 const stressTestElementIds: string[] = [];
 
@@ -490,7 +479,7 @@ function createStressTest() {
         width: rectWidth,
         height: rectHeight,
         fill: `hsl(${hue % 360}, 80%, 60%)`,
-        borderRadius: 4,
+        // borderRadius: 4,
       });
 
       canvas.addElement(stressRect, stressContainer.id);
@@ -511,7 +500,7 @@ function createStressTest() {
         const delay = (row + col) * 20;
 
         setTimeout(() => {
-          canvas.animate(`stressRect_${row}_${col}`, 'top', fromTop, toTop, 2000, 'easeOutElastic');
+          canvas?.animate(`stressRect_${row}_${col}`, 'top', fromTop, toTop, 2000, 'easeOutElastic');
         }, delay);
       }
     }
@@ -533,7 +522,7 @@ function stopStressTest() {
   stressTestIntervals.length = 0;
 
   for (const id of stressTestElementIds) {
-    canvas.removeElement(id);
+    canvas?.removeElement(id);
   }
   stressTestElementIds.length = 0;
 
@@ -545,8 +534,7 @@ function stopStressTest() {
   <div class="app">
     <h1>Canvas Library Demo</h1>
     <div class="fps-display">FPS: {{ fps }}</div>
-    <div class="renderer-display">Renderer: {{ rendererType }}</div>
-    <button class="switch-button" @click="switchRenderer">Switch Renderer</button>
+    <div class="renderer-display">Renderer: {{ rendererType }}</div> 
 
     <div class="demo-buttons">
       <button class="demo-button" @click="createBasicDemo">Create Basic Demo</button>

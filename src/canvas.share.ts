@@ -44,6 +44,7 @@ export interface ResizeMessage extends Message {
   type: MessageType.RESIZE;
   width: number;
   height: number;
+  dpr: number;
 }
 
 // Element manipulation messages

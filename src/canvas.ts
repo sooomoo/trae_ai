@@ -19,14 +19,7 @@ import {
   ElementType,
   LayoutType
 } from './canvas.share';
-
-// Extend Navigator interface to include WebGPU support
-declare global {
-  interface Navigator {
-    gpu?: any;
-  }
-}
-
+ 
 /**
  * Canvas library main class
  * Handles communication with web worker and provides API for creating and managing elements
@@ -124,6 +117,7 @@ export class Canvas {
       }
     };
 
+    console.log('Sending init message to worker:', initMessage);
     // Transfer control to worker
     this.worker.postMessage(initMessage, [this.offscreenCanvas]);
 
@@ -175,14 +169,16 @@ export class Canvas {
     if (!this.initialized) return;
 
     // Update canvas element size
-    this.canvas.width = width;
-    this.canvas.height = height;
+    // this.canvas.width = width;
+    // this.canvas.height = height;
+    console.log('Resizing canvas to:', width, height);
 
     // Send resize message to worker
     const resizeMessage: ResizeMessage = {
       type: MessageType.RESIZE,
       width,
-      height
+      height,
+      dpr: window.devicePixelRatio
     };
 
     this.worker.postMessage(resizeMessage);
@@ -258,7 +254,7 @@ export class Canvas {
 
     // Update element
     const updatedElement = { ...element, ...properties };
-    this.elements.set(elementId, updatedElement);
+    this.elements.set(elementId, updatedElement as any);
 
     // Send update element message to worker
     const updateElementMessage: UpdateElementMessage = {
@@ -383,82 +379,7 @@ export class Canvas {
   getRendererType(): '2d' | 'webgpu' {
     return this.rendererType;
   }
-
-  /**
-   * Switch renderer type
-   * @param rendererType New renderer type
-   */
-  switchRenderer(rendererType: '2d' | 'webgpu'): void {
-    if (!this.initialized || rendererType === this.rendererType) return;
-
-    // Save current state
-    const elements = Array.from(this.elements.values());
-    const width = this.savedInitOptions?.width || this.canvas.width;
-    const height = this.savedInitOptions?.height || this.canvas.height;
-    const parent = this.canvas.parentElement;
-    const nextSibling = this.canvas.nextSibling;
-    
-    if (!parent) return;
-
-    // Clean up existing resources
-    this.destroy();
-
-    // Create new canvas element
-    const newCanvas = document.createElement('canvas');
-    
-    // Copy canvas styles
-    const computedStyle = getComputedStyle(this.canvas);
-    Array.from(computedStyle).forEach(key => {
-      newCanvas.style.setProperty(key, computedStyle.getPropertyValue(key), computedStyle.getPropertyPriority(key));
-    });
-    
-    // Copy canvas attributes
-    for (let i = 0; i < this.canvas.attributes.length; i++) {
-      const attr = this.canvas.attributes[i];
-      if (attr.name !== 'width' && attr.name !== 'height') {
-        newCanvas.setAttribute(attr.name, attr.value);
-      }
-    }
-
-    // Replace old canvas with new canvas
-    parent.insertBefore(newCanvas, nextSibling);
-    parent.removeChild(this.canvas);
-    
-    // Update our canvas reference
-    this.canvas = newCanvas;
-    
-    // Clear elements map for fresh start
-    this.elements.clear();
-    
-    // Recreate worker
-    this.worker = new Worker(new URL('./canvas.worker.ts', import.meta.url), {
-      type: 'module'
-    });
-    this.worker.onmessage = this.handleWorkerMessage.bind(this);
-    
-    // Reset state
-    this.initialized = false;
-    this.rendererType = rendererType;
-    
-    // Reinitialize with the new renderer type
-    const initOptions = {
-      dpr: this.savedInitOptions?.dpr || window.devicePixelRatio,
-      font: this.savedInitOptions?.font || '16px Arial',
-      width,
-      height,
-      rendererType
-    };
-    
-    this.init(initOptions);
-    
-    // Re-add all elements
-    setTimeout(() => {
-      for (const element of elements) {
-        this.addElement(element);
-      }
-    }, 200);
-  }
-
+ 
   /**
    * Handle messages from worker
    * @param event Message event

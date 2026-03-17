@@ -13,6 +13,8 @@ export class Renderer2D implements Renderer {
   private height: number = 0;
   private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
   private textWrapCache: Map<string, string[]> = new Map();
+  private charWidthCache: Map<string, TextMetrics> = new Map();
+  private commonChars: string = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789，。！？；："\'（）【】';
 
   /**
    * Initialize the renderer
@@ -28,13 +30,38 @@ export class Renderer2D implements Renderer {
     this.defaultFont = options.font || this.defaultFont;
     this.width = options.width;
     this.height = options.height;
+
+    console.log('2D Renderer initialized with dpr:', options);
     
     // Basic optimizations
     this.ctx.textBaseline = 'top';
 
     // Set canvas size with dpr and apply scaling
-    this.resize(options.width, options.height);
+    this.resize(options.width, options.height, options.dpr);
+    
+    // Pre-measure common characters
+    this.preMeasureCommonChars();
+    
     return Promise.resolve();
+  }
+  
+  /**
+   * Pre-measure common characters for faster text wrapping
+   */
+  private preMeasureCommonChars(): void {
+    if (!this.ctx) return;
+    
+    const originalFont = this.ctx.font;
+    this.ctx.font = this.defaultFont;
+    
+    for (const char of this.commonChars) {
+      const cacheKey = `${char}|${this.defaultFont}`;
+      const metrics = this.ctx.measureText(char);
+      this.charWidthCache.set(cacheKey, metrics);
+    }
+    console.log('Pre-measured common characters:', this.charWidthCache);
+    
+    this.ctx.font = originalFont;
   }
 
   /**
@@ -53,114 +80,28 @@ export class Renderer2D implements Renderer {
    */
   render(elements: Element[]): void {
     if (!this.ctx || !this.canvas) return;
-
-    const ctx = this.ctx;
+ 
     const width = this.canvas.width;
     const height = this.canvas.height;
 
     // Reset transform and clear
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.clearRect(0, 0, width, height);
 
-    // Batch rendering for rectangles - most common case
-    this.renderRectsBatch(elements, ctx);
-    
-    // Render other elements
-    this.renderOtherElements(elements, ctx);
-  }
-
-  /**
-   * Batch render rectangles for maximum performance
-   */
-  private renderRectsBatch(elements: Element[], ctx: CanvasRenderingContext2D): void {
-    const rects = elements.filter(el => el.type === 'rect');
-    if (rects.length === 0) return;
-
-    // Group rectangles by fill color to minimize state changes
-    const fillGroups = new Map<string, any[]>();
-    const strokeGroups = new Map<string, any[]>();
-
-    for (const element of rects) {
-      const rect = element as any;
-      if (!rect.width || !rect.height) continue;
-
-      // Group by fill color
-      if (rect.fill && rect.fill !== 'none') {
-        const key = rect.fill;
-        if (!fillGroups.has(key)) {
-          fillGroups.set(key, []);
-        }
-        fillGroups.get(key)!.push(rect);
-      }
-
-      // Group by stroke style
-      if (rect.stroke && rect.strokeWidth) {
-        const key = `${rect.stroke}|${rect.strokeWidth}`;
-        if (!strokeGroups.has(key)) {
-          strokeGroups.set(key, []);
-        }
-        strokeGroups.get(key)!.push(rect);
-      }
-    }
-
-    // Render fill groups first
-    for (const [fillColor, group] of fillGroups) {
-      ctx.fillStyle = fillColor;
-      
-      for (const rect of group) {
-        if (rect.borderRadius) {
-          ctx.beginPath();
-          ctx.roundRect(rect.left, rect.top, rect.width, rect.height, rect.borderRadius);
-          ctx.fill();
-        } else {
-          ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
-        }
-      }
-    }
-
-    // Render stroke groups
-    for (const [strokeKey, group] of strokeGroups) {
-      const [strokeColor, strokeWidth] = strokeKey.split('|');
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = parseFloat(strokeWidth);
-      
-      for (const rect of group) {
-        if (rect.borderRadius) {
-          ctx.beginPath();
-          ctx.roundRect(rect.left, rect.top, rect.width, rect.height, rect.borderRadius);
-          ctx.stroke();
-        } else {
-          ctx.strokeRect(rect.left, rect.top, rect.width, rect.height);
-        }
-      }
-    }
-  }
-
-  /**
-   * Render non-rectangle elements
-   */
-  private renderOtherElements(elements: Element[], ctx: CanvasRenderingContext2D): void {
     for (const element of elements) {
-      switch (element.type) {
-        case 'text':
-          this.renderText(element as any, element.left, element.top);
-          break;
-        case 'line':
-          this.renderLine(element as any, element.left, element.top);
-          break;
-        case 'path':
-          this.renderPath(element as any, element.left, element.top);
-          break;
-      }
+      this.renderElement(element );
     }
   }
 
   /**
    * Resize the canvas
    */
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, dpr: number): void {
     this.width = width;
     this.height = height;
+    this.dpr = dpr;
+
+    console.log('Resizing canvas to:', width, height, dpr);
 
     if (this.canvas) {
       this.canvas.width = width * this.dpr;
@@ -254,6 +195,7 @@ export class Renderer2D implements Renderer {
   private renderText(element: TextElement, left: number, top: number): void {
     if (!this.ctx || !element.text) return;
 
+    left = this.snapToPixel(left);
     const text = element.text;
     const font = element.font || this.defaultFont;
     const textAlign = element.textAlign || 'left';
@@ -284,20 +226,20 @@ export class Renderer2D implements Renderer {
 
       for (const line of lines) {
         if (element.fill) {
-          this.ctx.fillText(line, left, y);
+          this.ctx.fillText(line, left, this.snapToPixel(y));
         }
         if (element.stroke && element.strokeWidth) {
-          this.ctx.strokeText(line, left, y);
+          this.ctx.strokeText(line, left, this.snapToPixel(y));
         }
         y += parseInt(font) * lineHeight;
       }
     } else {
       // No wrapping
       if (element.fill) {
-        this.ctx.fillText(text, left, top);
+        this.ctx.fillText(text, left, this.snapToPixel(top));
       }
       if (element.stroke && element.strokeWidth) {
-        this.ctx.strokeText(text, left, top);
+        this.ctx.strokeText(text, left, this.snapToPixel(top));
       }
     }
   }
@@ -415,99 +357,6 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Render multiple rectangles in batch
-   */
-  private renderRects(elements: Element[]): void {
-    if (!this.ctx || elements.length === 0) return;
-
-    this.ctx.save();
-
-    for (const element of elements) {
-      if (element.type === 'rect') {
-        const rect = element as RectElement;
-        if (!rect.width || !rect.height) continue;
-        
-        if (element.opacity !== undefined) {
-          this.ctx.globalAlpha = element.opacity;
-        }
-
-        this.renderRect(rect, element.left, element.top);
-      }
-    }
-
-    this.ctx.restore();
-  }
-
-  /**
-   * Render multiple texts in batch
-   */
-  private renderTexts(elements: Element[]): void {
-    if (!this.ctx || elements.length === 0) return;
-
-    this.ctx.save();
-
-    for (const element of elements) {
-      if (element.type === 'text') {
-        const text = element as TextElement;
-        
-        if (element.opacity !== undefined) {
-          this.ctx.globalAlpha = element.opacity;
-        }
-
-        this.renderText(text, element.left, element.top);
-      }
-    }
-
-    this.ctx.restore();
-  }
-
-  /**
-   * Render multiple lines in batch
-   */
-  private renderLines(elements: Element[]): void {
-    if (!this.ctx || elements.length === 0) return;
-
-    this.ctx.save();
-
-    for (const element of elements) {
-      if (element.type === 'line') {
-        const line = element as LineElement;
-        
-        if (element.opacity !== undefined) {
-          this.ctx.globalAlpha = element.opacity;
-        }
-
-        this.renderLine(line, element.left, element.top);
-      }
-    }
-
-    this.ctx.restore();
-  }
-
-  /**
-   * Render multiple paths in batch
-   */
-  private renderPaths(elements: Element[]): void {
-    if (!this.ctx || elements.length === 0) return;
-
-    this.ctx.save();
-
-    for (const element of elements) {
-      if (element.type === 'path') {
-        const path = element as PathElement;
-        
-        if (element.opacity !== undefined) {
-          this.ctx.globalAlpha = element.opacity;
-        }
-
-        this.renderPath(path, element.left, element.top);
-      }
-    }
-
-    this.ctx.restore();
-  }
-
-  /**
    * Wrap text to fit maxWidth
    */
   private wrapText(text: string, font: string, maxWidth: number): string[] {
@@ -523,36 +372,80 @@ export class Renderer2D implements Renderer {
     const originalFont = this.ctx.font;
     this.ctx.font = font;
 
-    const words = text.split(' ');
     const lines: string[] = [];
-    let currentLine = words[0] || '';
+    let currentLine = '';
+    let currentWidth = 0;
 
-    for (let i = 1; i < words.length; i++) {
-      const testLine = `${currentLine} ${words[i]}`;
-      const metrics = this.ctx.measureText(testLine);
-      const testWidth = metrics.width;
-
-      if (testWidth <= maxWidth) {
-        currentLine = testLine;
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i] || '';
+      const charWidth = this.getCharWidth(char, font);
+      
+      // Handle spaces specially
+      if (char === ' ') {
+        const testWidth = currentWidth + charWidth;
+        if (testWidth <= maxWidth) {
+          currentLine += char;
+          currentWidth = testWidth;
+        } else {
+          // If space would exceed maxWidth, start new line
+          lines.push(currentLine);
+          currentLine = '';
+          currentWidth = 0;
+        }
       } else {
-        lines.push(currentLine);
-        currentLine = words[i] || '';
+        // For non-space characters, check if adding them would exceed maxWidth
+        const testWidth = currentWidth + charWidth;
+        if (testWidth <= maxWidth) {
+          currentLine += char;
+          currentWidth = testWidth;
+        } else {
+          // If adding this character would exceed maxWidth, start new line
+          lines.push(currentLine);
+          currentLine = char;
+          currentWidth = charWidth;
+        }
       }
     }
 
-    lines.push(currentLine);
-    this.ctx.font = originalFont;
+    // Add the last line
+    if (currentLine) {
+      lines.push(currentLine);
+    }
 
+    this.ctx.font = originalFont;
     this.textWrapCache.set(cacheKey, lines);
 
     return lines;
+  }
+  
+  /**
+   * Get the width of a character, using cache if available
+   */
+  private getCharWidth(char: string, font: string): number {
+    if (!this.ctx) return 0;
+    
+    const cacheKey = `${char}|${font}`;
+    const cachedMetrics = this.charWidthCache.get(cacheKey);
+    
+    if (cachedMetrics !== undefined) {
+      return cachedMetrics.width;
+    }
+    
+    // Measure the character if not in cache
+    const metrics = this.ctx.measureText(char);
+    
+    // Cache the result
+    this.charWidthCache.set(cacheKey, metrics);
+    console.log('Pre-measured character:',  this.charWidthCache);
+    
+    return metrics.width;
   }
 
   /**
    * Snap value to pixel boundary to prevent blurring
    */
   private snapToPixel(value: number): number {
-    return Math.round(value * this.dpr) / this.dpr;
+    return Math.round(value);
   }
 }
 

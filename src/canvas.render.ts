@@ -28,8 +28,9 @@ export interface Renderer {
    * Resize the canvas
    * @param width New width
    * @param height New height
+   * @param dpr Device pixel ratio
    */
-  resize(width: number, height: number): void;
+  resize(width: number, height: number, dpr: number): void;
 
   /**
    * Destroy the renderer and clean up resources
