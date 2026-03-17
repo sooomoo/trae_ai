@@ -88,6 +88,19 @@ function createBasicDemo() {
   });
   canvas.addElement(text);
 
+  
+  const text2 = Elements.createText({
+    left: 126,
+    top: 186,
+    text: 'TypeScript 在构建过程中发现并修复了以下问题',
+    fill: '#000',
+    stroke: '#f00',
+    strokeWidth: 1,
+    maxWidth: 188, 
+    font: '24px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(text2);
+
   // Create line element
   const line = Elements.createLine({
     left: 0,

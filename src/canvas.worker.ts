@@ -295,13 +295,8 @@ function updateAnimations(timestamp: number): void {
       animationsToRemove.push(animId);
 
       // Animation complete, perform final pixel snap
-      const element = elements.get(anim.elementId);
-      if (element) {
-        const props = element as any;
-        if (anim.property === 'left' || anim.property === 'top') {
-          props[anim.property] = Math.round(props[anim.property] * dpr) / dpr;
-        }
-        props.isAnimating = false;
+      if (element) { 
+        element.isAnimating = false;
       }
     }
   }
@@ -367,8 +362,8 @@ function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
 
       // Calculate absolute coordinates (already absolute for root elements)
       if (!element.isAnimating) {
-        renderElement.left = Math.round(element.left * dpr) / dpr;
-        renderElement.top = Math.round(element.top * dpr) / dpr;
+        renderElement.left = Math.round(element.left );
+        renderElement.top = Math.round(element.top);
       }
 
       renderable.push(renderElement);

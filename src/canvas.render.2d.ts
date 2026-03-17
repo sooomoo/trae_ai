@@ -195,7 +195,7 @@ export class Renderer2D implements Renderer {
   private renderText(element: TextElement, left: number, top: number): void {
     if (!this.ctx || !element.text) return;
 
-    left = this.snapToPixel(left);
+    left = element.isAnimating ? left : this.snapToPixel(left);
     const text = element.text;
     const font = element.font || this.defaultFont;
     const textAlign = element.textAlign || 'left';
@@ -226,20 +226,20 @@ export class Renderer2D implements Renderer {
 
       for (const line of lines) {
         if (element.fill) {
-          this.ctx.fillText(line, left, this.snapToPixel(y));
+          this.ctx.fillText(line, left, element.isAnimating ? y : this.snapToPixel(y));
         }
         if (element.stroke && element.strokeWidth) {
-          this.ctx.strokeText(line, left, this.snapToPixel(y));
+          this.ctx.strokeText(line, left, element.isAnimating ? y : this.snapToPixel(y));
         }
         y += parseInt(font) * lineHeight;
       }
     } else {
       // No wrapping
       if (element.fill) {
-        this.ctx.fillText(text, left, this.snapToPixel(top));
+        this.ctx.fillText(text, left, element.isAnimating ? top : this.snapToPixel(top));
       }
       if (element.stroke && element.strokeWidth) {
-        this.ctx.strokeText(text, left, this.snapToPixel(top));
+        this.ctx.strokeText(text, left, element.isAnimating ? top : this.snapToPixel(top));
       }
     }
   }
