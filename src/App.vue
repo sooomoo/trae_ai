@@ -7,7 +7,7 @@ import { dpr } from './dpr';
 // Canvas ref
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 // FPS display
-const fps = ref(0);
+import { fps } from './fps';
 // Canvas instance
 let canvas: Canvas | null = null;
 // Current renderer type
@@ -28,18 +28,9 @@ onMounted(() => {
   canvas.init({
     dpr: window.devicePixelRatio,
     width: 1100,
-    height: 800,
-    rendererType: rendererType.value,
+    height: 800, 
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-
-  // Get current renderer type
-  rendererType.value = canvas.getRendererType();
-
-  // Set up FPS callback
-  canvas.onFPS((newFps: number) => {
-    fps.value = newFps;
-  });
+  }); 
 });
 
 onUnmounted(() => {
