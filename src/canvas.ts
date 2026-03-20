@@ -109,7 +109,7 @@ export class Canvas {
 
   private findElementAtPoint(x: number, y: number): AnyElement | null {
     for (let i = this.renderableElementsCache.length - 1; i >= 0; i--) {
-      const element = this.renderableElementsCache[i];
+      const element = this.renderableElementsCache[i]!;
       if (this.isPointInElement(x, y, element)) {
         return element;
       }
