@@ -118,8 +118,8 @@ export class Canvas {
   }
 
   private isPointInElement(x: number, y: number, element: AnyElement): boolean {
-    const left = element.left || 0;
-    const top = element.top || 0;
+    const left = element.__renderX || element.left || 0;
+    const top = element.__renderY || element.top || 0;
     const width = element.width || 0;
     const height = element.height || 0;
     
@@ -239,8 +239,8 @@ export class Canvas {
     const renderable: AnyElement[] = [];
 
     const dfs = (element: AnyElement, parentLeft: number, parentTop: number): void => {
-      let absoluteLeft = parentLeft + element.left;
-      let absoluteTop = parentTop + element.top;
+      let absoluteLeft = parentLeft + (element.left || 0);
+      let absoluteTop = parentTop + (element.top || 0);
 
       if (!element.isAnimating) {
         absoluteLeft = Math.round(absoluteLeft);
@@ -248,8 +248,12 @@ export class Canvas {
       }
 
       const renderElement = { ...element };
-      renderElement.left = absoluteLeft;
-      renderElement.top = absoluteTop;
+      renderElement.__renderX = absoluteLeft;
+      renderElement.__renderY = absoluteTop;
+      if (!element.isAnimating) {
+        renderElement.__renderX = Math.round(absoluteLeft);
+        renderElement.__renderY = Math.round(absoluteTop);
+      }
       renderable.push(renderElement);
 
       if (element.children) {

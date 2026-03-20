@@ -62,7 +62,7 @@ export class Renderer2D implements Renderer {
     if (!this.ctx || !this.canvas) return;
 
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); 
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   /**
@@ -118,7 +118,9 @@ export class Renderer2D implements Renderer {
   private renderRect(element: RectElement): void {
     if (!this.ctx) return;
 
-    const { left = 0, top = 0, width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 1, opacity = 1 } = element;
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+    const { width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 1, opacity = 1 } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
@@ -146,14 +148,16 @@ export class Renderer2D implements Renderer {
 
     this.ctx.restore();
   }
- 
+
   /**
    * Render text
    */
   private renderText(element: TextElement): void {
     if (!this.ctx) return;
 
-    const { left = 0, top = 0, text = '', font, fill, stroke, strokeWidth = 1, opacity = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight } = element;
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+    const { text = '', font, fill, stroke, strokeWidth = 1, opacity = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
@@ -173,18 +177,26 @@ export class Renderer2D implements Renderer {
       x = left + (maxWidth || this.width - left);
     }
 
+    let lineX = element.isAnimating ? x : Math.round(x);
+    let lineY = y;
+
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i] || '';
+
+      lineY = y + i * actualLineHeight
+      if (!element.isAnimating) {
+        lineY = Math.round(lineY);
+      }
 
       if (stroke) {
         this.ctx.strokeStyle = stroke;
         this.ctx.lineWidth = strokeWidth;
-        this.ctx.strokeText(line, x, y + i * actualLineHeight);
+        this.ctx.strokeText(line, lineX, lineY);
       }
 
       if (fill) {
         this.ctx.fillStyle = fill;
-        this.ctx.fillText(line, x, y + i * actualLineHeight);
+        this.ctx.fillText(line, lineX, lineY);
       }
     }
 
@@ -235,7 +247,9 @@ export class Renderer2D implements Renderer {
   private renderLine(element: LineElement): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
-    const { left = 0, top = 0, stroke = '#000000', strokeWidth = 1, opacity = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+    const { stroke = '#000000', strokeWidth = 1, opacity = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
@@ -264,7 +278,9 @@ export class Renderer2D implements Renderer {
   private renderPath(element: PathElement): void {
     if (!this.ctx) return;
 
-    const { left = 0, top = 0, commands, fill, stroke, strokeWidth = 1, opacity = 1, closed = false } = element;
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+    const { commands, fill, stroke, strokeWidth = 1, opacity = 1, closed = false } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;

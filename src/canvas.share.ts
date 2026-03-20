@@ -109,6 +109,8 @@ export interface Element {
   stroke?: string;
   strokeWidth?: number;
   opacity?: number;
+  __renderX?: number;
+  __renderY?: number;
 }
 
 // Element types
