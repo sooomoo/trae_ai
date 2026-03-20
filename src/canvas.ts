@@ -592,6 +592,7 @@ export namespace Elements {
     textBaseline?: 'top' | 'middle' | 'bottom';
     maxWidth?: number;
     lineHeight?: number;
+    maxLines?: number;
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -611,6 +612,7 @@ export namespace Elements {
       textBaseline: options.textBaseline,
       maxWidth: options.maxWidth,
       lineHeight: options.lineHeight,
+      maxLines: options.maxLines,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children

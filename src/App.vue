@@ -79,6 +79,17 @@ function createBasicDemo() {
   });
   canvas.addElement(text);
 
+  // Create text element
+  const text3 = Elements.createText({
+    left: 126,
+    top: 286,
+    text: '这一发现不仅丰富了中国早泥盆世盔甲鱼类的物种多样性，更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
+    fill: '#0ff',
+    maxLines: 3,
+    maxWidth: 188, 
+    font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(text3);
   
   const text2 = Elements.createText({
     left: 126,

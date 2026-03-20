@@ -157,7 +157,7 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { text = '', font, fill, stroke, strokeWidth = 1, opacity = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight } = element;
+    const { text = '', font, fill, stroke, strokeWidth = 1, opacity = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight, maxLines } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
@@ -165,7 +165,18 @@ export class Renderer2D implements Renderer {
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
-    const lines = this.wrapText(text, maxWidth);
+    let lines = this.wrapText(text, maxWidth);
+    
+    if (maxLines && lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      if (lines.length > 0) {
+        const lastLine = lines[lines.length - 1];
+        if (lastLine && lastLine.length > 3) {
+          lines[lines.length - 1] = lastLine.slice(0, -3) + '...';
+        }
+      }
+    }
+    
     const actualLineHeight = lineHeight || parseInt(this.ctx.font) * 1.2;
 
     let x = left;

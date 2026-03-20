@@ -157,6 +157,7 @@ export interface TextElement extends Element {
   textBaseline?: 'top' | 'middle' | 'bottom';
   maxWidth?: number;
   lineHeight?: number;
+  maxLines?: number;
 }
 
 // Line element
