@@ -10,7 +10,6 @@ import {
 import { Renderer2D } from './canvas.render.2d';
 import type { Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
-import { dpr } from './dpr';
 
 interface Animation {
   elementId: string;
@@ -33,8 +32,8 @@ export class Canvas {
 
   private animations: Map<string, Animation> = new Map();
   private needsLayout: boolean = true;
-  private elementStructureChanged: boolean = true;
   private rootElementsCache: AnyElement[] = [];
+  private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -86,7 +85,12 @@ export class Canvas {
 
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
-      this.updateAnimations(timestamp);
+      const hasActiveAnimations = this.updateAnimations(timestamp);
+      
+      if (hasActiveAnimations) {
+        this.updateRenderableElements();
+      }
+      
       this.render();
 
       this.animationFrameId = requestAnimationFrame(renderLoop);
@@ -95,8 +99,9 @@ export class Canvas {
     this.animationFrameId = requestAnimationFrame(renderLoop);
   }
 
-  private updateAnimations(timestamp: number): void {
+  private updateAnimations(timestamp: number): boolean {
     const animationsToRemove: string[] = [];
+    let hasActiveAnimations = false;
 
     for (const [animId, anim] of this.animations) {
       const elapsed = timestamp - anim.startTime;
@@ -109,6 +114,7 @@ export class Canvas {
       if (element) {
         (element as any)[anim.property] = currentValue;
         element.isAnimating = true;
+        hasActiveAnimations = true;
       }
 
       if (progress >= 1) {
@@ -122,130 +128,96 @@ export class Canvas {
     for (const animId of animationsToRemove) {
       this.animations.delete(animId);
     }
+
+    return hasActiveAnimations;
   }
 
   private render(): void {
     if (!this.renderer) return;
 
-    let rootElements: AnyElement[];
-
-    if (this.elementStructureChanged) {
-      const childIds = new Set<string>();
-
-      for (const element of this.elements.values()) {
-        if (element.children) {
-          for (const childId of element.children) {
-            childIds.add(childId);
-          }
-        }
-      }
-
-      rootElements = [];
-      for (const element of this.elements.values()) {
-        if (!childIds.has(element.id)) {
-          rootElements.push(element);
-        }
-      }
-
-      this.rootElementsCache = rootElements;
-      this.elementStructureChanged = false;
-    } else {
-      rootElements = this.rootElementsCache;
-    }
-
-    // Perform layout calculations only if needed
-    if (this.needsLayout) {
-      this.performLayouts(rootElements);
-      this.needsLayout = false;
-    }
-
-    // We need to create a copy of elements with absolute coordinates for rendering
-    const renderableElements = this.prepareRenderableElements(rootElements);
-
-    // Render elements
-    this.renderer.render(renderableElements);
+    this.renderer.render(this.renderableElementsCache);
   }
 
-  // Prepare elements with absolute coordinates for rendering
-  private prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
+  private updateRootElements(): void {
+    const childIds = new Set<string>();
+
+    for (const element of this.elements.values()) {
+      if (element.children) {
+        for (const childId of element.children) {
+          childIds.add(childId);
+        }
+      }
+    }
+
+    this.rootElementsCache = [];
+    for (const element of this.elements.values()) {
+      if (!childIds.has(element.id)) {
+        this.rootElementsCache.push(element);
+      }
+    }
+  }
+
+  private updateRenderableElements(): void {
     const renderable: AnyElement[] = [];
 
-    // General case with hierarchy
-    const dfs = ((element: AnyElement, parentLeft: number, parentTop: number): void => {
-      // Calculate absolute coordinates
+    const dfs = (element: AnyElement, parentLeft: number, parentTop: number): void => {
       let absoluteLeft = parentLeft + element.left;
       let absoluteTop = parentTop + element.top;
 
-      // Only perform pixel snap if not animating
       if (!element.isAnimating) {
         absoluteLeft = Math.round(absoluteLeft);
         absoluteTop = Math.round(absoluteTop);
       }
 
-      // Create shallow copy
       const renderElement = { ...element };
       renderElement.left = absoluteLeft;
-      renderElement.top = absoluteTop; 
+      renderElement.top = absoluteTop;
       renderable.push(renderElement);
 
-      // Process children
       if (element.children) {
-        for (let i = 0; i < element.children.length; i++) {
-          const childId = element.children[i];
-          if (!childId) continue;
+        for (const childId of element.children) {
           const child = this.elements.get(childId);
           if (child) {
             dfs(child, absoluteLeft, absoluteTop);
           }
         }
       }
-    });
+    };
 
-    // Process root elements
-    for (let i = 0; i < elements.length; i++) {
-      const element = elements[i];
-      if (!element) continue;
+    for (const element of this.rootElementsCache) {
       dfs(element, 0, 0);
     }
 
-    return renderable;
+    this.renderableElementsCache = renderable;
   }
 
-  // Perform layouts for all elements recursively
-  private performLayouts(elements: AnyElement[]): void {
-    for (const element of elements) {
-      // Perform layout for this element if applicable
-      this.performLayout(element);
-
-      // Recursively perform layout for children
-      if (element.children) {
-        const children = element.children
-          .map(id => this.elements.get(id))
-          .filter((el): el is AnyElement => el !== undefined);
-        this.performLayouts(children);
-      }
-    }
-  }
-
-  // Perform layout calculations
-  performLayout(element: AnyElement): void {
-    if (!element.layout) return;
-
-    switch (element.layout) {
-      case LayoutType.FLEX:
+  private performLayouts(): void {
+    const dfs = (element: AnyElement): void => {
+      if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
-        break;
-      case LayoutType.RELATIVE:
-        this.performRelativeLayout(element);
-        break;
+      }
+
+      if (element.children) {
+        for (const childId of element.children) {
+          const child = this.elements.get(childId);
+          if (child) {
+            dfs(child);
+          }
+        }
+      }
+    };
+
+    for (const element of this.rootElementsCache) {
+      dfs(element);
     }
   }
 
-  // Perform flex layout
-  performFlexLayout(element: AnyElement): void {
+  private performFlexLayout(element: AnyElement): void {
     if (!element.children || element.children.length === 0) return;
 
-    const children = element.children.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
+    const children = element.children
+      .map(id => this.elements.get(id))
+      .filter((el): el is AnyElement => el !== undefined);
     if (children.length === 0) return;
 
     const layoutOptions = element.layoutOptions || {};
@@ -253,13 +225,10 @@ export class Canvas {
     const justifyContent = (layoutOptions as any).justifyContent || 'flex-start';
     const alignItems = (layoutOptions as any).alignItems || 'stretch';
 
-    // Calculate available space
     const availableWidth = element.width || this.savedInitOptions.width;
     const availableHeight = element.height || this.savedInitOptions.height;
 
-    // Simple flex layout implementation
     if (flexDirection === 'row') {
-      // Calculate total width of children
       let totalChildWidth = 0;
       for (const child of children) {
         if (child.width) {
@@ -267,7 +236,6 @@ export class Canvas {
         }
       }
 
-      // Calculate spacing
       let spacing = 0;
       if (justifyContent === 'space-between' && children.length > 1) {
         spacing = (availableWidth - totalChildWidth) / (children.length - 1);
@@ -275,7 +243,6 @@ export class Canvas {
         spacing = (availableWidth - totalChildWidth) / (children.length * 2);
       }
 
-      // Position children
       let x = 0;
       if (justifyContent === 'center') {
         x = (availableWidth - totalChildWidth) / 2;
@@ -289,17 +256,14 @@ export class Canvas {
         child.left = x;
         child.top = 0;
 
-        // Handle alignItems
         if (alignItems === 'center') {
           child.top = (availableHeight - (child.height || 0)) / 2;
         } else if (alignItems === 'flex-end') {
           child.top = availableHeight - (child.height || 0);
         }
 
-        // Update element in map
         this.elements.set(child.id, child);
 
-        // Move to next position
         if (justifyContent === 'space-around') {
           x += (child.width || 0) + spacing * 2;
         } else {
@@ -307,8 +271,6 @@ export class Canvas {
         }
       }
     } else {
-      // Column direction
-      // Calculate total height of children
       let totalChildHeight = 0;
       for (const child of children) {
         if (child.height) {
@@ -316,7 +278,6 @@ export class Canvas {
         }
       }
 
-      // Calculate spacing
       let spacing = 0;
       if (justifyContent === 'space-between' && children.length > 1) {
         spacing = (availableHeight - totalChildHeight) / (children.length - 1);
@@ -324,7 +285,6 @@ export class Canvas {
         spacing = (availableHeight - totalChildHeight) / (children.length * 2);
       }
 
-      // Position children
       let y = 0;
       if (justifyContent === 'center') {
         y = (availableHeight - totalChildHeight) / 2;
@@ -338,35 +298,20 @@ export class Canvas {
         child.left = 0;
         child.top = y;
 
-        // Handle alignItems
         if (alignItems === 'center') {
           child.left = (availableWidth - (child.width || 0)) / 2;
         } else if (alignItems === 'flex-end') {
           child.left = availableWidth - (child.width || 0);
         }
 
-        // Update element in map
         this.elements.set(child.id, child);
 
-        // Move to next position
         if (justifyContent === 'space-around') {
           y += (child.height || 0) + spacing * 2;
         } else {
           y += (child.height || 0) + spacing;
         }
       }
-    }
-  }
-
-  // Perform relative layout
-  performRelativeLayout(element: AnyElement): void {
-    if (!element.children || element.children.length === 0) return;
-
-    const children = element.children.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
-
-    for (const child of children) {
-      // Child positions are already relative to parent, just ensure they're properly set
-      this.elements.set(child.id, child);
     }
   }
 
@@ -403,7 +348,9 @@ export class Canvas {
     }
 
     this.needsLayout = true;
-    this.render();
+    this.updateRootElements();
+    this.performLayouts();
+    this.updateRenderableElements();
   }
 
   addElement(element: AnyElement, parentId?: string): void {
@@ -421,8 +368,11 @@ export class Canvas {
     }
 
     this.elements.set(element.id, element);
-    this.elementStructureChanged = true;
+
     this.needsLayout = true;
+    this.updateRootElements();
+    this.performLayouts();
+    this.updateRenderableElements();
   }
 
   removeElement(elementId: string): void {
@@ -445,8 +395,10 @@ export class Canvas {
       }
     }
 
-    this.elementStructureChanged = true;
     this.needsLayout = true;
+    this.updateRootElements();
+    this.performLayouts();
+    this.updateRenderableElements();
   }
 
   updateElement(elementId: string, properties: Partial<AnyElement>): void {
@@ -457,6 +409,11 @@ export class Canvas {
 
     const updatedElement = { ...element, ...properties };
     this.elements.set(elementId, updatedElement as any);
+
+    this.needsLayout = true;
+    this.updateRootElements();
+    this.performLayouts();
+    this.updateRenderableElements();
   }
 
   animate(elementId: string, property: string, from: number, to: number, duration: number, ease: string = 'linear'): void {
