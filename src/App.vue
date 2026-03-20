@@ -361,6 +361,61 @@ function createAnimationDemo() {
   demosCreated.value.add('animation');
 }
 
+function createEventDemo() {
+  if (!canvas || demosCreated.value.has('event')) return;
+
+  const eventSectionTitle = Elements.createText({
+    left: 600,
+    top: 50,
+    text: 'Event Demo - Click, Hover',
+    fill: '#2c3e50',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(eventSectionTitle);
+
+  const eventRect = Elements.createRect({
+    id: 'eventRect',
+    left: 600,
+    top: 100,
+    width: 200,
+    height: 100,
+    fill: '#3498db',
+    borderRadius: 10
+  });
+  canvas.addElement(eventRect);
+
+  const eventText = Elements.createText({
+    left: 650,
+    top: 140,
+    text: 'Click Me!',
+    fill: '#ffffff',
+    font: '20px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(eventText, 'eventRect');
+
+  canvas.addEventListener('click', (event) => {
+    if (event.element.id === 'eventRect') {
+      canvas?.updateElement('eventRect', { fill: '#e74c3c' });
+      canvas?.updateElement(eventText.id, { text: 'Clicked!' });
+    }
+  });
+
+  canvas.addEventListener('mouseenter', (event) => {
+    if (event.element.id === 'eventRect') {
+      canvas?.updateElement('eventRect', { fill: '#2ecc71' });
+    }
+  });
+
+  canvas.addEventListener('mouseleave', (event) => {
+    if (event.element.id === 'eventRect') {
+      canvas?.updateElement('eventRect', { fill: '#3498db' });
+      canvas?.updateElement(eventText.id, { text: 'Click Me!' });
+    }
+  });
+
+  demosCreated.value.add('event');
+}
+
 function startAnimations() {
   if (!canvas) return;
 
@@ -545,6 +600,7 @@ function stopStressTest() {
       <button class="demo-button" @click="createFlexDemo">Create Flex Demo</button>
       <button class="demo-button" @click="createRelativeDemo">Create Relative Demo</button>
       <button class="demo-button" @click="createAnimationDemo">Create Animation Demo</button>
+      <button class="demo-button" @click="createEventDemo">Create Event Demo</button>
       <button class="demo-button create-all" @click="createAllDemos">Create All Demos</button>
       <button class="demo-button stress-test" @click="createStressTest">Start Stress Test</button>
       <button class="demo-button stop-stress" @click="stopStressTest">Stop Stress Test</button>

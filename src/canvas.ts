@@ -35,9 +35,15 @@ export class Canvas {
   private rootElementsCache: AnyElement[] = [];
   private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
+  private dpr: number = 1;
+  private hoveredElement: AnyElement | null = null;
+  private boundClickHandler: (event: MouseEvent) => void;
+  private boundMouseMoveHandler: (event: MouseEvent) => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
+    this.boundClickHandler = this.handleClick.bind(this);
+    this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
   }
 
   init(options: {
@@ -72,6 +78,7 @@ export class Canvas {
     }
 
     this.renderer = new Renderer2D();
+    this.dpr = dpr;
     this.renderer.init(this.canvas, {
       dpr,
       font: defaultFont,
@@ -79,8 +86,79 @@ export class Canvas {
       height
     });
 
+    this.setupEventListeners();
+
     this.initialized = true;
     this.startRenderLoop();
+  }
+
+  private setupEventListeners(): void {
+    this.canvas.addEventListener('click', this.boundClickHandler);
+    this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
+  }
+
+  private getMousePosition(event: MouseEvent): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width / this.dpr;
+    const scaleY = this.canvas.height / rect.height / this.dpr;
+    return {
+      x: (event.clientX - rect.left) * scaleX,
+      y: (event.clientY - rect.top) * scaleY
+    };
+  }
+
+  private findElementAtPoint(x: number, y: number): AnyElement | null {
+    for (let i = this.renderableElementsCache.length - 1; i >= 0; i--) {
+      const element = this.renderableElementsCache[i];
+      if (this.isPointInElement(x, y, element)) {
+        return element;
+      }
+    }
+    return null;
+  }
+
+  private isPointInElement(x: number, y: number, element: AnyElement): boolean {
+    const left = element.left || 0;
+    const top = element.top || 0;
+    const width = element.width || 0;
+    const height = element.height || 0;
+    
+    return x >= left && x <= left + width && y >= top && y <= top + height;
+  }
+
+  private handleClick(event: MouseEvent): void {
+    const pos = this.getMousePosition(event);
+    const element = this.findElementAtPoint(pos.x, pos.y);
+    
+    if (element) {
+      this.triggerEvent('click', { element, x: pos.x, y: pos.y });
+    }
+  }
+
+  private handleMouseMove(event: MouseEvent): void {
+    const pos = this.getMousePosition(event);
+    const element = this.findElementAtPoint(pos.x, pos.y);
+    
+    if (element !== this.hoveredElement) {
+      if (this.hoveredElement) {
+        this.triggerEvent('mouseleave', { element: this.hoveredElement, x: pos.x, y: pos.y });
+      }
+      
+      this.hoveredElement = element;
+      
+      if (element) {
+        this.triggerEvent('mouseenter', { element, x: pos.x, y: pos.y });
+      }
+    }
+  }
+
+  private triggerEvent(event: string, data: any): void {
+    if (this.eventListeners.has(event)) {
+      const listeners = this.eventListeners.get(event)!;
+      for (const listener of listeners) {
+        listener(data);
+      }
+    }
   }
 
   private startRenderLoop(): void {
@@ -317,6 +395,9 @@ export class Canvas {
 
   destroy(): void {
     if (!this.initialized) return;
+
+    this.canvas.removeEventListener('click', this.handleClick.bind(this));
+    this.canvas.removeEventListener('mousemove', this.handleMouseMove.bind(this));
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
