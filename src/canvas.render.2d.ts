@@ -27,8 +27,6 @@ export class Renderer2D implements Renderer {
   private height: number = 0;
   private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
   private textWrapCache: Map<string, CachedTextResult> = new Map();
-  private charWidthCache: Map<string, TextMetrics> = new Map();
-  private commonChars: string = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789，。！？；："\'（）【】';
   private ellipsisWidth: number = 0;
 
   init(canvas: CanvasType, options: RendererInitOptions): Promise<void> {
@@ -48,25 +46,10 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = 'top';
 
     this.resize(options.width, options.height, options.dpr);
-
-    this.preMeasureCommonChars();
+    this.ctx.font = this.defaultFont;
+    this.ellipsisWidth = this.ctx.measureText('...').width;
 
     return Promise.resolve();
-  }
-
-  /**
-   * Pre-measure common characters for faster text wrapping
-   */
-  private preMeasureCommonChars(): void {
-    if (!this.ctx) return;
-    this.ctx.font = this.defaultFont;
-
-    for (const char of this.commonChars) {
-      this.charWidthCache.set(char, this.ctx.measureText(char));
-    }
-
-    this.ellipsisWidth = this.ctx.measureText('...').width;
-    console.log('Pre-measured common characters:', this.charWidthCache);
   }
 
   /**
@@ -179,8 +162,7 @@ export class Renderer2D implements Renderer {
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
-    const { measurements: processedMeasurements } = this.wrapText(text, maxWidth, maxLines);
-
+    const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
     const actualLineHeight = lineHeight || parseInt(this.ctx.font) * 1.2;
 
     let x = left;
@@ -221,8 +203,8 @@ export class Renderer2D implements Renderer {
   /**
    * Wrap text to fit max width using binary search for better performance
    */
-  private wrapText(text: string, maxWidth?: number, maxLines?: number): CachedTextResult {
-    const cacheKey = `${this.defaultFont}-${text}-${maxWidth}-${maxLines}`;
+  private wrapText(font: string, text: string, maxWidth?: number, maxLines?: number): CachedTextResult {
+    const cacheKey = `${font}-${text}-${maxWidth}-${maxLines}`;
     const cached = this.textWrapCache.get(cacheKey);
     if (cached) return cached;
 
@@ -234,64 +216,43 @@ export class Renderer2D implements Renderer {
       return result;
     }
 
-    this.ctx.font = this.defaultFont;
-    const lines: string[] = [];
+    this.ctx.font = font;
     const measurements: TextMeasurement[] = [];
     let remainingText = text;
-
     while (remainingText.length > 0) {
-      const fullWidth = this.ctx.measureText(remainingText).width;
-
-      if (fullWidth <= maxWidth) {
-        lines.push(remainingText);
-        measurements.push({
-          text: remainingText,
-          width: fullWidth,
-          metrics: this.ctx.measureText(remainingText)
-        });
+      const fullMetrics = this.ctx.measureText(remainingText);
+      if (fullMetrics.width <= maxWidth) {
+        measurements.push({ text: remainingText, width: fullMetrics.width, metrics: fullMetrics });
         break;
       }
 
       const splitIndex = this.binarySearchSplit(remainingText, maxWidth);
       const lineText = remainingText.slice(0, splitIndex);
-      lines.push(lineText);
-      measurements.push({
-        text: lineText,
-        width: this.ctx.measureText(lineText).width,
-        metrics: this.ctx.measureText(lineText)
-      });
+      const metrics = this.ctx.measureText(lineText);
+      measurements.push({ text: lineText, width: metrics.width, metrics });
+      if (maxLines && measurements.length >= maxLines) break; // 超过最大行数，就没有必要继续测量了
       remainingText = remainingText.slice(splitIndex);
     }
 
-    let processedMeasurements = measurements;
-    if (maxLines && measurements.length > maxLines) {
-      processedMeasurements = measurements.slice(0, maxLines);
-
-      if (processedMeasurements.length > 0) {
-        const lastLineIndex = processedMeasurements.length - 1;
-        const lastMeasurement = processedMeasurements[lastLineIndex];
-        const availableWidth = maxWidth - this.ellipsisWidth;
-
-        if (lastMeasurement && lastMeasurement.width > availableWidth) {
-          const lastLine = lastMeasurement.text;
-          for (let j = lastLine.length - 1; j >= 0; j--) {
-            const clipText = lastLine.slice(0, j);
-            const clipWidth = this.ctx.measureText(clipText).width;
-            if (clipWidth <= availableWidth) {
-              const tmpTxt = clipText + '...';
-              processedMeasurements[lastLineIndex] = {
-                text: tmpTxt,
-                width: this.ctx.measureText(tmpTxt).width,
-                metrics: this.ctx.measureText(tmpTxt)
-              };
-              break;
-            }
+    if (maxLines && measurements.length >= maxLines) {
+      const lastLineIndex = maxLines - 1;
+      const lastMeasurement = measurements[lastLineIndex];
+      const availableWidth = maxWidth - this.ellipsisWidth;
+      if (lastMeasurement && lastMeasurement.width > availableWidth) {
+        const lastLine = lastMeasurement.text;
+        for (let j = lastLine.length - 1; j >= 0; j--) {
+          const clipText = lastLine.slice(0, j);
+          const clipWidth = this.ctx.measureText(clipText).width;
+          if (clipWidth <= availableWidth) {
+            const tmpTxt = clipText + '...';
+            measurements[lastLineIndex] = { ...lastMeasurement, text: tmpTxt, };
+            break;
           }
         }
       }
     }
 
-    const result: CachedTextResult = { measurements: processedMeasurements, maxLines };
+    const result: CachedTextResult = { measurements: measurements, maxLines };
     this.textWrapCache.set(cacheKey, result);
     return result;
   }
