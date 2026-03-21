@@ -84,10 +84,10 @@ function createBasicDemo() {
   const text3 = Elements.createText({
     left: 126,
     top: 286,
-    text: '这一发现不仅丰富了中国早泥盆世盔甲鱼类的物种多样性，更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
+    text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其“镶嵌演化”模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
     fill: '#000',
     maxLines: 3,
-    maxWidth: 200, 
+    maxWidth: 300, 
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text3);
