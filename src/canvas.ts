@@ -32,7 +32,7 @@ export class Canvas {
 
   private animations: Map<string, Animation> = new Map();
   private needsLayout: boolean = true;
-  private rootElements: AnyElement[] = [];
+  private rootElements: string[] = [];
   private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
   private dpr: number = 1;
@@ -221,8 +221,10 @@ export class Canvas {
     const renderable: AnyElement[] = [];
     const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
-    for (let i = this.rootElements.length - 1; i >= 0; i--) {
-      stack.push({ element: this.rootElements[i]!, parentLeft: 0, parentTop: 0 });
+    const roots = this.rootElements.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
+
+    for (let i = roots.length - 1; i >= 0; i--) {
+      stack.push({ element: roots[i]!, parentLeft: 0, parentTop: 0 });
     }
 
     while (stack.length > 0) {
@@ -239,7 +241,7 @@ export class Canvas {
         absoluteLeft = Math.round(absoluteLeft);
         absoluteTop = Math.round(absoluteTop);
       }
-
+ 
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
       renderable.push(element);
@@ -412,7 +414,7 @@ export class Canvas {
         parent.children.push(element.id);
       }
     } else {
-      this.rootElements.push(element);
+      this.rootElements.push(element.id);
     }
 
     this.elements.set(element.id, element);
@@ -426,7 +428,7 @@ export class Canvas {
 
     const element = this.elements.get(elementId);
     if (element && !element.parentId) {
-      const index = this.rootElements.findIndex(el => el.id === elementId);
+      const index = this.rootElements.indexOf(elementId);
       if (index > -1) {
         this.rootElements.splice(index, 1);
       }
