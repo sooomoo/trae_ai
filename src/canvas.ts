@@ -238,14 +238,14 @@ export class Canvas {
 
   private updateLayoutAndRenderables(): void {
     const renderable: AnyElement[] = [];
-    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
+    const queue: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
     for (const element of this.rootElementsCache) {
-      stack.push({ element, parentLeft: 0, parentTop: 0 });
+      queue.push({ element, parentLeft: 0, parentTop: 0 });
     }
 
-    while (stack.length > 0) {
-      const { element, parentLeft, parentTop } = stack.pop()!;
+    while (queue.length > 0) {
+      const { element, parentLeft, parentTop } = queue.shift()!;
 
       if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
@@ -265,11 +265,11 @@ export class Canvas {
       renderable.push(renderElement);
 
       if (element.children && element.children.length > 0) {
-        for (let i = element.children.length - 1; i >= 0; i--) {
+        for (let i = 0; i < element.children.length; i++) {
           const childId = element.children[i];
           const child = this.elements.get(childId);
           if (child) {
-            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
+            queue.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
           }
         }
       }

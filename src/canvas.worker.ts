@@ -345,14 +345,14 @@ function render(): void {
 function prepareRenderableElementsWithLayout(elements: AnyElement[]): AnyElement[] {
   const renderable: AnyElement[] = [];
   const dpr = state.dpr;
-  const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
+  const queue: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
-  for (let i = elements.length - 1; i >= 0; i--) {
-    stack.push({ element: elements[i]!, parentLeft: 0, parentTop: 0 });
+  for (let i = 0; i < elements.length; i++) {
+    queue.push({ element: elements[i]!, parentLeft: 0, parentTop: 0 });
   }
 
-  while (stack.length > 0) {
-    const { element, parentLeft, parentTop } = stack.pop()!;
+  while (queue.length > 0) {
+    const { element, parentLeft, parentTop } = queue.shift()!;
 
     performLayout(element);
 
@@ -371,12 +371,12 @@ function prepareRenderableElementsWithLayout(elements: AnyElement[]): AnyElement
     renderable.push(renderElement);
 
     if (element.children && element.children.length > 0) {
-      for (let i = element.children.length - 1; i >= 0; i--) {
+      for (let i = 0; i < element.children.length; i++) {
         const childId = element.children[i];
         if (!childId) continue;
         const child = state.elements.get(childId);
         if (child) {
-          stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
+          queue.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
         }
       }
     }
