@@ -191,7 +191,7 @@ export class Renderer2D implements Renderer {
             const clipText = lastLine.slice(0, j);
             const clipWidth = this.ctx.measureText(clipText).width;
             if (clipWidth <= availableWidth) {
-              const tmpTxt = processedMeasurements[lastLineIndex]!.text = clipText + '...';
+              const tmpTxt = clipText + '...';
               processedMeasurements[lastLineIndex] = {
                 text: tmpTxt,
                 width: this.ctx.measureText(tmpTxt).width,
