@@ -334,99 +334,55 @@ function render(): void {
     rootElements = state.rootElementsCache;
   }
 
-  // Perform layout calculations only if needed
-  if (state.needsLayout) {
-    performLayouts(rootElements);
-    state.needsLayout = false;
-  }
-
-  // We need to create a copy of elements with absolute coordinates for rendering
-  const renderableElements = prepareRenderableElements(rootElements);
+  // Perform layout and create renderable elements in single pass
+  const renderableElements = prepareRenderableElementsWithLayout(rootElements);
 
   // Render elements
   state.renderer.render(renderableElements);
 }
 
-// Prepare elements with absolute coordinates for rendering
-function prepareRenderableElements(elements: AnyElement[]): AnyElement[] {
+// Combined layout and renderable element preparation
+function prepareRenderableElementsWithLayout(elements: AnyElement[]): AnyElement[] {
   const renderable: AnyElement[] = [];
   const dpr = state.dpr;
+  const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
-  // Fast path for flat hierarchy (most common case - 2000 rectangles)
-  if (elements.length > 0 && elements.every(el => !el.children || el.children.length === 0)) {
-    for (let i = 0; i < elements.length; i++) {
-      const element = elements[i];
-      if (!element) continue;
-      // Create shallow copy
-      const renderElement = { ...element };
-
-      // Calculate absolute coordinates (already absolute for root elements)
-      if (!element.isAnimating) {
-        renderElement.left = Math.round(element.left );
-        renderElement.top = Math.round(element.top);
-      }
-
-      renderable.push(renderElement);
-    }
-    return renderable;
+  for (let i = elements.length - 1; i >= 0; i--) {
+    stack.push({ element: elements[i]!, parentLeft: 0, parentTop: 0 });
   }
 
-  // General case with hierarchy
-  function dfs(element: AnyElement, parentLeft: number, parentTop: number): void {
-    // Calculate absolute coordinates
+  while (stack.length > 0) {
+    const { element, parentLeft, parentTop } = stack.pop()!;
+
+    performLayout(element);
+
     let absoluteLeft = parentLeft + element.left;
     let absoluteTop = parentTop + element.top;
 
-    // Only perform pixel snap if not animating
     if (!element.isAnimating) {
       absoluteLeft = Math.round(absoluteLeft * dpr) / dpr;
       absoluteTop = Math.round(absoluteTop * dpr) / dpr;
     }
 
-    // Create shallow copy
     const renderElement = { ...element };
     renderElement.left = absoluteLeft;
     renderElement.top = absoluteTop;
 
     renderable.push(renderElement);
 
-    // Process children
-    if (element.children) {
-      for (let i = 0; i < element.children.length; i++) {
+    if (element.children && element.children.length > 0) {
+      for (let i = element.children.length - 1; i >= 0; i--) {
         const childId = element.children[i];
         if (!childId) continue;
         const child = state.elements.get(childId);
         if (child) {
-          dfs(child, absoluteLeft, absoluteTop);
+          stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
         }
       }
     }
   }
 
-  // Process root elements
-  for (let i = 0; i < elements.length; i++) {
-    const element = elements[i];
-    if (!element) continue;
-    dfs(element, 0, 0);
-  }
-
   return renderable;
-}
-
-// Perform layouts for all elements recursively
-function performLayouts(elements: AnyElement[]): void {
-  for (const element of elements) {
-    // Perform layout for this element if applicable
-    performLayout(element);
-
-    // Recursively perform layout for children
-    if (element.children) {
-      const children = element.children
-        .map(id => state.elements.get(id))
-        .filter((el): el is AnyElement => el !== undefined);
-      performLayouts(children);
-    }
-  }
 }
 
 // Perform layout calculations

@@ -164,11 +164,12 @@ export class Canvas {
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
       const hasActiveAnimations = this.updateAnimations(timestamp);
-      
-      if (hasActiveAnimations) {
-        this.updateRenderableElements();
+
+      if (hasActiveAnimations || this.needsLayout) {
+        this.updateLayoutAndRenderables();
+        this.needsLayout = false;
       }
-      
+
       this.render();
 
       this.animationFrameId = requestAnimationFrame(renderLoop);
@@ -235,10 +236,21 @@ export class Canvas {
     }
   }
 
-  private updateRenderableElements(): void {
+  private updateLayoutAndRenderables(): void {
     const renderable: AnyElement[] = [];
+    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
-    const dfs = (element: AnyElement, parentLeft: number, parentTop: number): void => {
+    for (const element of this.rootElementsCache) {
+      stack.push({ element, parentLeft: 0, parentTop: 0 });
+    }
+
+    while (stack.length > 0) {
+      const { element, parentLeft, parentTop } = stack.pop()!;
+
+      if (element.layout === LayoutType.FLEX) {
+        this.performFlexLayout(element);
+      }
+
       let absoluteLeft = parentLeft + (element.left || 0);
       let absoluteTop = parentTop + (element.top || 0);
 
@@ -250,48 +262,20 @@ export class Canvas {
       const renderElement = { ...element };
       renderElement.__renderX = absoluteLeft;
       renderElement.__renderY = absoluteTop;
-      if (!element.isAnimating) {
-        renderElement.__renderX = Math.round(absoluteLeft);
-        renderElement.__renderY = Math.round(absoluteTop);
-      }
       renderable.push(renderElement);
 
-      if (element.children) {
-        for (const childId of element.children) {
+      if (element.children && element.children.length > 0) {
+        for (let i = element.children.length - 1; i >= 0; i--) {
+          const childId = element.children[i];
           const child = this.elements.get(childId);
           if (child) {
-            dfs(child, absoluteLeft, absoluteTop);
+            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
           }
         }
       }
-    };
-
-    for (const element of this.rootElementsCache) {
-      dfs(element, 0, 0);
     }
 
     this.renderableElementsCache = renderable;
-  }
-
-  private performLayouts(): void {
-    const dfs = (element: AnyElement): void => {
-      if (element.layout === LayoutType.FLEX) {
-        this.performFlexLayout(element);
-      }
-
-      if (element.children) {
-        for (const childId of element.children) {
-          const child = this.elements.get(childId);
-          if (child) {
-            dfs(child);
-          }
-        }
-      }
-    };
-
-    for (const element of this.rootElementsCache) {
-      dfs(element);
-    }
   }
 
   private performFlexLayout(element: AnyElement): void {
@@ -434,8 +418,7 @@ export class Canvas {
 
     this.needsLayout = true;
     this.updateRootElements();
-    this.performLayouts();
-    this.updateRenderableElements();
+    this.updateLayoutAndRenderables();
   }
 
   addElement(element: AnyElement, parentId?: string): void {
@@ -456,8 +439,7 @@ export class Canvas {
 
     this.needsLayout = true;
     this.updateRootElements();
-    this.performLayouts();
-    this.updateRenderableElements();
+    this.updateLayoutAndRenderables();
   }
 
   removeElement(elementId: string): void {
@@ -482,8 +464,7 @@ export class Canvas {
 
     this.needsLayout = true;
     this.updateRootElements();
-    this.performLayouts();
-    this.updateRenderableElements();
+    this.updateLayoutAndRenderables();
   }
 
   updateElement(elementId: string, properties: Partial<AnyElement>): void {
@@ -497,8 +478,7 @@ export class Canvas {
 
     this.needsLayout = true;
     this.updateRootElements();
-    this.performLayouts();
-    this.updateRenderableElements();
+    this.updateLayoutAndRenderables();
   }
 
   animate(elementId: string, property: string, from: number, to: number, duration: number, ease: string = 'linear'): void {
