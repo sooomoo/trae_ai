@@ -32,7 +32,7 @@ export class Canvas {
 
   private animations: Map<string, Animation> = new Map();
   private needsLayout: boolean = true;
-  private rootElementsCache: AnyElement[] = [];
+  private rootElements: AnyElement[] = [];
   private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
   private dpr: number = 1;
@@ -217,30 +217,11 @@ export class Canvas {
     this.renderer.render(this.renderableElementsCache);
   }
 
-  private updateRootElements(): void {
-    const childIds = new Set<string>();
-
-    for (const element of this.elements.values()) {
-      if (element.children) {
-        for (const childId of element.children) {
-          childIds.add(childId);
-        }
-      }
-    }
-
-    this.rootElementsCache = [];
-    for (const element of this.elements.values()) {
-      if (!childIds.has(element.id)) {
-        this.rootElementsCache.push(element);
-      }
-    }
-  }
-
   private updateLayoutAndRenderables(): void {
     const renderable: AnyElement[] = [];
     const queue: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
-    for (const element of this.rootElementsCache) {
+    for (const element of this.rootElements) {
       queue.push({ element, parentLeft: 0, parentTop: 0 });
     }
 
@@ -266,7 +247,7 @@ export class Canvas {
 
       if (element.children && element.children.length > 0) {
         for (let i = 0; i < element.children.length; i++) {
-          const childId = element.children[i];
+          const childId = element.children[i]!;
           const child = this.elements.get(childId);
           if (child) {
             queue.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
@@ -417,7 +398,6 @@ export class Canvas {
     }
 
     this.needsLayout = true;
-    this.updateRootElements();
     this.updateLayoutAndRenderables();
   }
 
@@ -433,17 +413,26 @@ export class Canvas {
         }
         parent.children.push(element.id);
       }
+    } else {
+      this.rootElements.push(element);
     }
 
     this.elements.set(element.id, element);
 
     this.needsLayout = true;
-    this.updateRootElements();
     this.updateLayoutAndRenderables();
   }
 
   removeElement(elementId: string): void {
     if (!this.initialized) return;
+
+    const element = this.elements.get(elementId);
+    if (element && !element.parentId) {
+      const index = this.rootElements.findIndex(el => el.id === elementId);
+      if (index > -1) {
+        this.rootElements.splice(index, 1);
+      }
+    }
 
     this.elements.delete(elementId);
 
@@ -463,7 +452,6 @@ export class Canvas {
     }
 
     this.needsLayout = true;
-    this.updateRootElements();
     this.updateLayoutAndRenderables();
   }
 
@@ -477,7 +465,6 @@ export class Canvas {
     this.elements.set(elementId, updatedElement as any);
 
     this.needsLayout = true;
-    this.updateRootElements();
     this.updateLayoutAndRenderables();
   }
 
