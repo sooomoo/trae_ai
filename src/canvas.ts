@@ -222,8 +222,7 @@ export class Canvas {
     const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
     for (let i = this.rootElements.length - 1; i >= 0; i--) {
-      const element = this.rootElements[i]!;
-      stack.push({ element, parentLeft: 0, parentTop: 0 });
+      stack.push({ element: this.rootElements[i]!, parentLeft: 0, parentTop: 0 });
     }
 
     while (stack.length > 0) {
@@ -241,10 +240,9 @@ export class Canvas {
         absoluteTop = Math.round(absoluteTop);
       }
 
-      const renderElement = { ...element };
-      renderElement.__renderX = absoluteLeft;
-      renderElement.__renderY = absoluteTop;
-      renderable.push(renderElement);
+      element.__renderX = absoluteLeft;
+      element.__renderY = absoluteTop;
+      renderable.push(element);
 
       if (element.children && element.children.length > 0) {
         for (const childId of element.children) {
