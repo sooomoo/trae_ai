@@ -70,11 +70,12 @@ function createBasicDemo() {
   canvas.addElement(rect2);
   // Create text element
   const text = Elements.createText({
-    left: 126,
-    top: 86,
-    text: '修复 TypeScript 编译错误 - 在构建过程中发现并修复了以下问题',
+    left: 120,
+    top: 80,
+    text: '更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
     fill: '#000',
-    maxWidth: 188, 
+    maxLines: 2,
+    maxWidth: 200, 
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text);
@@ -84,9 +85,9 @@ function createBasicDemo() {
     left: 126,
     top: 286,
     text: '这一发现不仅丰富了中国早泥盆世盔甲鱼类的物种多样性，更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
-    fill: '#0ff',
+    fill: '#000',
     maxLines: 3,
-    maxWidth: 188, 
+    maxWidth: 200, 
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text3);

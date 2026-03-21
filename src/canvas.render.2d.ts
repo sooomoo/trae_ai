@@ -18,6 +18,7 @@ export class Renderer2D implements Renderer {
   private textWrapCache: Map<string, string[]> = new Map();
   private charWidthCache: Map<string, TextMetrics> = new Map();
   private commonChars: string = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789，。！？；："\'（）【】';
+  private ellipsisWidth: number = 0;
 
   init(canvas: CanvasType, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -52,6 +53,8 @@ export class Renderer2D implements Renderer {
     for (const char of this.commonChars) {
       this.charWidthCache.set(char, this.ctx.measureText(char));
     }
+
+    this.ellipsisWidth = this.ctx.measureText('...').width;
     console.log('Pre-measured common characters:', this.charWidthCache);
   }
 
@@ -166,17 +169,29 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = textBaseline;
 
     let lines = this.wrapText(text, maxWidth);
-    
+
     if (maxLines && lines.length > maxLines) {
       lines = lines.slice(0, maxLines);
-      if (lines.length > 0) {
-        const lastLine = lines[lines.length - 1];
-        if (lastLine && lastLine.length > 3) {
-          lines[lines.length - 1] = lastLine.slice(0, -3) + '...';
+      if (lines.length > 0 && maxWidth) {
+        const lastLine = lines[lines.length - 1]!;
+        const lastLineWidth = this.ctx.measureText(lastLine).width; 
+        const availableWidth = maxWidth - this.ellipsisWidth;
+        
+        if (lastLineWidth > availableWidth) {
+          let clipIndex = 0;
+          for (let j = lastLine.length - 1; j >= 0; j--) {
+            const lnWidth = this.ctx.measureText(lastLine.slice(0, j)).width
+            if (lnWidth <= availableWidth) {
+              clipIndex = j;
+              break;
+            }
+          }
+          lines[lines.length - 1] = lastLine.slice(0, clipIndex)
         }
+        lines[lines.length - 1] += '...';
       }
     }
-    
+
     const actualLineHeight = lineHeight || parseInt(this.ctx.font) * 1.2;
 
     let x = left;
@@ -222,17 +237,17 @@ export class Renderer2D implements Renderer {
       return [text];
     }
 
-    const cacheKey = `${text}-${maxWidth}`;
+    this.ctx.font = this.defaultFont;
+    const cacheKey = `${this.defaultFont}-${text}-${maxWidth}`;
     const cached = this.textWrapCache.get(cacheKey);
     if (cached) return cached;
 
     const lines: string[] = [];
-    const words = text.split('');
+    const chars = Array.from(text);
     let currentLine = '';
 
-    this.ctx.font = this.defaultFont;
 
-    for (const word of words) {
+    for (const word of chars) {
       const testLine = currentLine + word;
       const metrics = this.ctx.measureText(testLine);
 
