@@ -125,7 +125,7 @@ function createBasicDemo() {
       { type: 'quadraticCurveTo', params: [50, -50, 100, 0] },
       { type: 'quadraticCurveTo', params: [150, 50, 200, 0] }
     ],
-    fill: 'none',
+    fill: '#f00',
     stroke: '#9b59b6',
     strokeWidth: 2,
     closed: false

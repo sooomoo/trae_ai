@@ -385,7 +385,7 @@ export class Renderer2D implements Renderer {
       p.closePath();
     }
 
-    if (fill) {
+    if (fill && fill !== 'none') {
       this.ctx.fillStyle = fill;
       this.ctx.fill(p);
     }
