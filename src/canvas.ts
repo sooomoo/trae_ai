@@ -122,14 +122,14 @@ export class Canvas {
     const top = element.__renderY || element.top || 0;
     const width = element.width || 0;
     const height = element.height || 0;
-    
+
     return x >= left && x <= left + width && y >= top && y <= top + height;
   }
 
   private handleClick(event: MouseEvent): void {
     const pos = this.getMousePosition(event);
     const element = this.findElementAtPoint(pos.x, pos.y);
-    
+
     if (element) {
       this.triggerEvent('click', { element, x: pos.x, y: pos.y });
     }
@@ -138,14 +138,14 @@ export class Canvas {
   private handleMouseMove(event: MouseEvent): void {
     const pos = this.getMousePosition(event);
     const element = this.findElementAtPoint(pos.x, pos.y);
-    
+
     if (element !== this.hoveredElement) {
       if (this.hoveredElement) {
         this.triggerEvent('mouseleave', { element: this.hoveredElement, x: pos.x, y: pos.y });
       }
-      
+
       this.hoveredElement = element;
-      
+
       if (element) {
         this.triggerEvent('mouseenter', { element, x: pos.x, y: pos.y });
       }
@@ -219,14 +219,15 @@ export class Canvas {
 
   private updateLayoutAndRenderables(): void {
     const renderable: AnyElement[] = [];
-    const queue: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
+    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
 
-    for (const element of this.rootElements) {
-      queue.push({ element, parentLeft: 0, parentTop: 0 });
+    for (let i = this.rootElements.length - 1; i >= 0; i--) {
+      const element = this.rootElements[i]!;
+      stack.push({ element, parentLeft: 0, parentTop: 0 });
     }
 
-    while (queue.length > 0) {
-      const { element, parentLeft, parentTop } = queue.shift()!;
+    while (stack.length > 0) {
+      const { element, parentLeft, parentTop } = stack.pop()!;
 
       if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
@@ -246,11 +247,10 @@ export class Canvas {
       renderable.push(renderElement);
 
       if (element.children && element.children.length > 0) {
-        for (let i = 0; i < element.children.length; i++) {
-          const childId = element.children[i]!;
+        for (const childId of element.children) {
           const child = this.elements.get(childId);
           if (child) {
-            queue.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
+            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
           }
         }
       }
