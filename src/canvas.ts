@@ -21,6 +21,9 @@ interface Animation {
   ease: EasingName;
   id: string;
   valueType: 'number' | 'color';
+  reverse: boolean;
+  forever: boolean;
+  isReversing: boolean;
 }
 
 export class Canvas {
@@ -205,9 +208,25 @@ export class Canvas {
       }
 
       if (progress >= 1) {
-        animationsToRemove.push(animId);
-        if (element) {
-          element.isAnimating = false;
+        if (anim.reverse && anim.forever) {
+          const temp = anim.from;
+          anim.from = anim.to;
+          anim.to = temp;
+          anim.isReversing = !anim.isReversing;
+          anim.startTime = timestamp;
+        } else if (anim.reverse && !anim.isReversing) {
+          const temp = anim.from;
+          anim.from = anim.to;
+          anim.to = temp;
+          anim.isReversing = true;
+          anim.startTime = timestamp;
+        } else if (anim.forever) {
+          anim.startTime = timestamp;
+        } else {
+          animationsToRemove.push(animId);
+          if (element) {
+            element.isAnimating = false;
+          }
         }
       }
     }
@@ -512,7 +531,7 @@ export class Canvas {
     this.updateLayoutAndRenderables();
   }
 
-  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear'): void {
+  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
     if (!this.initialized) return;
 
     const valueType: 'number' | 'color' = isColorValue(from) && isColorValue(to) ? 'color' : 'number';
@@ -526,7 +545,10 @@ export class Canvas {
       startTime: performance.now(),
       ease: ease as EasingName,
       id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      valueType
+      valueType,
+      reverse,
+      forever,
+      isReversing: false
     };
 
     this.animations.set(animation.id, animation);

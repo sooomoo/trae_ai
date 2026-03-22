@@ -223,10 +223,10 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimText);
 
-  canvas.animate('colorAnimRect1', 'fill', '#3498db', '#e74c3c', 1500, 'easeInOutQuad');
-  canvas.animate('colorAnimRect2', 'fill', '#e74c3c', '#9b59b6', 1500, 'easeInOutQuad');
-  canvas.animate('colorAnimRect3', 'fill', '#2ecc71', '#3498db', 1500, 'easeInOutQuad');
-  canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad');
+  canvas.animate('colorAnimRect1', 'fill', '#3498db', '#e74c3c', 1500, 'easeInOutQuad', true, true);
+  canvas.animate('colorAnimRect2', 'fill', '#e74c3c', '#9b59b6', 1500, 'easeInOutQuad', true, true);
+  canvas.animate('colorAnimRect3', 'fill', '#2ecc71', '#3498db', 1500, 'easeInOutQuad', true, true);
+  canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad', true, true);
 
   demosCreated.value.add('basic');
 }
@@ -527,27 +527,12 @@ function createEventDemo() {
 function startAnimations() {
   if (!canvas) return;
 
-  // Animate main rectangle position (left)
-  let mainRectDirection = 1;
-  setInterval(() => {
-    canvas?.animate('animatedRect', 'left', mainRectDirection === 1 ? 100 : 500, mainRectDirection === 1 ? 500 : 100, 2000, 'easeInOutCubic');
-    mainRectDirection = mainRectDirection === 1 ? -1 : 1;
-  }, 2000);
+  canvas?.animate('animatedRect', 'left', 100, 500, 2000, 'easeInOutCubic', true, true);
 
-  // Animate relative item position (top)
-  let relativeItemDirection = 1;
-  setInterval(() => {
-    canvas?.animate('relativeItem1', 'top', relativeItemDirection === 1 ? 10 : 150, relativeItemDirection === 1 ? 150 : 10, 1500, 'easeInOutSine');
-    canvas?.animate('relativeText1', 'top', relativeItemDirection === 1 ? 80 : 220, relativeItemDirection === 1 ? 220 : 80, 1500, 'easeInOutSine');
-    relativeItemDirection = relativeItemDirection === 1 ? -1 : 1;
-  }, 1500);
+  canvas?.animate('relativeItem1', 'top', 10, 150, 1500, 'easeInOutSine', true, true);
+  canvas?.animate('relativeText1', 'top', 80, 220, 1500, 'easeInOutSine', true, true);
 
-  // Layout Animation Demo
-  let layoutAnimDirection = 1;
-  setInterval(() => {
-    canvas?.animate('layoutAnimContainer', 'left', layoutAnimDirection === 1 ? 100 : 600, layoutAnimDirection === 1 ? 600 : 100, 3000, 'easeInOutCubic');
-    layoutAnimDirection = layoutAnimDirection === 1 ? -1 : 1;
-  }, 3000);
+  canvas?.animate('layoutAnimContainer', 'left', 100, 600, 3000, 'easeInOutCubic', true, true);
 }
 
 function createAllDemos() {
