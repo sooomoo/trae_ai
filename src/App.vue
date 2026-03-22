@@ -160,6 +160,74 @@ function createBasicDemo() {
   });
   canvas.addElement(image3);
 
+  // Color Animation Demo Section
+  const colorAnimSectionTitle = Elements.createText({
+    left: 50,
+    top: 450,
+    text: 'Color Animation Demo',
+    fill: '#2c3e50',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(colorAnimSectionTitle);
+
+  const colorAnimRect1 = Elements.createRect({
+    id: 'colorAnimRect1',
+    left: 50,
+    top: 490,
+    width: 100,
+    height: 60,
+    borderRadius: 8,
+    fill: '#3498db'
+  });
+  canvas.addElement(colorAnimRect1);
+
+  const colorAnimRect2 = Elements.createRect({
+    id: 'colorAnimRect2',
+    left: 180,
+    top: 490,
+    width: 100,
+    height: 60,
+    borderRadius: 8,
+    fill: '#e74c3c'
+  });
+  canvas.addElement(colorAnimRect2);
+
+  const colorAnimRect3 = Elements.createRect({
+    id: 'colorAnimRect3',
+    left: 310,
+    top: 490,
+    width: 100,
+    height: 60,
+    borderRadius: 8,
+    fill: '#2ecc71'
+  });
+  canvas.addElement(colorAnimRect3);
+
+  const colorAnimRect4 = Elements.createRect({
+    id: 'colorAnimRect4',
+    left: 440,
+    top: 490,
+    width: 100,
+    height: 60,
+    borderRadius: 8,
+    fill: '#f39c12'
+  });
+  canvas.addElement(colorAnimRect4);
+
+  const colorAnimText = Elements.createText({
+    left: 50,
+    top: 570,
+    text: 'Fill Color Animation',
+    fill: '#7f8c8d',
+    font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(colorAnimText);
+
+  canvas.animate('colorAnimRect1', 'fill', '#3498db', '#e74c3c', 1500, 'easeInOutQuad');
+  canvas.animate('colorAnimRect2', 'fill', '#e74c3c', '#9b59b6', 1500, 'easeInOutQuad');
+  canvas.animate('colorAnimRect3', 'fill', '#2ecc71', '#3498db', 1500, 'easeInOutQuad');
+  canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad');
+
   demosCreated.value.add('basic');
 }
 

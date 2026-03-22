@@ -9,16 +9,18 @@ import {
 import { Renderer2D } from './canvas.render.2d';
 import type { Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
+import { lerpColor, isColorValue } from './color';
 
 interface Animation {
   elementId: string;
   property: string;
-  from: number;
-  to: number;
+  from: number | string;
+  to: number | string;
   duration: number;
   startTime: number;
   ease: EasingName;
   id: string;
+  valueType: 'number' | 'color';
 }
 
 export class Canvas {
@@ -187,7 +189,13 @@ export class Canvas {
       const progress = Math.min(elapsed / anim.duration, 1);
 
       const easedProgress = getEasing(anim.ease).getValue(progress);
-      const currentValue = anim.from + (anim.to - anim.from) * easedProgress;
+
+      let currentValue: number | string;
+      if (anim.valueType === 'color') {
+        currentValue = lerpColor(anim.from as string, anim.to as string, easedProgress);
+      } else {
+        currentValue = (anim.from as number) + ((anim.to as number) - (anim.from as number)) * easedProgress;
+      }
 
       const element = this.elements.get(anim.elementId);
       if (element) {
@@ -504,8 +512,10 @@ export class Canvas {
     this.updateLayoutAndRenderables();
   }
 
-  animate(elementId: string, property: string, from: number, to: number, duration: number, ease: string = 'linear'): void {
+  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear'): void {
     if (!this.initialized) return;
+
+    const valueType: 'number' | 'color' = isColorValue(from) && isColorValue(to) ? 'color' : 'number';
 
     const animation: Animation = {
       elementId,
@@ -515,7 +525,8 @@ export class Canvas {
       duration,
       startTime: performance.now(),
       ease: ease as EasingName,
-      id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      valueType
     };
 
     this.animations.set(animation.id, animation);
