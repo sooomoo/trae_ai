@@ -578,7 +578,7 @@ function createStressTest() {
         width: rectWidth,
         height: rectHeight,
         fill: `hsl(${hue % 360}, 80%, 60%)`,
-        // borderRadius: 4,
+        borderRadius: 4,
       });
 
       canvas.addElement(stressRect, stressContainer.id);
