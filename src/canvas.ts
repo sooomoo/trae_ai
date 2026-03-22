@@ -1,7 +1,8 @@
 import type {
   AnyElement,
   FlexLayoutOptions,
-  RelativeLayoutOptions
+  RelativeLayoutOptions,
+  ImageElement
 } from './canvas.share';
 import {
   ElementType,
@@ -29,6 +30,7 @@ export class Canvas {
   private elements: Map<string, AnyElement> = new Map();
   private eventListeners: Map<string, ((event: any) => void)[]> = new Map();
   private savedInitOptions: any = null;
+  private imageCache: Map<string, HTMLImageElement> = new Map();
 
   private animations: Map<string, Animation> = new Map();
   private needsLayout: boolean = true;
@@ -404,6 +406,42 @@ export class Canvas {
   addElement(element: AnyElement, parentId?: string): void {
     if (!this.initialized) return;
 
+    if (element.type === ElementType.IMAGE) {
+      const imageElement = element as ImageElement;
+      
+      if (this.imageCache.has(imageElement.src)) {
+        const cachedImage = this.imageCache.get(imageElement.src)!;
+        imageElement.image = cachedImage;
+        if (!imageElement.width && !imageElement.height) {
+          imageElement.width = cachedImage.width;
+          imageElement.height = cachedImage.height;
+        } else if (imageElement.width && !imageElement.height) {
+          imageElement.height = cachedImage.height * (imageElement.width / cachedImage.width);
+        } else if (!imageElement.width && imageElement.height) {
+          imageElement.width = cachedImage.width * (imageElement.height / cachedImage.height);
+        }
+        this.needsLayout = true;
+        this.updateLayoutAndRenderables();
+      } else {
+        const img = new Image();
+        img.src = imageElement.src;
+        img.onload = () => {
+          this.imageCache.set(imageElement.src, img);
+          imageElement.image = img;
+          if (!imageElement.width && !imageElement.height) {
+            imageElement.width = img.width;
+            imageElement.height = img.height;
+          } else if (imageElement.width && !imageElement.height) {
+            imageElement.height = img.height * (imageElement.width / img.width);
+          } else if (!imageElement.width && imageElement.height) {
+            imageElement.width = img.width * (imageElement.height / img.height);
+          }
+          this.needsLayout = true;
+          this.updateLayoutAndRenderables();
+        };
+      }
+    }
+
     if (parentId) {
       element.parentId = parentId;
       const parent = this.elements.get(parentId);
@@ -642,6 +680,35 @@ export namespace Elements {
       strokeWidth: options.strokeWidth,
       opacity: options.opacity,
       closed: options.closed,
+      layout: options.layout,
+      layoutOptions: options.layoutOptions,
+      children: options.children
+    };
+  }
+
+  export function createImage(options: {
+    id?: string;
+    left: number;
+    top: number;
+    src: string;
+    width?: number;
+    height?: number;
+    opacity?: number;
+    objectFit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
+    layout?: LayoutType;
+    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
+    children?: string[];
+  }): ImageElement {
+    return {
+      id: options.id || `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      type: ElementType.IMAGE,
+      left: options.left,
+      top: options.top,
+      src: options.src,
+      width: options.width,
+      height: options.height,
+      opacity: options.opacity,
+      objectFit: options.objectFit,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children

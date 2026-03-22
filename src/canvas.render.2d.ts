@@ -1,5 +1,5 @@
 import type { Renderer, RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement } from './canvas.share';
+import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement } from './canvas.share';
 import { ElementType } from './canvas.share';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
@@ -104,6 +104,9 @@ export class Renderer2D implements Renderer {
           break;
         case ElementType.PATH:
           this.renderPath(element as PathElement);
+          break;
+        case ElementType.IMAGE:
+          this.renderImage(element as ImageElement);
           break;
       }
     }
@@ -362,6 +365,66 @@ export class Renderer2D implements Renderer {
       this.ctx.lineWidth = strokeWidth;
       this.ctx.stroke(p);
     }
+
+    this.ctx.restore();
+  }
+
+  /**
+   * Render an image
+   */
+  private renderImage(element: ImageElement): void {
+    if (!this.ctx || !element.image) return;
+
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+    const { width = element.image.width, height = element.image.height, opacity = 1, objectFit = 'fill' } = element;
+
+    this.ctx.save();
+    this.ctx.globalAlpha = opacity;
+
+    const img = element.image;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    let dx = left, dy = top, dw = width, dh = height;
+
+    if (objectFit === 'contain') {
+      const imgRatio = img.width / img.height;
+      const containerRatio = width / height;
+      if (imgRatio > containerRatio) {
+        dh = width / imgRatio;
+        dy = top + (height - dh) / 2;
+      } else {
+        dw = height * imgRatio;
+        dx = left + (width - dw) / 2;
+      }
+    } else if (objectFit === 'cover') {
+      const imgRatio = img.width / img.height;
+      const containerRatio = width / height;
+      if (imgRatio > containerRatio) {
+        sw = img.height * containerRatio;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / containerRatio;
+        sy = (img.height - sh) / 2;
+      }
+    } else if (objectFit === 'none') {
+      dw = img.width;
+      dh = img.height;
+    } else if (objectFit === 'scale-down') {
+      const imgRatio = img.width / img.height;
+      const containerRatio = width / height;
+      if (img.width <= width && img.height <= height) {
+        dw = img.width;
+        dh = img.height;
+      } else if (imgRatio > containerRatio) {
+        dh = width / imgRatio;
+        dy = top + (height - dh) / 2;
+      } else {
+        dw = height * imgRatio;
+        dx = left + (width - dw) / 2;
+      }
+    }
+
+    this.ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 
     this.ctx.restore();
   }

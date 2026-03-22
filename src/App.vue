@@ -132,6 +132,34 @@ function createBasicDemo() {
   });
   canvas.addElement(path);
 
+  // Create image element - 使用图片原始尺寸
+  const image1 = Elements.createImage({
+    left: 400,
+    top: 280,
+    src: '/vite.svg'
+  });
+  canvas.addElement(image1);
+
+  // Create image element - 指定固定尺寸
+  const image2 = Elements.createImage({
+    left: 520,
+    top: 280,
+    src: '/vite.svg',
+    width: 80,
+    height: 80,
+    objectFit: 'contain'
+  });
+  canvas.addElement(image2);
+
+  // Create image element - 只指定宽度，高度自动按比例计算
+  const image3 = Elements.createImage({
+    left: 620,
+    top: 280,
+    src: '/vite.svg',
+    width: 120
+  });
+  canvas.addElement(image3);
+
   demosCreated.value.add('basic');
 }
 

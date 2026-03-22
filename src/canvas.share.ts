@@ -118,7 +118,8 @@ export enum ElementType {
   RECT = 'rect',
   TEXT = 'text',
   LINE = 'line',
-  PATH = 'path'
+  PATH = 'path',
+  IMAGE = 'image'
 }
 
 // Layout types
@@ -181,5 +182,13 @@ export interface PathCommand {
   params: number[];
 }
 
+// Image element
+export interface ImageElement extends Element {
+  type: ElementType.IMAGE;
+  src: string;
+  image?: HTMLImageElement;
+  objectFit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
+}
+
 // Union type for all element types
-export type AnyElement = RectElement | TextElement | LineElement | PathElement;
+export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement;
