@@ -556,8 +556,8 @@ function createStressTest() {
   canvas.addElement(stressContainer);
 
   // Create 2000 rectangles arranged in grid
-  const cols = 50;
-  const rows = 40;
+  const cols = 30;
+  const rows = 30;
   const rectWidth = 16;
   const rectHeight = 16;
   const spacingX = 2;
@@ -578,7 +578,7 @@ function createStressTest() {
         width: rectWidth,
         height: rectHeight,
         fill: `hsl(${hue % 360}, 80%, 60%)`,
-        borderRadius: 4,
+        // borderRadius: 4,
       });
 
       canvas.addElement(stressRect, stressContainer.id);
