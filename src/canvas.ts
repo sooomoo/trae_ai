@@ -1,11 +1,9 @@
-import type {
-  AnyElement,
-  FlexLayoutOptions,
-  RelativeLayoutOptions,
-  ImageElement
-} from './canvas.share';
 import {
+  type AnyElement,
   ElementType,
+  type FlexLayoutOptions,
+  type RelativeLayoutOptions,
+  type ImageElement,
   LayoutType
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
