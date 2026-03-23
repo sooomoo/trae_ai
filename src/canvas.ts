@@ -46,33 +46,24 @@ export class Canvas {
   private boundClickHandler: (event: MouseEvent) => void;
   private boundMouseMoveHandler: (event: MouseEvent) => void;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
     this.boundClickHandler = this.handleClick.bind(this);
-    this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
-  }
+    this.boundMouseMoveHandler = this.handleMouseMove.bind(this); 
 
-  init(options: {
-    width: number;
-    height: number;
-    dpr?: number;
-    font?: string;
-  }): void {
-    if (this.initialized) return;
-
-    this.width = Math.floor(options.width);
-    this.height = Math.floor(options.height);
+    this.width = Math.floor(width);
+    this.height = Math.floor(height);
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    let defaultFont = options.font;
+    let defaultFont = "";
     if (!defaultFont) {
       const computedStyle = getComputedStyle(this.canvas);
       defaultFont = computedStyle.font || '14px Arial';
     } 
 
     console.log('Using font:', defaultFont);
-    this.savedInitOptions = { dpr: options.dpr || window.devicePixelRatio, font: defaultFont, width: this.width, height: this.height };
+    this.savedInitOptions = { dpr: window.devicePixelRatio, font: defaultFont, width: this.width, height: this.height };
     this.renderer = new Renderer2D();
     this.renderer.init(this.canvas, this.savedInitOptions);
 
@@ -512,6 +503,18 @@ export class Canvas {
     this.updateLayoutAndRenderables();
   }
 
+  clearAllElements(): void {
+    if (!this.initialized) return;
+
+    this.elements.clear();
+    this.rootElements = [];
+    this.animations.clear();
+    this.eventListeners.clear();
+    this.renderableElementsCache = [];
+    this.needsLayout = true;
+    this.updateLayoutAndRenderables();
+  }
+
   updateElement(elementId: string, properties: Partial<AnyElement>): void {
     if (!this.initialized) return;
 
@@ -569,11 +572,7 @@ export class Canvas {
     return this.canvas;
   }
 }
-
-export function createCanvas(canvas: HTMLCanvasElement): Canvas {
-  return new Canvas(canvas);
-}
-
+ 
 export namespace Elements {
   export function createRect(options: {
     id?: string;

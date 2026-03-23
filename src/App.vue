@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue';
-import { Canvas, createCanvas, Elements, Layout } from './canvas';
+import { Canvas, Elements, Layout } from './canvas';
 import { LayoutType } from './canvas.share';
 import { dpr } from './dpr';
 
@@ -22,14 +22,7 @@ onMounted(() => {
   if (!canvasRef.value) return;
 
   // Create canvas instance
-  canvas = createCanvas(canvasRef.value);
-
-  // Initialize canvas (will auto-detect best renderer)
-  canvas.init({ 
-    width: 1100,
-    height: 800,
-    font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  }); 
+  canvas = new Canvas(canvasRef.value, 1100, 900);
 });
 
 onUnmounted(() => {
@@ -56,7 +49,7 @@ function createBasicDemo() {
   });
   canvas.addElement(rect);
 
-  const rect2 = Elements.createRect({ 
+  const rect2 = Elements.createRect({
     left: 120,
     top: 80,
     width: 200,
@@ -74,7 +67,7 @@ function createBasicDemo() {
     text: '更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
     fill: '#000',
     maxLines: 2,
-    maxWidth: 200, 
+    maxWidth: 200,
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text);
@@ -86,11 +79,11 @@ function createBasicDemo() {
     text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其“镶嵌演化”模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
     fill: '#000',
     maxLines: 3,
-    maxWidth: 300, 
+    maxWidth: 300,
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text3);
-  
+
   const text2 = Elements.createText({
     left: 126,
     top: 186,
@@ -98,7 +91,7 @@ function createBasicDemo() {
     fill: '#000',
     stroke: '#f00',
     strokeWidth: 1,
-    maxWidth: 188, 
+    maxWidth: 188,
     font: '24px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text2);
@@ -523,6 +516,72 @@ function createEventDemo() {
   demosCreated.value.add('event');
 }
 
+function createClearDemo() {
+  if (!canvas || demosCreated.value.has('clear')) return;
+
+  const clearSectionTitle = Elements.createText({
+    left: 50,
+    top: 750,
+    text: 'Clear Demo - Click button to clear all elements',
+    fill: '#2c3e50',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clearSectionTitle);
+
+  const clearButton = Elements.createRect({
+    id: 'clearButton',
+    left: 50,
+    top: 790,
+    width: 150,
+    height: 40,
+    borderRadius: 8,
+    fill: '#e74c3c'
+  });
+  canvas.addElement(clearButton);
+
+  const clearButtonText = Elements.createText({
+    left: 85,
+    top: 798,
+    text: 'Clear All',
+    fill: '#ffffff',
+    font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clearButtonText, 'clearButton');
+
+  const addButton = Elements.createRect({
+    id: 'addButton',
+    left: 220,
+    top: 790,
+    width: 150,
+    height: 40,
+    borderRadius: 8,
+    fill: '#3498db'
+  });
+  canvas.addElement(addButton);
+
+  const addButtonText = Elements.createText({
+    left: 255,
+    top: 798,
+    text: 'Add Elements',
+    fill: '#ffffff',
+    font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(addButtonText, 'addButton');
+
+  canvas.addEventListener('click', (event) => {
+    if (event.element.id === 'clearButton') {
+      canvas?.clearAllElements();
+      demosCreated.value.clear();
+      demosCreated.value.add('clear');
+    } else if (event.element.id === 'addButton') {
+      createBasicDemo();
+      createFlexDemo();
+    }
+  });
+
+  demosCreated.value.add('clear');
+}
+
 function startAnimations() {
   if (!canvas) return;
 
@@ -539,9 +598,11 @@ function createAllDemos() {
   createFlexDemo();
   createRelativeDemo();
   createAnimationDemo();
+  createEventDemo();
+  createClearDemo();
   startAnimations();
 }
- 
+
 let stressTestIntervals: number[] = [];
 const stressTestElementIds: string[] = [];
 
@@ -685,7 +746,7 @@ function stopStressTest() {
   <div class="app">
     <h1>Canvas Library Demo</h1>
     <div class="fps-display">FPS: {{ fps }}</div>
-    <div class="renderer-display">Renderer: {{ rendererType }}</div> 
+    <div class="renderer-display">Renderer: {{ rendererType }}</div>
 
     <div class="demo-buttons">
       <button class="demo-button" @click="createBasicDemo">Create Basic Demo</button>
@@ -720,7 +781,7 @@ function stopStressTest() {
 
 <style scoped>
 .app {
-  font: 18px '阿里巴巴普惠体 3.0', Tahoma, Geneva, Verdana, sans-serif;
+  font: 14px '阿里巴巴普惠体 3.0', Tahoma, Geneva, Verdana, sans-serif;
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
