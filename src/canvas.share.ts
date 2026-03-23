@@ -96,6 +96,12 @@ export interface ImageElement extends Element {
   src: string;
   image?: HTMLImageElement;
   objectFit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
+  slice?: {
+    top?: number;
+    right?: number;
+    bottom?: number;
+    left?: number;
+  };
 }
 
 // Union type for all element types

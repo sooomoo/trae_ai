@@ -152,6 +152,58 @@ function createBasicDemo() {
   });
   canvas.addElement(image3);
 
+  // 9-Slice Image Demo Section - 使用带边框的图片展示九宫格效果
+  const nineSliceSectionTitle = Elements.createText({
+    left: 400,
+    top: 400,
+    text: '9-Slice Scaling Demo',
+    fill: '#2c3e50',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(nineSliceSectionTitle);
+
+  // 普通图片（未使用九宫格）
+  const normalImage = Elements.createImage({
+    left: 400,
+    top: 430,
+    src: '/round.svg',
+    width: 80,
+    height: 80
+  });
+  canvas.addElement(normalImage);
+
+  // 九宫格图片 - 保持角落不变，中间拉伸
+  const nineSliceImage = Elements.createImage({
+    left: 500,
+    top: 430,
+    src: '/round.svg',
+    width: 160,
+    height: 160,
+    slice: {
+      left: 10,
+      top: 10,
+      right: 10,
+      bottom: 10
+    }
+  });
+  canvas.addElement(nineSliceImage);
+
+  // 更大尺寸的九宫格图片
+  const nineSliceImageLarge = Elements.createImage({
+    left: 680,
+    top: 430,
+    src: '/round.svg',
+    width: 240,
+    height: 200,
+    slice: {
+      left: 10,
+      top: 10,
+      right: 10,
+      bottom: 10
+    }
+  });
+  canvas.addElement(nineSliceImageLarge);
+
   // Color Animation Demo Section
   const colorAnimSectionTitle = Elements.createText({
     left: 50,

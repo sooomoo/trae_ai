@@ -377,12 +377,19 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { width = element.image.width, height = element.image.height, opacity = 1, objectFit = 'fill' } = element;
+    const { width = element.image.width, height = element.image.height, opacity = 1, objectFit = 'fill', slice } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
 
     const img = element.image;
+
+    if (slice) {
+      this.renderSlicedImage(element, left, top, width, height, img, slice);
+      this.ctx.restore();
+      return;
+    }
+
     let sx = 0, sy = 0, sw = img.width, sh = img.height;
     let dx = left, dy = top, dw = width, dh = height;
 
@@ -427,6 +434,67 @@ export class Renderer2D implements Renderer {
     this.ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 
     this.ctx.restore();
+  }
+
+  /**
+   * Render an image with 9-slice scaling
+   */
+  private renderSlicedImage(
+    element: ImageElement,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+    img: HTMLImageElement,
+    slice: { top?: number; right?: number; bottom?: number; left?: number }
+  ): void {
+    const top = slice.top ?? 0;
+    const right = slice.right ?? 0;
+    const bottom = slice.bottom ?? 0;
+    const left = slice.left ?? 0;
+
+    const imgWidth = img.width;
+    const imgHeight = img.height;
+
+    const centerX = imgWidth - left - right;
+    const centerY = imgHeight - top - bottom;
+
+    const scaleX = centerX > 0 ? dw / centerX : 1;
+    const scaleY = centerY > 0 ? dh / centerY : 1;
+
+    const leftWidth = left * scaleX;
+    const rightWidth = right * scaleX;
+    const topHeight = top * scaleY;
+    const bottomHeight = bottom * scaleY;
+    const centerWidth = dw - leftWidth - rightWidth;
+    const centerHeight = dh - topHeight - bottomHeight;
+
+    // Top-left
+    this.ctx!.drawImage(img, 0, 0, left, top, dx, dy, leftWidth, topHeight);
+
+    // Top-center (stretched)
+    this.ctx!.drawImage(img, left, 0, centerX, top, dx + leftWidth, dy, centerWidth, topHeight);
+
+    // Top-right
+    this.ctx!.drawImage(img, imgWidth - right, 0, right, top, dx + leftWidth + centerWidth, dy, rightWidth, topHeight);
+
+    // Middle-left (stretched vertically)
+    this.ctx!.drawImage(img, 0, top, left, centerY, dx, dy + topHeight, leftWidth, centerHeight);
+
+    // Middle-center (stretched both directions)
+    this.ctx!.drawImage(img, left, top, centerX, centerY, dx + leftWidth, dy + topHeight, centerWidth, centerHeight);
+
+    // Middle-right (stretched vertically)
+    this.ctx!.drawImage(img, imgWidth - right, top, right, centerY, dx + leftWidth + centerWidth, dy + topHeight, rightWidth, centerHeight);
+
+    // Bottom-left
+    this.ctx!.drawImage(img, 0, imgHeight - bottom, left, bottom, dx, dy + topHeight + centerHeight, leftWidth, bottomHeight);
+
+    // Bottom-center (stretched)
+    this.ctx!.drawImage(img, left, imgHeight - bottom, centerX, bottom, dx + leftWidth, dy + topHeight + centerHeight, centerWidth, bottomHeight);
+
+    // Bottom-right
+    this.ctx!.drawImage(img, imgWidth - right, imgHeight - bottom, right, bottom, dx + leftWidth + centerWidth, dy + topHeight + centerHeight, rightWidth, bottomHeight);
   }
 }
 

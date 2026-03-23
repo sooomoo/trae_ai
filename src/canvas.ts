@@ -719,6 +719,12 @@ export namespace Elements {
     height?: number;
     opacity?: number;
     objectFit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
+    slice?: {
+      top?: number;
+      right?: number;
+      bottom?: number;
+      left?: number;
+    };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -733,6 +739,7 @@ export namespace Elements {
       height: options.height,
       opacity: options.opacity,
       objectFit: options.objectFit,
+      slice: options.slice,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children
