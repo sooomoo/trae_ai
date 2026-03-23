@@ -29,6 +29,7 @@ export class Renderer2D implements Renderer {
   private textWrapCache: Map<string, CachedTextResult> = new Map();
   private ellipsisWidth: number = 0;
   private nineSliceCache: Map<string, HTMLCanvasElement> = new Map();
+  private roundedRectCache: Map<string, HTMLCanvasElement> = new Map();
 
   init(canvas: CanvasType, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -71,6 +72,21 @@ export class Renderer2D implements Renderer {
   }
 
   /**
+   * Clear the rounded rect cache
+   */
+  private clearRoundedRectCache(): void {
+    this.roundedRectCache.clear();
+  }
+
+  /**
+   * Clear all caches
+   */
+  private clearAllCaches(): void {
+    this.clearNineSliceCache();
+    this.clearRoundedRectCache();
+  }
+
+  /**
    * Resize the canvas
    */
   resize(width: number, height: number, dpr: number): void {
@@ -82,13 +98,14 @@ export class Renderer2D implements Renderer {
     this.canvas.width = width * dpr;
     this.canvas.height = height * dpr;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.clearNineSliceCache();
+    this.clearAllCaches();
   }
 
   /**
    * Destroy the renderer
    */
   destroy(): void {
+    this.clearAllCaches();
     this.canvas = null;
     this.ctx = null;
   }
@@ -122,26 +139,55 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Render a rectangle
+   * Render a rectangle (with caching for rounded rectangles)
    */
   private renderRect(element: RectElement): void {
     if (!this.ctx) return;
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 1, opacity = 1 } = element;
+    const { width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 0, opacity = 1 } = element;
+
+    if (!fill && !stroke) return;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
 
-    if (fill || stroke) {
-      this.ctx.beginPath();
+    if (borderRadius && (fill || stroke)) {
+      const cacheKey = this.getRoundedRectCacheKey(width, height, borderRadius, fill, stroke, strokeWidth);
+      let cachedCanvas = this.roundedRectCache.get(cacheKey);
 
-      if (borderRadius) {
-        this.ctx.roundRect(left, top, width, height, borderRadius)
-      } else {
-        this.ctx.rect(left, top, width, height);
+      const cacheWidth = Math.round(width);
+      const cacheHeight = Math.round(height);
+      if (!cachedCanvas) {
+        console.log('create new canvas', cacheKey, cacheWidth, cacheHeight);
+        cachedCanvas = document.createElement('canvas');
+        cachedCanvas.width = cacheWidth * this.dpr;
+        cachedCanvas.height = cacheHeight * this.dpr;
+        cachedCanvas.style.width = `${cacheWidth}px`;
+        cachedCanvas.style.height = `${cacheHeight}px`;
+        const cachedCtx = cachedCanvas.getContext('2d')!;
+        cachedCtx.scale(this.dpr, this.dpr);
+        this.drawRoundedRectToCanvas(cachedCtx, cacheWidth, cacheHeight, borderRadius, fill, stroke, strokeWidth);
+        this.roundedRectCache.set(cacheKey, cachedCanvas);
       }
+
+      this.ctx.drawImage(cachedCanvas, left, top, cacheWidth, cacheHeight);
+      // this.ctx.beginPath();
+      // this.ctx.roundRect(left, top, width, height, borderRadius);
+      // if (fill) {
+      //   this.ctx.fillStyle = fill;
+      //   this.ctx.fill();
+      // }
+
+      // if (stroke) {
+      //   this.ctx.strokeStyle = stroke;
+      //   this.ctx.lineWidth = strokeWidth;
+      //   this.ctx.stroke();
+      // }
+    } else {
+      this.ctx.beginPath();
+      this.ctx.rect(left, top, width, height);
 
       if (fill) {
         this.ctx.fillStyle = fill;
@@ -156,6 +202,49 @@ export class Renderer2D implements Renderer {
     }
 
     this.ctx.restore();
+  }
+
+  /**
+   * Generate cache key for rounded rectangle
+   */
+  private getRoundedRectCacheKey(
+    width: number,
+    height: number,
+    borderRadius: number | number[] | undefined,
+    fill: string | undefined,
+    stroke: string | undefined,
+    strokeWidth: number
+  ): string {
+    const radiusStr = Array.isArray(borderRadius) ? borderRadius.join('-') : String(borderRadius ?? 0);
+    return `${width}-${height}-${radiusStr}-${fill ?? ''}-${stroke ?? ''}-${strokeWidth}`;
+  }
+
+  /**
+   * Draw rounded rectangle to canvas context
+   */
+  private drawRoundedRectToCanvas(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    borderRadius: number | number[] | undefined,
+    fill: string | undefined,
+    stroke: string | undefined,
+    strokeWidth: number
+  ): void {
+    ctx.beginPath();
+    const halfStrokeWidth = strokeWidth / 2;
+    ctx.roundRect(halfStrokeWidth, halfStrokeWidth, width - strokeWidth, height - strokeWidth, borderRadius);
+
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    if (stroke && strokeWidth > 0) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.stroke();
+    }
   }
 
   /**

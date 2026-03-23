@@ -723,12 +723,12 @@ function createStressTest() {
   // Create 2000 rectangles arranged in grid
   const cols = 30;
   const rows = 30;
-  const rectWidth = 16;
-  const rectHeight = 16;
-  const spacingX = 2;
-  const spacingY = 2;
-  const startX = 30;
-  const startY = 30;
+  const rectWidth = 30;
+  const rectHeight = 30;
+  const spacingX = 5;
+  const spacingY = 5;
+  const startX = 10;
+  const startY = 10;
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -736,14 +736,16 @@ function createStressTest() {
       const top = startY + row * (rectHeight + spacingY);
       const hue = (col + row) * 10;
 
+      // 绘制缓存图片的多少，会影响帧率
+      // hue % 100，超过100 ，帧率就会下降
       const stressRect = Elements.createRect({
         id: `stressRect_${row}_${col}`,
         left,
         top,
         width: rectWidth,
         height: rectHeight,
-        fill: `hsl(${hue % 360}, 80%, 60%)`,
-        // borderRadius: 4,
+        fill: `rgba(${hue % 100 + 100}, 100, 100)`, //`hsl(${hue % 360}, 80%, 60%)`, 
+        borderRadius: 4,
       });
 
       canvas.addElement(stressRect, stressContainer.id);
@@ -751,30 +753,29 @@ function createStressTest() {
     }
   }
 
-  const bounceOffset = 40;
+  const bounceOffset = 20;
   let stressTestDirection = 1;
 
-  function startStressTestAnimation() {
+  
+  function startNineSliceStressAnimation() {
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
-        const index = row * cols + col;
         const originalTop = startY + row * (rectHeight + spacingY);
         const fromTop = stressTestDirection === 1 ? originalTop : originalTop + bounceOffset;
         const toTop = stressTestDirection === 1 ? originalTop + bounceOffset : originalTop;
-        const delay = (row + col) * 20;
+        const delay = (row + col) * 10;
 
         setTimeout(() => {
-          canvas?.animate(`stressRect_${row}_${col}`, 'top', fromTop, toTop, 2000, 'easeOutElastic');
+          canvas?.animate(`stressRect_${row}_${col}`, 'top', fromTop, toTop, 1500, 'easeOutElastic');
         }, delay);
       }
     }
 
     stressTestDirection = stressTestDirection === 1 ? -1 : 1;
-    setTimeout(startStressTestAnimation, 3000);
+    setTimeout(startNineSliceStressAnimation, 2500);
   }
 
-  // Start stress test after a short delay
-  setTimeout(startStressTestAnimation, 500);
+  setTimeout(startNineSliceStressAnimation, 500);
 
   demosCreated.value.add('stress');
 }
@@ -816,7 +817,7 @@ function createNineSliceStressTest() {
         id: `nineSliceStress_${row}_${col}`,
         left,
         top,
-        src: '/round_sm.svg',
+        src: '/vite.svg',
         width: rectWidth,
         height: rectHeight,
         slice: {
