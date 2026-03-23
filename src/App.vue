@@ -15,7 +15,7 @@ const rendererType = ref<'2d' | 'webgpu'>('2d');
 // Track which demos are created
 const demosCreated = ref<Set<string>>(new Set());
 watch(dpr, (newDpr) => {
-  canvas?.resize(1100, 800 );
+  canvas?.changeDpr(newDpr);
 });
 
 onMounted(() => {
@@ -25,10 +25,9 @@ onMounted(() => {
   canvas = createCanvas(canvasRef.value);
 
   // Initialize canvas (will auto-detect best renderer)
-  canvas.init({
-    dpr: window.devicePixelRatio,
+  canvas.init({ 
     width: 1100,
-    height: 800, 
+    height: 800,
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   }); 
 });

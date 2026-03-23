@@ -7,7 +7,7 @@ import {
   LayoutType
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import type { Renderer } from './canvas.render';
+import type { Renderer, RendererInitOptions } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from './color';
 
@@ -32,7 +32,7 @@ export class Canvas {
   private initialized: boolean = false;
   private elements: Map<string, AnyElement> = new Map();
   private eventListeners: Map<string, ((event: any) => void)[]> = new Map();
-  private savedInitOptions: any = null;
+  private savedInitOptions: RendererInitOptions | null = null;
   private imageCache: Map<string, HTMLImageElement> = new Map();
 
   private animations: Map<string, Animation> = new Map();
@@ -40,8 +40,9 @@ export class Canvas {
   private rootElements: string[] = [];
   private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
-  private dpr: number = 1;
   private hoveredElement: AnyElement | null = null;
+  private width: number = 0;
+  private height: number = 0;
   private boundClickHandler: (event: MouseEvent) => void;
   private boundMouseMoveHandler: (event: MouseEvent) => void;
 
@@ -52,44 +53,28 @@ export class Canvas {
   }
 
   init(options: {
+    width: number;
+    height: number;
     dpr?: number;
     font?: string;
-    width?: number;
-    height?: number;
-  } = {}): void {
+  }): void {
     if (this.initialized) return;
 
-    const dpr = options.dpr || window.devicePixelRatio;
-    const width = options.width || this.canvas.width;
-    const height = options.height || this.canvas.height;
+    this.width = Math.floor(options.width);
+    this.height = Math.floor(options.height);
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
 
     let defaultFont = options.font;
-    if (!defaultFont && this.canvas.parentElement) {
-      const computedStyle = getComputedStyle(this.canvas.parentElement);
-      defaultFont = computedStyle.font;
-    }
     if (!defaultFont) {
-      defaultFont = '16px Arial';
-    }
+      const computedStyle = getComputedStyle(this.canvas);
+      defaultFont = computedStyle.font || '14px Arial';
+    } 
 
     console.log('Using font:', defaultFont);
-    if (!this.savedInitOptions) {
-      this.savedInitOptions = {
-        dpr,
-        font: defaultFont,
-        width,
-        height,
-      };
-    }
-
+    this.savedInitOptions = { dpr: options.dpr || window.devicePixelRatio, font: defaultFont, width: this.width, height: this.height };
     this.renderer = new Renderer2D();
-    this.dpr = dpr;
-    this.renderer.init(this.canvas, {
-      dpr,
-      font: defaultFont,
-      width,
-      height
-    });
+    this.renderer.init(this.canvas, this.savedInitOptions);
 
     this.setupEventListeners();
 
@@ -104,11 +89,9 @@ export class Canvas {
 
   private getMousePosition(event: MouseEvent): { x: number; y: number } {
     const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width / rect.width / this.dpr;
-    const scaleY = this.canvas.height / rect.height / this.dpr;
     return {
-      x: (event.clientX - rect.left) * scaleX,
-      y: (event.clientY - rect.top) * scaleY
+      x: (event.clientX - rect.left),
+      y: (event.clientY - rect.top)
     };
   }
 
@@ -268,7 +251,7 @@ export class Canvas {
         absoluteLeft = Math.round(absoluteLeft);
         absoluteTop = Math.round(absoluteTop);
       }
- 
+
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
       renderable.push(element);
@@ -299,8 +282,8 @@ export class Canvas {
     const justifyContent = (layoutOptions as any).justifyContent || 'flex-start';
     const alignItems = (layoutOptions as any).alignItems || 'stretch';
 
-    const availableWidth = element.width || this.savedInitOptions.width;
-    const availableHeight = element.height || this.savedInitOptions.height;
+    const availableWidth = element.width || this.width;
+    const availableHeight = element.height || this.height;
 
     if (flexDirection === 'row') {
       let totalChildWidth = 0;
@@ -417,8 +400,19 @@ export class Canvas {
     this.savedInitOptions = null;
   }
 
+  changeDpr(dpr: number): void {
+    if (!this.initialized) return;
+    if (this.renderer) {
+      this.renderer.resize(this.width, this.height, dpr);
+    }
+  }
+
   resize(width: number, height: number): void {
     if (!this.initialized) return;
+    this.width = width;
+    this.height = height;
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
 
     if (this.renderer) {
       this.renderer.resize(width, height, window.devicePixelRatio);
@@ -433,7 +427,7 @@ export class Canvas {
 
     if (element.type === ElementType.IMAGE) {
       const imageElement = element as ImageElement;
-      
+
       if (this.imageCache.has(imageElement.src)) {
         const cachedImage = this.imageCache.get(imageElement.src)!;
         imageElement.image = cachedImage;
