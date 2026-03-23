@@ -792,6 +792,80 @@ function stopStressTest() {
 
   demosCreated.value.delete('stress');
 }
+
+let nineSliceStressElementIds: string[] = [];
+
+function createNineSliceStressTest() {
+  if (!canvas || demosCreated.value.has('nineSliceStress')) return;
+
+  const cols = 30;
+  const rows = 30;
+  const rectWidth = 30;
+  const rectHeight = 30;
+  const spacingX = 5;
+  const spacingY = 5;
+  const startX = 10;
+  const startY = 10;
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const left = startX + col * (rectWidth + spacingX);
+      const top = startY + row * (rectHeight + spacingY);
+
+      const nineSliceImage = Elements.createImage({
+        id: `nineSliceStress_${row}_${col}`,
+        left,
+        top,
+        src: '/round_sm.svg',
+        width: rectWidth,
+        height: rectHeight,
+        slice: {
+          left: 6,
+          top: 6,
+          right: 6,
+          bottom: 6
+        }
+      });
+
+      canvas.addElement(nineSliceImage);
+      nineSliceStressElementIds.push(nineSliceImage.id);
+    }
+  }
+
+  const bounceOffset = 20;
+  let nineSliceStressDirection = 1;
+
+  function startNineSliceStressAnimation() {
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const originalTop = startY + row * (rectHeight + spacingY);
+        const fromTop = nineSliceStressDirection === 1 ? originalTop : originalTop + bounceOffset;
+        const toTop = nineSliceStressDirection === 1 ? originalTop + bounceOffset : originalTop;
+        const delay = (row + col) * 10;
+
+        setTimeout(() => {
+          canvas?.animate(`nineSliceStress_${row}_${col}`, 'top', fromTop, toTop, 1500, 'easeOutElastic');
+        }, delay);
+      }
+    }
+
+    nineSliceStressDirection = nineSliceStressDirection === 1 ? -1 : 1;
+    setTimeout(startNineSliceStressAnimation, 2500);
+  }
+
+  setTimeout(startNineSliceStressAnimation, 500);
+
+  demosCreated.value.add('nineSliceStress');
+}
+
+function stopNineSliceStressTest() {
+  for (const id of nineSliceStressElementIds) {
+    canvas?.removeElement(id);
+  }
+  nineSliceStressElementIds.length = 0;
+
+  demosCreated.value.delete('nineSliceStress');
+}
 </script>
 
 <template>
@@ -809,6 +883,8 @@ function stopStressTest() {
       <button class="demo-button create-all" @click="createAllDemos">Create All Demos</button>
       <button class="demo-button stress-test" @click="createStressTest">Start Stress Test</button>
       <button class="demo-button stop-stress" @click="stopStressTest">Stop Stress Test</button>
+      <button class="demo-button stress-test" @click="createNineSliceStressTest">9-Slice Stress Test</button>
+      <button class="demo-button stop-stress" @click="stopNineSliceStressTest">Stop 9-Slice</button>
     </div>
 
     <canvas ref="canvasRef" width="1100" height="800"></canvas>

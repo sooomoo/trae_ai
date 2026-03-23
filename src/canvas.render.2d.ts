@@ -466,12 +466,14 @@ export class Renderer2D implements Renderer {
 
     let cachedCanvas = this.nineSliceCache.get(cacheKey);
 
-    if (!cachedCanvas || cachedCanvas.width !== dw * this.dpr || cachedCanvas.height !== dh * this.dpr) {
+    const cacheWidth = Math.round(dw) * this.dpr;
+    const cacheHeight = Math.round(dh) * this.dpr;
+    if (!cachedCanvas || cachedCanvas.width !== cacheWidth || cachedCanvas.height !== cacheHeight) {
       cachedCanvas = document.createElement('canvas');
-      cachedCanvas.width = dw * this.dpr;
-      cachedCanvas.height = dh * this.dpr;
-      cachedCanvas.style.width = `${dw}px`;
-      cachedCanvas.style.height = `${dh}px`;
+      cachedCanvas.width = cacheWidth;
+      cachedCanvas.height = cacheHeight;
+      cachedCanvas.style.width = `${Math.round(dw)}px`;
+      cachedCanvas.style.height = `${Math.round(dh)}px`;
       const cachedCtx = cachedCanvas.getContext('2d')!;
       cachedCtx.scale(this.dpr, this.dpr);
 
