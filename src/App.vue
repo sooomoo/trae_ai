@@ -193,7 +193,7 @@ function createBasicDemo() {
     left: 680,
     top: 430,
     src: '/round.svg',
-    width: 240,
+    width: 300,
     height: 200,
     slice: {
       left: 10,

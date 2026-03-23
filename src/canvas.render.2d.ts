@@ -28,6 +28,7 @@ export class Renderer2D implements Renderer {
   private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
   private textWrapCache: Map<string, CachedTextResult> = new Map();
   private ellipsisWidth: number = 0;
+  private nineSliceCache: Map<string, HTMLCanvasElement> = new Map();
 
   init(canvas: CanvasType, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -63,6 +64,13 @@ export class Renderer2D implements Renderer {
   }
 
   /**
+   * Clear the 9-slice cache
+   */
+  private clearNineSliceCache(): void {
+    this.nineSliceCache.clear();
+  }
+
+  /**
    * Resize the canvas
    */
   resize(width: number, height: number, dpr: number): void {
@@ -74,6 +82,7 @@ export class Renderer2D implements Renderer {
     this.canvas.width = width * dpr;
     this.canvas.height = height * dpr;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.clearNineSliceCache();
   }
 
   /**
@@ -437,7 +446,7 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Render an image with 9-slice scaling
+   * Render an image with 9-slice scaling (with caching)
    */
   private renderSlicedImage(
     element: ImageElement,
@@ -453,48 +462,59 @@ export class Renderer2D implements Renderer {
     const bottom = slice.bottom ?? 0;
     const left = slice.left ?? 0;
 
+    const cacheKey = `${element.src}-${left}-${top}-${right}-${bottom}-${Math.round(dw)}-${Math.round(dh)}`;
+
+    let cachedCanvas = this.nineSliceCache.get(cacheKey);
+
+    if (!cachedCanvas || cachedCanvas.width !== dw * this.dpr || cachedCanvas.height !== dh * this.dpr) {
+      cachedCanvas = document.createElement('canvas');
+      cachedCanvas.width = dw * this.dpr;
+      cachedCanvas.height = dh * this.dpr;
+      cachedCanvas.style.width = `${dw}px`;
+      cachedCanvas.style.height = `${dh}px`;
+      const cachedCtx = cachedCanvas.getContext('2d')!;
+      cachedCtx.scale(this.dpr, this.dpr);
+
+      this.drawSlicedImageToCanvas(cachedCtx, img, dw, dh, left, top, right, bottom);
+      this.nineSliceCache.set(cacheKey, cachedCanvas);
+    }
+
+    this.ctx!.drawImage(cachedCanvas, dx, dy, dw, dh);
+  }
+
+  /**
+   * Draw 9-slice image to a canvas context
+   */
+  private drawSlicedImageToCanvas(
+    ctx: CanvasRenderingContext2D,
+    img: HTMLImageElement,
+    dw: number,
+    dh: number,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number
+  ): void {
     const imgWidth = img.width;
     const imgHeight = img.height;
 
     const centerX = imgWidth - left - right;
     const centerY = imgHeight - top - bottom;
 
-    const scaleX = centerX > 0 ? dw / centerX : 1;
-    const scaleY = centerY > 0 ? dh / centerY : 1;
+    const centerWidth = centerX > 0 ? dw - left - right : 0;
+    const centerHeight = centerY > 0 ? dh - top - bottom : 0;
 
-    const leftWidth = left * scaleX;
-    const rightWidth = right * scaleX;
-    const topHeight = top * scaleY;
-    const bottomHeight = bottom * scaleY;
-    const centerWidth = dw - leftWidth - rightWidth;
-    const centerHeight = dh - topHeight - bottomHeight;
+    ctx.drawImage(img, 0, 0, left, top, 0, 0, left, top);
+    ctx.drawImage(img, left, 0, centerX, top, left, 0, centerWidth, top);
+    ctx.drawImage(img, imgWidth - right, 0, right, top, left + centerWidth, 0, right, top);
 
-    // Top-left
-    this.ctx!.drawImage(img, 0, 0, left, top, dx, dy, leftWidth, topHeight);
+    ctx.drawImage(img, 0, top, left, centerY, 0, top, left, centerHeight);
+    ctx.drawImage(img, left, top, centerX, centerY, left, top, centerWidth, centerHeight);
+    ctx.drawImage(img, imgWidth - right, top, right, centerY, left + centerWidth, top, right, centerHeight);
 
-    // Top-center (stretched)
-    this.ctx!.drawImage(img, left, 0, centerX, top, dx + leftWidth, dy, centerWidth, topHeight);
-
-    // Top-right
-    this.ctx!.drawImage(img, imgWidth - right, 0, right, top, dx + leftWidth + centerWidth, dy, rightWidth, topHeight);
-
-    // Middle-left (stretched vertically)
-    this.ctx!.drawImage(img, 0, top, left, centerY, dx, dy + topHeight, leftWidth, centerHeight);
-
-    // Middle-center (stretched both directions)
-    this.ctx!.drawImage(img, left, top, centerX, centerY, dx + leftWidth, dy + topHeight, centerWidth, centerHeight);
-
-    // Middle-right (stretched vertically)
-    this.ctx!.drawImage(img, imgWidth - right, top, right, centerY, dx + leftWidth + centerWidth, dy + topHeight, rightWidth, centerHeight);
-
-    // Bottom-left
-    this.ctx!.drawImage(img, 0, imgHeight - bottom, left, bottom, dx, dy + topHeight + centerHeight, leftWidth, bottomHeight);
-
-    // Bottom-center (stretched)
-    this.ctx!.drawImage(img, left, imgHeight - bottom, centerX, bottom, dx + leftWidth, dy + topHeight + centerHeight, centerWidth, bottomHeight);
-
-    // Bottom-right
-    this.ctx!.drawImage(img, imgWidth - right, imgHeight - bottom, right, bottom, dx + leftWidth + centerWidth, dy + topHeight + centerHeight, rightWidth, bottomHeight);
+    ctx.drawImage(img, 0, imgHeight - bottom, left, bottom, 0, top + centerHeight, left, bottom);
+    ctx.drawImage(img, left, imgHeight - bottom, centerX, bottom, left, top + centerHeight, centerWidth, bottom);
+    ctx.drawImage(img, imgWidth - right, imgHeight - bottom, right, bottom, left + centerWidth, top + centerHeight, right, bottom);
   }
 }
 
