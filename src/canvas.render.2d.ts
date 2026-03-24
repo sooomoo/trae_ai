@@ -1,6 +1,7 @@
 import type { Renderer, RendererInitOptions } from './canvas.render';
 import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement } from './canvas.share';
 import { ElementType } from './canvas.share';
+import { Cache } from './cache';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
 type ContextType = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -23,12 +24,20 @@ export class Renderer2D implements Renderer {
   private canvas: CanvasType | null = null;
   private ctx: ContextType | null = null;
   private dpr: number = 1;
-  private width: number = 0;
-  private height: number = 0;
+  private _width: number = 0;
+  private _height: number = 0;
   private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
-  private textWrapCache: Map<string, CachedTextResult> = new Map();
+
+  public get width(): number { return this._width; }
+  public get height(): number { return this._height; }
+  private textWrapCache: Cache<CachedTextResult>;
   private ellipsisWidth: number = 0;
-  private elementCache: Map<string, OffscreenCanvas> = new Map();
+  private elementCache: Cache<OffscreenCanvas>;
+
+  constructor() {
+    this.textWrapCache = new Cache<CachedTextResult>({ defaultTTL: 30000, cleanupInterval: 15000 });
+    this.elementCache = new Cache<OffscreenCanvas>({ defaultTTL: 30000, cleanupInterval: 15000 });
+  }
 
   init(canvas: CanvasType, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -39,8 +48,8 @@ export class Renderer2D implements Renderer {
     this.ctx = ctx as ContextType;
     this.dpr = options.dpr;
     this.defaultFont = options.font || this.defaultFont;
-    this.width = options.width;
-    this.height = options.height;
+    this._width = options.width;
+    this._height = options.height;
 
     console.log('2D Renderer initialized with dpr:', options);
 
@@ -67,6 +76,7 @@ export class Renderer2D implements Renderer {
    * Clear all caches
    */
   clearCaches(): void {
+    this.textWrapCache.clear();
     this.elementCache.clear();
   }
 
@@ -76,8 +86,8 @@ export class Renderer2D implements Renderer {
   resize(width: number, height: number, dpr: number): void {
     if (!this.ctx || !this.canvas) return;
 
-    this.width = width;
-    this.height = height;
+    this._width = width;
+    this._height = height;
     this.dpr = dpr;
     this.canvas.width = width * dpr;
     this.canvas.height = height * dpr;
@@ -89,7 +99,8 @@ export class Renderer2D implements Renderer {
    * Destroy the renderer
    */
   destroy(): void {
-    this.clearCaches();
+    this.textWrapCache.destroy();
+    this.elementCache.destroy();
     this.canvas = null;
     this.ctx = null;
   }
@@ -185,16 +196,16 @@ export class Renderer2D implements Renderer {
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
-    const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
+    const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines, element.id);
     const actualLineHeight = lineHeight || parseInt(this.ctx.font) * 1.2;
 
     let x = left;
     let y = top;
 
     if (textAlign === 'center') {
-      x = left + (maxWidth || this.width - left) / 2;
+      x = left + (maxWidth || this._width - left) / 2;
     } else if (textAlign === 'right') {
-      x = left + (maxWidth || this.width - left);
+      x = left + (maxWidth || this._width - left);
     }
 
     let lineX = element.isAnimating ? x : Math.round(x);
@@ -226,8 +237,8 @@ export class Renderer2D implements Renderer {
   /**
    * Wrap text to fit max width using binary search for better performance
    */
-  private wrapText(font: string, text: string, maxWidth?: number, maxLines?: number): CachedTextResult {
-    const cacheKey = `${font}-${text}-${maxWidth}-${maxLines}`;
+  private wrapText(font: string, text: string, maxWidth?: number, maxLines?: number, elementId?: string): CachedTextResult {
+    const cacheKey = elementId ? `${elementId}-${font}-${text}-${maxWidth}-${maxLines}` : `${font}-${text}-${maxWidth}-${maxLines}`;
     const cached = this.textWrapCache.get(cacheKey);
     if (cached) return cached;
 
