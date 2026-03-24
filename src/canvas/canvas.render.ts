@@ -13,6 +13,12 @@ export interface Renderer {
   init(canvas: HTMLCanvasElement | OffscreenCanvas, options: RendererInitOptions): Promise<void>;
 
   /**
+   * Change the default font for the renderer
+   * @param font New font to use
+   */
+  changeDefaultFont(font: string): void;
+
+  /**
    * Clear the canvas
    */
   clear(): void;

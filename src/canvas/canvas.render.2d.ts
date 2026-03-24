@@ -63,6 +63,14 @@ export class Renderer2D implements Renderer {
   }
 
   /**
+   * Change the default font for the renderer
+   * @param font New font to use
+   */
+  changeDefaultFont(font: string): void {
+    this.defaultFont = font; 
+  }
+
+  /**
    * Clear the canvas
    */
   clear(): void {

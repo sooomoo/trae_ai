@@ -4,6 +4,7 @@ export class CanvasContainer {
   private container: HTMLElement;
   private canvases: Map<string, Canvas> = new Map();
   private resizeObserver: ResizeObserver | null = null;
+  private mutationObserver: MutationObserver | null = null;
   private dpr: number;
   private dprInterval: number | null = null;
 
@@ -14,6 +15,7 @@ export class CanvasContainer {
 
     this.setupResizeObserver();
     this.setupDprObserver();
+    this.setupMutationObserver();
   }
 
   private setupResizeObserver(): void {
@@ -35,6 +37,20 @@ export class CanvasContainer {
         this.updateCanvasDpr(currentDpr);
       }
     }, 100);
+  }
+
+  private setupMutationObserver() {
+    this.mutationObserver = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+        const parentStyle = getComputedStyle(this.container);
+        this.canvases.forEach((canvas) => { 
+          canvas.changeDefaultFont(parentStyle.font);
+        });
+      }
+    });
+  });
+  this.mutationObserver.observe(this.container, { attributes: true });
   }
 
   private updateCanvasSize(width: number, height: number): void {
@@ -107,6 +123,11 @@ export class CanvasContainer {
     if (this.dprInterval) {
       clearInterval(this.dprInterval);
       this.dprInterval = null;
+    }
+
+    if (this.mutationObserver) {
+      this.mutationObserver.disconnect();
+      this.mutationObserver = null;
     }
   }
 

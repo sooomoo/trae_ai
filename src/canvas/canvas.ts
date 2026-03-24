@@ -73,6 +73,10 @@ export class Canvas {
     this.startRenderLoop();
   }
 
+  public changeDefaultFont(font: string): void {
+    this.renderer?.changeDefaultFont(font); 
+  }
+
   private setupEventListeners(): void {
     this.canvas.addEventListener('click', this.boundClickHandler);
     this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
