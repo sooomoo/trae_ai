@@ -21,6 +21,8 @@ export interface Element {
   __renderY?: number;
   // Clip properties
   clip?: Clip;
+  // Inherited clip stack from parent elements (with element reference)
+  clipStack?: ClipWithRef[];
 }
 
 // Element types
@@ -115,6 +117,7 @@ export interface ClipRect {
   y: number;
   width: number;
   height: number;
+  elementId?: string;
 }
 
 export interface ClipRoundedRect {
@@ -124,15 +127,22 @@ export interface ClipRoundedRect {
   width: number;
   height: number;
   borderRadius: number | number[];
+  elementId?: string;
 }
 
 export interface ClipPath {
   type: 'path';
   commands: PathCommand[];
   closed?: boolean;
+  elementId?: string;
 }
 
 export type Clip = ClipRect | ClipRoundedRect | ClipPath;
+
+export interface ClipWithRef {
+  clip: Clip;
+  element: Element;
+}
 
 // Union type for all element types
 export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement;

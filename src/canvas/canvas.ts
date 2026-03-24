@@ -9,7 +9,8 @@ import {
   type TextElement,
   type LineElement,
   type PathElement,
-  type RectElement
+  type RectElement,
+  type ClipWithRef
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import type { Renderer, RendererInitOptions } from './canvas.render';
@@ -229,16 +230,16 @@ export class Canvas {
 
   private updateLayoutAndRenderables(): void {
     const renderable: AnyElement[] = [];
-    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number }> = [];
+    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number; clipStack: ClipWithRef[] }> = [];
 
     const roots = this.rootElements.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
 
     for (let i = roots.length - 1; i >= 0; i--) {
-      stack.push({ element: roots[i]!, parentLeft: 0, parentTop: 0 });
+      stack.push({ element: roots[i]!, parentLeft: 0, parentTop: 0, clipStack: [] });
     }
 
     while (stack.length > 0) {
-      const { element, parentLeft, parentTop } = stack.pop()!;
+      const { element, parentLeft, parentTop, clipStack } = stack.pop()!;
 
       if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
@@ -254,20 +255,24 @@ export class Canvas {
 
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
+
+      const currentClipStack = element.clip
+        ? [...clipStack, { clip: element.clip, element }]
+        : clipStack;
+      element.clipStack = currentClipStack;
       renderable.push(element);
 
       if (element.children && element.children.length > 0) {
         for (const childId of element.children) {
           const child = this.elements.get(childId);
           if (child) {
-            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop });
+            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack });
           }
         }
       }
     }
 
     this.renderableElementsCache = renderable;
-    // console.log('renderableElementsCache', renderable);
   }
 
   private performFlexLayout(element: AnyElement): void {
@@ -414,12 +419,16 @@ export class Canvas {
 
   resize(width: number, height: number): void {
     if (!this.initialized) return;
+    width = Math.ceil(width);
+    height = Math.ceil(height);
+    if ((width & 1) === 1) width--;
+    if ((height & 1) === 1) height--;
     this.width = width;
     this.height = height;
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    this.renderer?.resize(width, height, window.devicePixelRatio);
+    this.renderer?.resize(this.width, this.height, window.devicePixelRatio);
 
     // this.needsLayout = true;
     // this.updateLayoutAndRenderables();

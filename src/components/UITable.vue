@@ -147,10 +147,11 @@ const drawVisibleRows = () => {
         }
 
         // 序号
-        // const text = newTextElem(0, y, i + 1 + '')
-        // text.width = orderColumnWidth.value
-        // text.fill = colorScheme.value === 'light' ? '#666' : '#999'
-        // canvasContainer.canvas.addElement(text)
+        const text = newTextElem(0, y, i + 1 + '')
+        text.width = orderColumnWidth.value
+        text.maxWidth = orderColumnWidth.value
+        text.fill = colorScheme.value === 'light' ? '#666' : '#999'
+        canvasContainer.canvas.addElement(text)
     }
     isRendering = false
 }
@@ -177,9 +178,11 @@ const newLineElem = (pts: [number, number][]) => {
 const newTextElem = (x: number, y: number, text: string) => {
     return Elements.createText({
         left: Math.round(x),
-        top: Math.round(y),
+        top: Math.round(y + rowHeight / 2),
         text: text,
         fill: colorScheme.value === 'light' ? '#101010' : '#f8f8f8',
+        textAlign: 'center',
+        textBaseline: 'middle',
         maxLines: 1,
         maxWidth: 200,
     });

@@ -54,8 +54,8 @@ export class CanvasContainer {
       resizeRaf = requestAnimationFrame(() => {
         this._width = width;
         this._height = height;
-        this._canvas.resize(Math.round(width), Math.round(height));
-        if (this.onSizeChange) this.onSizeChange(Math.round(width), Math.round(height));
+        this._canvas.resize(width, height);
+        if (this.onSizeChange) this.onSizeChange(width, height);
       })
     });
 

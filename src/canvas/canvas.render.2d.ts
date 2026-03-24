@@ -1,5 +1,5 @@
 import type { Renderer, RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip } from './canvas.share';
+import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, ClipWithRef } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 
@@ -131,6 +131,11 @@ export class Renderer2D implements Renderer {
 
       if (element.opacity && element.opacity !== 1) {
         this.ctx.globalAlpha = element.opacity;
+      }
+
+      const clipStack = (element as any).clipStack as ClipWithRef[] || [];
+      for (const clipWithRef of clipStack) {
+        this.applyClip(clipWithRef.clip, clipWithRef.element);
       }
 
       if (element.clip) {
