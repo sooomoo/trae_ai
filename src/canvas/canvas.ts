@@ -4,7 +4,8 @@ import {
   type FlexLayoutOptions,
   type RelativeLayoutOptions,
   type ImageElement,
-  LayoutType
+  LayoutType,
+  type Clip
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import type { Renderer, RendererInitOptions } from './canvas.render';
@@ -596,6 +597,7 @@ export namespace Elements {
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
+    clip?: Clip;
   }): AnyElement {
     return {
       id: options.id || `rect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -611,7 +613,8 @@ export namespace Elements {
       opacity: options.opacity,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
-      children: options.children
+      children: options.children,
+      clip: options.clip
     };
   }
 
@@ -633,6 +636,7 @@ export namespace Elements {
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
+    clip?: Clip;
   }): AnyElement {
     return {
       id: options.id || `text_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -652,7 +656,8 @@ export namespace Elements {
       maxLines: options.maxLines,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
-      children: options.children
+      children: options.children,
+      clip: options.clip
     };
   }
 
@@ -669,6 +674,7 @@ export namespace Elements {
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
+    clip?: Clip;
   }): AnyElement {
     return {
       id: options.id || `line_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -683,7 +689,8 @@ export namespace Elements {
       lineJoin: options.lineJoin,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
-      children: options.children
+      children: options.children,
+      clip: options.clip
     };
   }
 
@@ -700,6 +707,7 @@ export namespace Elements {
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
+    clip?: Clip;
   }): AnyElement {
     return {
       id: options.id || `path_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -714,7 +722,8 @@ export namespace Elements {
       closed: options.closed,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
-      children: options.children
+      children: options.children,
+      clip: options.clip
     };
   }
 
@@ -736,6 +745,7 @@ export namespace Elements {
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
+    clip?: Clip;
   }): ImageElement {
     return {
       id: options.id || `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -750,7 +760,8 @@ export namespace Elements {
       slice: options.slice,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
-      children: options.children
+      children: options.children,
+      clip: options.clip
     };
   }
 }

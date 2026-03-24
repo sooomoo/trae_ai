@@ -1,5 +1,5 @@
 import type { Renderer, RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement } from './canvas.share';
+import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 
@@ -121,6 +121,12 @@ export class Renderer2D implements Renderer {
     this.clear();
 
     for (const element of elements) {
+      this.ctx.save();
+      
+      if (element.clip) {
+        this.applyClip(element.clip, element);
+      }
+
       switch (element.type) {
         case ElementType.RECT:
           this.renderRect(element as RectElement);
@@ -138,7 +144,87 @@ export class Renderer2D implements Renderer {
           this.renderImage(element as ImageElement);
           break;
       }
+
+      this.ctx.restore();
     }
+  }
+
+  /**
+   * Apply clip to the canvas context
+   */
+  private applyClip(clip: Clip, element: Element): void {
+    if (!this.ctx) return;
+
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+
+    this.ctx.beginPath();
+
+    switch (clip.type) {
+      case 'rect':
+        this.ctx.rect(
+          left + clip.x,
+          top + clip.y,
+          clip.width,
+          clip.height
+        );
+        break;
+
+      case 'roundedRect':
+        this.ctx.roundRect(
+          left + clip.x,
+          top + clip.y,
+          clip.width,
+          clip.height,
+          clip.borderRadius
+        );
+        break;
+
+      case 'path':
+        const p = new Path2D();
+        for (const cmd of clip.commands) {
+          switch (cmd.type) {
+            case 'moveTo':
+              p.moveTo(left + cmd.params[0], top + cmd.params[1]);
+              break;
+            case 'lineTo':
+              p.lineTo(left + cmd.params[0], top + cmd.params[1]);
+              break;
+            case 'quadraticCurveTo':
+              p.quadraticCurveTo(
+                left + cmd.params[0], top + cmd.params[1],
+                left + cmd.params[2], top + cmd.params[3]
+              );
+              break;
+            case 'bezierCurveTo':
+              p.bezierCurveTo(
+                left + cmd.params[0], top + cmd.params[1],
+                left + cmd.params[2], top + cmd.params[3],
+                left + cmd.params[4], top + cmd.params[5]
+              );
+              break;
+            case 'arc':
+              p.arc(
+                left + cmd.params[0], top + cmd.params[1],
+                cmd.params[2]!, cmd.params[3]!, cmd.params[4]!
+              );
+              break;
+            case 'arcTo':
+              p.arcTo(
+                left + cmd.params[0], top + cmd.params[1],
+                left + cmd.params[2]!, top + cmd.params[3],
+                cmd.params[4]!
+              );
+              break;
+          }
+        }
+        if (clip.closed) {
+          p.closePath();
+        }
+        break;
+    }
+
+    this.ctx.clip();
   }
 
   /**

@@ -19,6 +19,8 @@ export interface Element {
   opacity?: number;
   __renderX?: number;
   __renderY?: number;
+  // Clip properties
+  clip?: Clip;
 }
 
 // Element types
@@ -103,6 +105,34 @@ export interface ImageElement extends Element {
     left?: number;
   };
 }
+
+// Clip types
+export type ClipType = 'rect' | 'roundedRect' | 'path';
+
+export interface ClipRect {
+  type: 'rect';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ClipRoundedRect {
+  type: 'roundedRect';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  borderRadius: number | number[];
+}
+
+export interface ClipPath {
+  type: 'path';
+  commands: PathCommand[];
+  closed?: boolean;
+}
+
+export type Clip = ClipRect | ClipRoundedRect | ClipPath;
 
 // Union type for all element types
 export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement;

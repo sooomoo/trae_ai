@@ -278,6 +278,169 @@ function createBasicDemo() {
   canvas.animate('colorAnimRect3', 'fill', '#2ecc71', '#3498db', 1500, 'easeInOutQuad', true, true);
   canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad', true, true);
 
+  // Clip Demo Section
+  const clipSectionTitle = Elements.createText({
+    left: 50,
+    top: 620,
+    text: 'Clip Demo',
+    fill: '#2c3e50',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clipSectionTitle);
+
+  // Clip with rect - 使用矩形裁剪
+  const clipRectBg = Elements.createRect({
+    left: 50,
+    top: 660,
+    width: 100,
+    height: 100,
+    fill: '#ecf0f1',
+    stroke: '#bdc3c7',
+    strokeWidth: 2
+  });
+  canvas.addElement(clipRectBg);
+
+  const clipRectContent = Elements.createRect({
+    left: 40,
+    top: 650,
+    width: 120,
+    height: 120,
+    fill: '#3498db',
+    clip: {
+      type: 'rect',
+      x: 10,
+      y: 10,
+      width: 80,
+      height: 80
+    }
+  });
+  canvas.addElement(clipRectContent);
+
+  const clipRectText = Elements.createText({
+    left: 50,
+    top: 770,
+    text: 'Rect Clip',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clipRectText);
+
+  // Clip with roundedRect - 使用圆角矩形裁剪
+  const clipRoundedRectBg = Elements.createRect({
+    left: 180,
+    top: 660,
+    width: 100,
+    height: 100,
+    fill: '#ecf0f1',
+    stroke: '#bdc3c7',
+    strokeWidth: 2
+  });
+  canvas.addElement(clipRoundedRectBg);
+
+  const clipRoundedRectContent = Elements.createRect({
+    left: 170,
+    top: 650,
+    width: 120,
+    height: 120,
+    fill: '#e74c3c',
+    clip: {
+      type: 'roundedRect',
+      x: 10,
+      y: 10,
+      width: 80,
+      height: 80,
+      borderRadius: 20
+    }
+  });
+  canvas.addElement(clipRoundedRectContent);
+
+  const clipRoundedRectText = Elements.createText({
+    left: 180,
+    top: 770,
+    text: 'RoundedRect Clip',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clipRoundedRectText);
+
+  // Clip with path - 使用路径裁剪
+  const clipPathBg = Elements.createRect({
+    left: 310,
+    top: 660,
+    width: 100,
+    height: 100,
+    fill: '#ecf0f1',
+    stroke: '#bdc3c7',
+    strokeWidth: 2
+  });
+  canvas.addElement(clipPathBg);
+
+  const clipPathContent = Elements.createRect({
+    left: 300,
+    top: 650,
+    width: 120,
+    height: 120,
+    fill: '#2ecc71',
+    clip: {
+      type: 'path',
+      commands: [
+        { type: 'moveTo', params: [60, 10] },
+        { type: 'lineTo', params: [110, 50] },
+        { type: 'lineTo', params: [90, 110] },
+        { type: 'lineTo', params: [30, 110] },
+        { type: 'lineTo', params: [10, 50] }
+      ],
+      closed: true
+    }
+  });
+  canvas.addElement(clipPathContent);
+
+  const clipPathText = Elements.createText({
+    left: 310,
+    top: 770,
+    text: 'Path Clip',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clipPathText);
+
+  // Clip with complex path (circle)
+  const clipCircleBg = Elements.createRect({
+    left: 440,
+    top: 660,
+    width: 100,
+    height: 100,
+    fill: '#ecf0f1',
+    stroke: '#bdc3c7',
+    strokeWidth: 2
+  });
+  canvas.addElement(clipCircleBg);
+
+  const clipCircleContent = Elements.createRect({
+    left: 430,
+    top: 650,
+    width: 120,
+    height: 120,
+    fill: '#9b59b6',
+    clip: {
+      type: 'path',
+      commands: [
+        { type: 'arc', params: [60, 60, 45, 0, Math.PI * 2] }
+      ],
+      closed: true
+    }
+  });
+  canvas.addElement(clipCircleContent);
+
+  const clipCircleText = Elements.createText({
+    left: 440,
+    top: 770,
+    text: 'Circle Clip',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(clipCircleText);
+
   demosCreated.value.add('basic');
 }
 
