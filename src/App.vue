@@ -3,13 +3,16 @@ import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { Canvas, Elements, Layout } from './canvas';
 import { LayoutType } from './canvas.share';
 import { dpr } from './dpr';
+import { CanvasContainer } from './canvas.container';
 
 // Canvas ref
-const canvasRef = ref<HTMLCanvasElement | null>(null);
+const canvasContainerRef = ref<HTMLDivElement | null>(null);
 // FPS display
 import { fps } from './fps';
 // Canvas instance
 let canvas: Canvas | null = null;
+// Canvas container
+let canvasContainer: CanvasContainer | null = null;
 // Current renderer type
 const rendererType = ref<'2d' | 'webgpu'>('2d');
 // Track which demos are created
@@ -19,15 +22,18 @@ watch(dpr, (newDpr) => {
 });
 
 onMounted(() => {
-  if (!canvasRef.value) return;
+  if (!canvasContainerRef.value) return;
 
-  // Create canvas instance
-  canvas = new Canvas(canvasRef.value, 1100, 900);
+  // Create canvas container
+  canvasContainer = new CanvasContainer(canvasContainerRef.value);
+
+  // Create canvas instance based on container size
+  canvas = canvasContainer.createCanvas('main');
 });
 
 onUnmounted(() => {
-  if (canvas) {
-    canvas.destroy();
+  if (canvasContainer) {
+    canvasContainer.destroy();
   }
 });
 
@@ -756,7 +762,7 @@ function createStressTest() {
   const bounceOffset = 20;
   let stressTestDirection = 1;
 
-  
+
   function startNineSliceStressAnimation() {
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
@@ -888,7 +894,7 @@ function stopNineSliceStressTest() {
       <button class="demo-button stop-stress" @click="stopNineSliceStressTest">Stop 9-Slice</button>
     </div>
 
-    <canvas ref="canvasRef" width="1100" height="800"></canvas>
+    <div ref="canvasContainerRef" class="canvas-container"></div>
 
     <div class="instructions">
       <h2>Features Demonstrated:</h2>
@@ -922,13 +928,9 @@ h1 {
   color: #333;
 }
 
-canvas {
-  border: 1px solid #ddd;
-  background-color: #f0f0f0;
-  display: block;
-  margin: 20px auto;
+.canvas-container {
   width: 1100px;
-  height: 800px;
+  height: 900px;
 }
 
 .fps-display {

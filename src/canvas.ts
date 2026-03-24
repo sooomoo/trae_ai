@@ -363,6 +363,10 @@ export class Canvas {
     }
   }
 
+  getCanvasElement(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
   destroy(): void {
     if (!this.initialized) return;
 
