@@ -129,6 +129,10 @@ export class Renderer2D implements Renderer {
     for (const element of elements) {
       this.ctx.save();
 
+      if (element.opacity && element.opacity !== 1) {
+        this.ctx.globalAlpha = element.opacity;
+      }
+
       if (element.clip) {
         this.applyClip(element.clip, element);
       }
@@ -242,13 +246,10 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 0, opacity = 1 } = element;
+    const { width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 0  } = element;
 
     if (!fill && !stroke) return;
-
-    this.ctx.save();
-    this.ctx.globalAlpha = opacity;
-
+ 
     if (borderRadius && (fill || stroke)) {
       this.ctx.beginPath();
       this.ctx.roundRect(left, top, width, height, borderRadius);
@@ -277,8 +278,6 @@ export class Renderer2D implements Renderer {
         this.ctx.stroke();
       }
     }
-
-    this.ctx.restore();
   }
 
   /**
@@ -289,10 +288,8 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { text = '', font, fill, stroke, strokeWidth = 1, opacity = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight, maxLines } = element;
-
-    this.ctx.save();
-    this.ctx.globalAlpha = opacity;
+    const { text = '', font, fill, stroke, strokeWidth = 1,  textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight, maxLines } = element;
+ 
     this.ctx.font = font || this.defaultFont;
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
@@ -331,8 +328,6 @@ export class Renderer2D implements Renderer {
         this.ctx.fillText(line, lineX, lineY);
       }
     }
-
-    this.ctx.restore();
   }
 
   /**
@@ -420,10 +415,8 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { stroke = '#000000', strokeWidth = 1, opacity = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
+    const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
-    this.ctx.save();
-    this.ctx.globalAlpha = opacity;
     this.ctx.strokeStyle = stroke;
     this.ctx.lineWidth = strokeWidth;
     this.ctx.lineCap = lineCap;
@@ -440,7 +433,6 @@ export class Renderer2D implements Renderer {
     }
 
     this.ctx.stroke(p);
-    this.ctx.restore();
   }
 
   /**
@@ -451,11 +443,8 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { commands, fill, stroke, strokeWidth = 1, opacity = 1, closed = false } = element;
-
-    this.ctx.save();
-    this.ctx.globalAlpha = opacity;
-
+    const { commands, fill, stroke, strokeWidth = 1,  closed = false } = element;
+ 
     this.ctx.beginPath();
     this.ctx.translate(left, top);
     const p = new Path2D();
@@ -497,8 +486,6 @@ export class Renderer2D implements Renderer {
       this.ctx.lineWidth = strokeWidth;
       this.ctx.stroke(p);
     }
-
-    this.ctx.restore();
   }
 
   /**
@@ -511,16 +498,12 @@ export class Renderer2D implements Renderer {
     const top = (element as any).__renderY ?? element.top ?? 0;
     const { width = element.image.width, height = element.image.height, opacity = 1, slice } = element;
 
-    this.ctx.save();
-    this.ctx.globalAlpha = opacity;
 
     if (slice) {
       this.renderSlicedImage(element, left, top, width, height, element.image, slice);
     } else {
       this.renderNormalImage(element, left, top, width, height, element.image);
     }
-
-    this.ctx.restore();
   }
 
   /**
