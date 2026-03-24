@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue';
-import { Canvas, Elements, Layout } from './canvas';
-import { LayoutType } from './canvas.share';
-import { dpr } from './dpr';
-import { CanvasContainer } from './canvas.container';
+import { Canvas, Elements, Layout } from './canvas/canvas';
+import { LayoutType } from './canvas/canvas.share';
+import { dpr } from './core/dpr';
+import { CanvasContainer } from './canvas/canvas.container';
 
 // Canvas ref
 const canvasContainerRef = ref<HTMLDivElement | null>(null);
 // FPS display
-import { fps } from './fps';
+import { fps } from './core/fps';
 // Canvas instance
 let canvas: Canvas | null = null;
 // Canvas container

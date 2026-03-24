@@ -9,7 +9,7 @@ import {
 import { Renderer2D } from './canvas.render.2d';
 import type { Renderer, RendererInitOptions } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
-import { lerpColor, isColorValue } from './color';
+import { lerpColor, isColorValue } from '../core/color';
 
 interface Animation {
   elementId: string;

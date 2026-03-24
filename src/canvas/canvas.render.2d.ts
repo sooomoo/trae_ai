@@ -1,7 +1,7 @@
 import type { Renderer, RendererInitOptions } from './canvas.render';
 import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement } from './canvas.share';
 import { ElementType } from './canvas.share';
-import { Cache } from './cache';
+import { Cache } from '../core/cache';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
 type ContextType = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -196,7 +196,7 @@ export class Renderer2D implements Renderer {
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
-    const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines, element.id);
+    const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
     const actualLineHeight = lineHeight || parseInt(this.ctx.font) * 1.2;
 
     let x = left;
@@ -237,8 +237,8 @@ export class Renderer2D implements Renderer {
   /**
    * Wrap text to fit max width using binary search for better performance
    */
-  private wrapText(font: string, text: string, maxWidth?: number, maxLines?: number, elementId?: string): CachedTextResult {
-    const cacheKey = elementId ? `${elementId}-${font}-${text}-${maxWidth}-${maxLines}` : `${font}-${text}-${maxWidth}-${maxLines}`;
+  private wrapText(font: string, text: string, maxWidth?: number, maxLines?: number): CachedTextResult {
+    const cacheKey = `${font}-${text}-${maxWidth}-${maxLines}`;
     const cached = this.textWrapCache.get(cacheKey);
     if (cached) return cached;
 
@@ -434,7 +434,7 @@ export class Renderer2D implements Renderer {
     img: HTMLImageElement,
   ): void {
     if (!this.ctx) return;
-    const cacheKey = `${element.type}-${element.src}-${Math.round(dw)}-${Math.round(dh)}`;
+    const cacheKey = `${this.dpr}-${element.type}-${element.src}-${Math.round(dw)}-${Math.round(dh)}`;
 
     const { width = img.width, height = img.height, objectFit = 'fill' } = element;
     let cachedCanvas = this.elementCache.get(cacheKey);
@@ -442,6 +442,7 @@ export class Renderer2D implements Renderer {
     const cacheWidth = Math.round(dw) * this.dpr;
     const cacheHeight = Math.round(dh) * this.dpr;
     if (!cachedCanvas) {
+      console.log('create cached canvas', cacheKey, cacheWidth, cacheHeight);
       cachedCanvas = new OffscreenCanvas(cacheWidth, cacheHeight);
       const cachedCtx = cachedCanvas.getContext('2d')!;
       cachedCtx.scale(this.dpr, this.dpr);
@@ -493,7 +494,7 @@ export class Renderer2D implements Renderer {
 
     this.ctx!.drawImage(cachedCanvas, dx, dy, dw, dh);
   }
-  
+
   /**
    * Render an image with 9-slice scaling (with caching)
    */
@@ -511,7 +512,7 @@ export class Renderer2D implements Renderer {
     const bottom = slice.bottom ?? 0;
     const left = slice.left ?? 0;
 
-    const cacheKey = `${element.type}-${element.src}-${left}-${top}-${right}-${bottom}-${Math.round(dw)}-${Math.round(dh)}`;
+    const cacheKey = `${this.dpr}-${element.type}-${element.src}-${left}-${top}-${right}-${bottom}-${Math.round(dw)}-${Math.round(dh)}`;
 
     let cachedCanvas = this.elementCache.get(cacheKey);
 
