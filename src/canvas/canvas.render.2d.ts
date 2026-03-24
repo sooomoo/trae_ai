@@ -221,7 +221,8 @@ export class Renderer2D implements Renderer {
         if (clip.closed) {
           p.closePath();
         }
-        break;
+        this.ctx.clip(p);
+        return;
     }
 
     this.ctx.clip();

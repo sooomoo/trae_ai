@@ -301,15 +301,15 @@ function createBasicDemo() {
   canvas.addElement(clipRectBg);
 
   const clipRectContent = Elements.createRect({
-    left: 40,
-    top: 650,
+    left: 50,
+    top: 660,
     width: 120,
     height: 120,
     fill: '#3498db',
     clip: {
       type: 'rect',
-      x: 10,
-      y: 10,
+      x: 5,
+      y: 5,
       width: 80,
       height: 80
     }
@@ -342,14 +342,14 @@ function createBasicDemo() {
     top: 650,
     width: 120,
     height: 120,
-    fill: '#e74c3c',
+    fill: '#e74cfc',
     clip: {
       type: 'roundedRect',
       x: 10,
-      y: 10,
+      y: 15,
       width: 80,
       height: 80,
-      borderRadius: 20
+      borderRadius: 10
     }
   });
   canvas.addElement(clipRoundedRectContent);
