@@ -28,8 +28,7 @@ export class Renderer2D implements Renderer {
   private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
   private textWrapCache: Map<string, CachedTextResult> = new Map();
   private ellipsisWidth: number = 0;
-  private nineSliceCache: Map<string, HTMLCanvasElement> = new Map();
-  private roundedRectCache: Map<string, HTMLCanvasElement> = new Map();
+  private elementCache: Map<string, OffscreenCanvas> = new Map();
 
   init(canvas: CanvasType, options: RendererInitOptions): Promise<void> {
     this.canvas = canvas;
@@ -65,25 +64,10 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Clear the 9-slice cache
-   */
-  private clearNineSliceCache(): void {
-    this.nineSliceCache.clear();
-  }
-
-  /**
-   * Clear the rounded rect cache
-   */
-  private clearRoundedRectCache(): void {
-    this.roundedRectCache.clear();
-  }
-
-  /**
    * Clear all caches
    */
-  private clearAllCaches(): void {
-    this.clearNineSliceCache();
-    this.clearRoundedRectCache();
+  clearCaches(): void {
+    this.elementCache.clear();
   }
 
   /**
@@ -98,14 +82,14 @@ export class Renderer2D implements Renderer {
     this.canvas.width = width * dpr;
     this.canvas.height = height * dpr;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.clearAllCaches();
+    this.clearCaches();
   }
 
   /**
    * Destroy the renderer
    */
   destroy(): void {
-    this.clearAllCaches();
+    this.clearCaches();
     this.canvas = null;
     this.ctx = null;
   }
@@ -154,37 +138,18 @@ export class Renderer2D implements Renderer {
     this.ctx.globalAlpha = opacity;
 
     if (borderRadius && (fill || stroke)) {
-      const cacheKey = this.getRoundedRectCacheKey(width, height, borderRadius, fill, stroke, strokeWidth);
-      let cachedCanvas = this.roundedRectCache.get(cacheKey);
-
-      const cacheWidth = Math.round(width);
-      const cacheHeight = Math.round(height);
-      if (!cachedCanvas) {
-        console.log('create new canvas', cacheKey, cacheWidth, cacheHeight);
-        cachedCanvas = document.createElement('canvas');
-        cachedCanvas.width = cacheWidth * this.dpr;
-        cachedCanvas.height = cacheHeight * this.dpr;
-        cachedCanvas.style.width = `${cacheWidth}px`;
-        cachedCanvas.style.height = `${cacheHeight}px`;
-        const cachedCtx = cachedCanvas.getContext('2d')!;
-        cachedCtx.scale(this.dpr, this.dpr);
-        this.drawRoundedRectToCanvas(cachedCtx, cacheWidth, cacheHeight, borderRadius, fill, stroke, strokeWidth);
-        this.roundedRectCache.set(cacheKey, cachedCanvas);
+      this.ctx.beginPath();
+      this.ctx.roundRect(left, top, width, height, borderRadius);
+      if (fill) {
+        this.ctx.fillStyle = fill;
+        this.ctx.fill();
       }
 
-      this.ctx.drawImage(cachedCanvas, left, top, cacheWidth, cacheHeight);
-      // this.ctx.beginPath();
-      // this.ctx.roundRect(left, top, width, height, borderRadius);
-      // if (fill) {
-      //   this.ctx.fillStyle = fill;
-      //   this.ctx.fill();
-      // }
-
-      // if (stroke) {
-      //   this.ctx.strokeStyle = stroke;
-      //   this.ctx.lineWidth = strokeWidth;
-      //   this.ctx.stroke();
-      // }
+      if (stroke) {
+        this.ctx.strokeStyle = stroke;
+        this.ctx.lineWidth = strokeWidth;
+        this.ctx.stroke();
+      }
     } else {
       this.ctx.beginPath();
       this.ctx.rect(left, top, width, height);
@@ -202,49 +167,6 @@ export class Renderer2D implements Renderer {
     }
 
     this.ctx.restore();
-  }
-
-  /**
-   * Generate cache key for rounded rectangle
-   */
-  private getRoundedRectCacheKey(
-    width: number,
-    height: number,
-    borderRadius: number | number[] | undefined,
-    fill: string | undefined,
-    stroke: string | undefined,
-    strokeWidth: number
-  ): string {
-    const radiusStr = Array.isArray(borderRadius) ? borderRadius.join('-') : String(borderRadius ?? 0);
-    return `${width}-${height}-${radiusStr}-${fill ?? ''}-${stroke ?? ''}-${strokeWidth}`;
-  }
-
-  /**
-   * Draw rounded rectangle to canvas context
-   */
-  private drawRoundedRectToCanvas(
-    ctx: CanvasRenderingContext2D,
-    width: number,
-    height: number,
-    borderRadius: number | number[] | undefined,
-    fill: string | undefined,
-    stroke: string | undefined,
-    strokeWidth: number
-  ): void {
-    ctx.beginPath();
-    const halfStrokeWidth = strokeWidth / 2;
-    ctx.roundRect(halfStrokeWidth, halfStrokeWidth, width - strokeWidth, height - strokeWidth, borderRadius);
-
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
-    }
-
-    if (stroke && strokeWidth > 0) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = strokeWidth;
-      ctx.stroke();
-    }
   }
 
   /**
@@ -475,65 +397,92 @@ export class Renderer2D implements Renderer {
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
-    const { width = element.image.width, height = element.image.height, opacity = 1, objectFit = 'fill', slice } = element;
+    const { width = element.image.width, height = element.image.height, opacity = 1, slice } = element;
 
     this.ctx.save();
     this.ctx.globalAlpha = opacity;
 
-    const img = element.image;
-
     if (slice) {
-      this.renderSlicedImage(element, left, top, width, height, img, slice);
-      this.ctx.restore();
-      return;
+      this.renderSlicedImage(element, left, top, width, height, element.image, slice);
+    } else {
+      this.renderNormalImage(element, left, top, width, height, element.image);
     }
-
-    let sx = 0, sy = 0, sw = img.width, sh = img.height;
-    let dx = left, dy = top, dw = width, dh = height;
-
-    if (objectFit === 'contain') {
-      const imgRatio = img.width / img.height;
-      const containerRatio = width / height;
-      if (imgRatio > containerRatio) {
-        dh = width / imgRatio;
-        dy = top + (height - dh) / 2;
-      } else {
-        dw = height * imgRatio;
-        dx = left + (width - dw) / 2;
-      }
-    } else if (objectFit === 'cover') {
-      const imgRatio = img.width / img.height;
-      const containerRatio = width / height;
-      if (imgRatio > containerRatio) {
-        sw = img.height * containerRatio;
-        sx = (img.width - sw) / 2;
-      } else {
-        sh = img.width / containerRatio;
-        sy = (img.height - sh) / 2;
-      }
-    } else if (objectFit === 'none') {
-      dw = img.width;
-      dh = img.height;
-    } else if (objectFit === 'scale-down') {
-      const imgRatio = img.width / img.height;
-      const containerRatio = width / height;
-      if (img.width <= width && img.height <= height) {
-        dw = img.width;
-        dh = img.height;
-      } else if (imgRatio > containerRatio) {
-        dh = width / imgRatio;
-        dy = top + (height - dh) / 2;
-      } else {
-        dw = height * imgRatio;
-        dx = left + (width - dw) / 2;
-      }
-    }
-
-    this.ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 
     this.ctx.restore();
   }
 
+  /**
+   * Render an image with object-fit (with caching)
+   */
+  private renderNormalImage(
+    element: ImageElement,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+    img: HTMLImageElement,
+  ): void {
+    if (!this.ctx) return;
+    const cacheKey = `${element.type}-${element.src}-${Math.round(dw)}-${Math.round(dh)}`;
+
+    const { width = img.width, height = img.height, objectFit = 'fill' } = element;
+    let cachedCanvas = this.elementCache.get(cacheKey);
+
+    const cacheWidth = Math.round(dw) * this.dpr;
+    const cacheHeight = Math.round(dh) * this.dpr;
+    if (!cachedCanvas) {
+      cachedCanvas = new OffscreenCanvas(cacheWidth, cacheHeight);
+      const cachedCtx = cachedCanvas.getContext('2d')!;
+      cachedCtx.scale(this.dpr, this.dpr);
+
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      let dx = 0, dy = 0, dw = width, dh = height;
+
+      if (objectFit === 'contain') {
+        const imgRatio = img.width / img.height;
+        const containerRatio = width / height;
+        if (imgRatio > containerRatio) {
+          dh = width / imgRatio;
+          dy = (height - dh) / 2;
+        } else {
+          dw = height * imgRatio;
+          dx = (width - dw) / 2;
+        }
+      } else if (objectFit === 'cover') {
+        const imgRatio = img.width / img.height;
+        const containerRatio = width / height;
+        if (imgRatio > containerRatio) {
+          sw = img.height * containerRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / containerRatio;
+          sy = (img.height - sh) / 2;
+        }
+      } else if (objectFit === 'none') {
+        dw = img.width;
+        dh = img.height;
+      } else if (objectFit === 'scale-down') {
+        const imgRatio = img.width / img.height;
+        const containerRatio = width / height;
+        if (img.width <= width && img.height <= height) {
+          dw = img.width;
+          dh = img.height;
+        } else if (imgRatio > containerRatio) {
+          dh = width / imgRatio;
+          dy = (height - dh) / 2;
+        } else {
+          dw = height * imgRatio;
+          dx = (width - dw) / 2;
+        }
+      }
+
+      cachedCtx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+      this.elementCache.set(cacheKey, cachedCanvas);
+    }
+
+    this.ctx!.drawImage(cachedCanvas, dx, dy, dw, dh);
+  }
+  
   /**
    * Render an image with 9-slice scaling (with caching)
    */
@@ -551,23 +500,18 @@ export class Renderer2D implements Renderer {
     const bottom = slice.bottom ?? 0;
     const left = slice.left ?? 0;
 
-    const cacheKey = `${element.src}-${left}-${top}-${right}-${bottom}-${Math.round(dw)}-${Math.round(dh)}`;
+    const cacheKey = `${element.type}-${element.src}-${left}-${top}-${right}-${bottom}-${Math.round(dw)}-${Math.round(dh)}`;
 
-    let cachedCanvas = this.nineSliceCache.get(cacheKey);
+    let cachedCanvas = this.elementCache.get(cacheKey);
 
     const cacheWidth = Math.round(dw) * this.dpr;
     const cacheHeight = Math.round(dh) * this.dpr;
-    if (!cachedCanvas || cachedCanvas.width !== cacheWidth || cachedCanvas.height !== cacheHeight) {
-      cachedCanvas = document.createElement('canvas');
-      cachedCanvas.width = cacheWidth;
-      cachedCanvas.height = cacheHeight;
-      cachedCanvas.style.width = `${Math.round(dw)}px`;
-      cachedCanvas.style.height = `${Math.round(dh)}px`;
+    if (!cachedCanvas) {
+      cachedCanvas = new OffscreenCanvas(cacheWidth, cacheHeight);
       const cachedCtx = cachedCanvas.getContext('2d')!;
       cachedCtx.scale(this.dpr, this.dpr);
-
       this.drawSlicedImageToCanvas(cachedCtx, img, dw, dh, left, top, right, bottom);
-      this.nineSliceCache.set(cacheKey, cachedCanvas);
+      this.elementCache.set(cacheKey, cachedCanvas);
     }
 
     this.ctx!.drawImage(cachedCanvas, dx, dy, dw, dh);
@@ -577,7 +521,7 @@ export class Renderer2D implements Renderer {
    * Draw 9-slice image to a canvas context
    */
   private drawSlicedImageToCanvas(
-    ctx: CanvasRenderingContext2D,
+    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     img: HTMLImageElement,
     dw: number,
     dh: number,

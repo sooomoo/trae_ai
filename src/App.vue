@@ -820,12 +820,12 @@ function createNineSliceStressTest() {
         src: '/vite.svg',
         width: rectWidth,
         height: rectHeight,
-        slice: {
-          left: 6,
-          top: 6,
-          right: 6,
-          bottom: 6
-        }
+        // slice: {
+        //   left: 6,
+        //   top: 6,
+        //   right: 6,
+        //   bottom: 6
+        // }
       });
 
       canvas.addElement(nineSliceImage);
