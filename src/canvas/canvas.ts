@@ -68,7 +68,7 @@ export class Canvas {
     this.renderer.init(this.canvas, this.savedInitOptions);
 
     this.setupEventListeners();
-
+ 
     this.initialized = true;
     this.startRenderLoop();
   }
