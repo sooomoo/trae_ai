@@ -33,6 +33,7 @@ export class Renderer2D implements Renderer {
   private textWrapCache: Cache<CachedTextResult>;
   private ellipsisWidth: number = 0;
   private elementCache: Cache<OffscreenCanvas>;
+  private _lastRenderElements: Element[] = [];
 
   constructor() {
     this.textWrapCache = new Cache<CachedTextResult>({ defaultTTL: 30000, cleanupInterval: 15000 });
@@ -67,7 +68,7 @@ export class Renderer2D implements Renderer {
    * @param font New font to use
    */
   changeDefaultFont(font: string): void {
-    this.defaultFont = font; 
+    this.defaultFont = font;
   }
 
   /**
@@ -93,14 +94,18 @@ export class Renderer2D implements Renderer {
    */
   resize(width: number, height: number, dpr: number): void {
     if (!this.ctx || !this.canvas) return;
+    const dprChanged = this.dpr !== dpr;
 
+    this.dpr = dpr;
     this._width = width;
     this._height = height;
-    this.dpr = dpr;
     this.canvas.width = width * dpr;
     this.canvas.height = height * dpr;
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.clearCaches();
+    if (dprChanged) {
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.clearCaches();
+    } 
+    this.render(this._lastRenderElements); // 此时需要绘制一下，防止闪烁
   }
 
   /**
@@ -117,12 +122,13 @@ export class Renderer2D implements Renderer {
    * Render elements
    */
   render(elements: Element[]): void {
+    this._lastRenderElements = elements;
     if (!this.ctx) return;
     this.clear();
 
     for (const element of elements) {
       this.ctx.save();
-      
+
       if (element.clip) {
         this.applyClip(element.clip, element);
       }

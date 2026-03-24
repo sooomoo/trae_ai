@@ -28,7 +28,7 @@ onMounted(() => {
   canvasContainer = new CanvasContainer(canvasContainerRef.value);
 
   // Create canvas instance based on container size
-  canvas = canvasContainer.createCanvas('main');
+  canvas = canvasContainer.canvas;
 });
 
 onUnmounted(() => {

@@ -5,7 +5,11 @@ import {
   type RelativeLayoutOptions,
   type ImageElement,
   LayoutType,
-  type Clip
+  type Clip,
+  type TextElement,
+  type LineElement,
+  type PathElement,
+  type RectElement
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import type { Renderer, RendererInitOptions } from './canvas.render';
@@ -50,7 +54,7 @@ export class Canvas {
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
     this.boundClickHandler = this.handleClick.bind(this);
-    this.boundMouseMoveHandler = this.handleMouseMove.bind(this); 
+    this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
 
     this.width = Math.floor(width);
     this.height = Math.floor(height);
@@ -61,7 +65,7 @@ export class Canvas {
     if (!defaultFont) {
       const computedStyle = getComputedStyle(this.canvas);
       defaultFont = computedStyle.font || '14px Arial';
-    } 
+    }
 
     console.log('Using font:', defaultFont);
     this.savedInitOptions = { dpr: window.devicePixelRatio, font: defaultFont, width: this.width, height: this.height };
@@ -69,13 +73,13 @@ export class Canvas {
     this.renderer.init(this.canvas, this.savedInitOptions);
 
     this.setupEventListeners();
- 
+
     this.initialized = true;
     this.startRenderLoop();
   }
 
   public changeDefaultFont(font: string): void {
-    this.renderer?.changeDefaultFont(font); 
+    this.renderer?.changeDefaultFont(font);
   }
 
   private setupEventListeners(): void {
@@ -263,6 +267,7 @@ export class Canvas {
     }
 
     this.renderableElementsCache = renderable;
+    // console.log('renderableElementsCache', renderable);
   }
 
   private performFlexLayout(element: AnyElement): void {
@@ -414,12 +419,10 @@ export class Canvas {
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    if (this.renderer) {
-      this.renderer.resize(width, height, window.devicePixelRatio);
-    }
+    this.renderer?.resize(width, height, window.devicePixelRatio);
 
-    this.needsLayout = true;
-    this.updateLayoutAndRenderables();
+    // this.needsLayout = true;
+    // this.updateLayoutAndRenderables();
   }
 
   addElement(element: AnyElement, parentId?: string): void {
@@ -581,7 +584,7 @@ export class Canvas {
     return this.canvas;
   }
 }
- 
+
 export namespace Elements {
   export function createRect(options: {
     id?: string;
@@ -598,7 +601,7 @@ export namespace Elements {
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
     clip?: Clip;
-  }): AnyElement {
+  }): RectElement {
     return {
       id: options.id || `rect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: ElementType.RECT,
@@ -637,7 +640,7 @@ export namespace Elements {
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
     clip?: Clip;
-  }): AnyElement {
+  }): TextElement {
     return {
       id: options.id || `text_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: ElementType.TEXT,
@@ -675,7 +678,7 @@ export namespace Elements {
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
     clip?: Clip;
-  }): AnyElement {
+  }): LineElement {
     return {
       id: options.id || `line_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: ElementType.LINE,
@@ -708,7 +711,7 @@ export namespace Elements {
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
     clip?: Clip;
-  }): AnyElement {
+  }): PathElement {
     return {
       id: options.id || `path_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: ElementType.PATH,

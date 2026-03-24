@@ -1,8 +1,8 @@
-<!-- <script setup lang="ts" generic="T, TC extends UITableColumn">
-import { Canvas, Elements } from '../canvas/canvas';
+<script setup lang="ts" generic="T, TC extends UITableColumn">
+import { Elements, Layout } from '../canvas/canvas';
 import { CanvasContainer } from '../canvas/canvas.container';
+import { LayoutType } from '../canvas/canvas.share';
 import { colorScheme } from '../core/colorscheme';
-import { dpr } from '../core/dpr';
 import { ScrollDispatcher } from '../core/scroll-dispatcher';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -14,7 +14,7 @@ export interface UITableColumn {
 }
 
 const props = defineProps<{
-    columns: UITableColumn[];
+    columns: TC[];
     data: T[];
 }>()
 
@@ -48,97 +48,109 @@ const handleScroll = (e: Event) => {
 }
 
 const drawVisibleRows = () => {
-    if (!canvas || props.data.length === 0) return
+    if (!canvasContainer || props.data.length === 0) return
 
     isRendering = true
-    canvas.clearAllElements()
-
+    canvasContainer.canvas.clearAllElements()
 
     const visibleStartRow = startIndex.value
     const visibleEndRow = startIndex.value + visibleRowCount.value
     const firstVisibleRow = Math.max(0, visibleStartRow - buffer)
     const lastVisibleRow = Math.min(props.data.length - 1, visibleEndRow)
 
-    const group = Elements.l
-    group.clip({ x: orderColumnWidth.value, y: 0, width: stage.width() - orderColumnWidth.value, height: stage.height() })
-    layer.add(group)
+    const group = Elements.createRect({
+        left: 0,
+        top: 0,
+        width:  canvasContainer.width,
+        height: canvasContainer.height,
+        layout: LayoutType.RELATIVE,
+        layoutOptions: Layout.relative(),
+        clip:{
+            type: 'rect',
+            x: orderColumnWidth.value,
+            y: 0,
+            width: canvasContainer.width - orderColumnWidth.value,
+            height: canvasContainer.height
+        }
+    })
+    canvasContainer.canvas.addElement(group)
 
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
         const item = props.data[i]
         if (!item) continue
-        const y = (i * rowHeight) - scrollTop.value
+        const y = Math.round((i * rowHeight) - scrollTop.value)
 
         // 更新 rect
         if (i % 2 == 0) {
             const rect = newRowRect(0, y)
-            rect.fill(colorScheme.value === 'light' ? '#eee4' : '#4444')
-            group.add(rect)
+            rect.fill = colorScheme.value === 'light' ? '#8884' : '#4444'
+            canvasContainer.canvas.addElement(rect, group.id)
         }
 
         // 横向线
         if (i !== firstVisibleRow) {
-            const line = newLineElem([orderColumnWidth.value, y, stage.width(), y])
-            group.add(line)
+            const line = newLineElem([[orderColumnWidth.value, y], [canvasContainer.width, y]])
+            canvasContainer.canvas.addElement(line, group.id)
         }
 
         // 更新文本
         let x = -scrollLeft.value + orderColumnWidth.value
         for (let j = 0; j < props.columns.length; j++) {
-            const column = props.columns[j];
+            const column = props.columns[j]!;
             const cellWidth = Math.floor(column.width || 150)
             const cellRight = x + cellWidth
-            if (cellRight < -10 || x > stage.width() + 10) {
+            if (cellRight < -10 || x > canvasContainer.width + 10) {
                 x += cellWidth
                 continue
             }
 
-            const cellValue = item[column.key]?.toString() || ''
-            const text = newTextElem(x, y, cellValue).width(cellWidth)
-            text.on('click', () => {
-                console.log('text clicked', i)
-            })
-            group.add(text)
+            const cellValue = (item as any)[column.key]?.toString() || ''
+            const text = newTextElem(x, y, cellValue)
+            text.width = cellWidth
+            text.maxWidth = cellWidth
+            canvasContainer.canvas.addElement(text, group.id)
 
             x += cellWidth
         }
     }
     let x = -scrollLeft.value + orderColumnWidth.value
     for (let j = 0; j < props.columns.length; j++) {
-        const column = props.columns[j];
+        const column = props.columns[j]!;
         const cellWidth = Math.floor(column.width || 150)
         const cellRight = x + cellWidth
-        if (cellRight < -10 || x > stage.width() + 10) {
+        if (cellRight < -10 || x > canvasContainer.width + 10) {
             x += cellWidth
             continue
         }
 
         // 纵向线
-        const line = newLineElem([x, 0, x, stage.height()])
-        group.add(line)
+        const line = newLineElem([[x, 0], [x, canvasContainer.height]])
+        canvasContainer.canvas.addElement(line, group.id)
 
         x += cellWidth
     }
 
 
-    const orderBack = new Konva.Rect({
-        x: 0, y: 0,
-        width: orderColumnWidth.value, height: stage.height(),
+    const orderBack = Elements.createRect({
+        left: 0, top: 0,
+        width: orderColumnWidth.value, height: canvasContainer.height,
         fill: colorScheme.value === 'light' ? '#ccc4' : '#4444',
-        listening: false, perfectDrawEnabled: false,
     })
-    layer.add(orderBack)
+    canvasContainer.canvas.addElement(orderBack)
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
         const y = Math.floor((i * rowHeight) - scrollTop.value)
 
         // 横向线
         if (i > firstVisibleRow) {
-            const line = newLineElem([0, y, orderColumnWidth.value, y])
-            layer.add(line)
+            const line = newLineElem([[0, y], [orderColumnWidth.value, y]])
+            canvasContainer.canvas.addElement(line)
         }
 
         // 序号
-        const text = newTextElem(0, y, i + 1 + '').width(orderColumnWidth.value).fill(colorScheme.value === 'light' ? '#666' : '#999')
-        layer.add(text)
+        // const text = newTextElem(0, y, i + 1 + '')
+        // text.width = orderColumnWidth.value
+        // text.fill = colorScheme.value === 'light' ? '#666' : '#999'
+        // canvasContainer.canvas.addElement(text)
     }
     isRendering = false
 }
@@ -147,7 +159,7 @@ const newRowRect = (x: number, y: number) => {
     return Elements.createRect({
         left: x,
         top: y,
-        width: bodySize.width,
+        width: canvasContainer!.width,
         height: rowHeight,
     })
 }
@@ -164,11 +176,11 @@ const newLineElem = (pts: [number, number][]) => {
 
 const newTextElem = (x: number, y: number, text: string) => {
     return Elements.createText({
-        left: x,
-        top: y,
+        left: Math.round(x),
+        top: Math.round(y),
         text: text,
         fill: colorScheme.value === 'light' ? '#101010' : '#f8f8f8',
-        maxLines: 2,
+        maxLines: 1,
         maxWidth: 200,
     });
 }
@@ -183,23 +195,20 @@ const updateOrderColumnWidth = () => {
     const orderMaxWidth = ctx.measureText(orderMaxText).width
     console.log('orderMaxWidth', orderMaxWidth)
     orderColumnWidth.value = orderMaxWidth + 16
-}
-let bodySize = { width: 0, height: 0 }
-let canvas : Canvas | null = null
+} 
 const resizeCanvas = async () => {
     if (!bodyRef.value) return
 
-    updateOrderColumnWidth()
-    const rect = bodyRef.value.getBoundingClientRect()
-    bodySize = { width: Math.floor(rect.width), height: Math.floor(rect.height) }
-    bodySize.width = Math.min(bodySize.width, orderColumnWidth.value + props.columns.reduce((acc, column) => acc + column.width, 0))
-
-    visibleRowCount.value = Math.floor(bodySize.height / rowHeight) + buffer * 2
-
+    updateOrderColumnWidth() 
     if (!canvasContainer) {
-        canvasContainer = new CanvasContainer(bodyRef.value!)
-        canvas = canvasContainer.createCanvas("0")
+        canvasContainer = new CanvasContainer(bodyRef.value!) 
+        canvasContainer.onSizeChange = (width, height) => {
+            visibleRowCount.value = Math.floor(height / rowHeight) + buffer * 2
+            drawVisibleRows()
+        }
     }
+    visibleRowCount.value = Math.floor(canvasContainer!.height / rowHeight) + buffer * 2
+
 
     drawVisibleRows()
 }
@@ -209,11 +218,9 @@ watch(() => props.data, () => {
     resizeCanvas()
 })
 
-watch(dpr, () => resizeCanvas())
 watch(colorScheme, () => drawVisibleRows())
 
 let scroller: ScrollDispatcher | null = null
-
 
 onMounted(() => {
     resizeCanvas()
@@ -326,4 +333,4 @@ onUnmounted(() => {
     display: flex;
     gap: 8px;
 }
-</style> -->
+</style>
