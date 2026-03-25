@@ -8,6 +8,14 @@ import type { Element } from './canvas.share';
 export function pixelSnap(size: number, dpr: number): number {
   return Math.round(size * dpr) / dpr;
 }
+
+export function pixelSnapFloor(size: number, dpr: number): number {
+  return Math.floor(size * dpr) / dpr;
+}
+
+export function pixelSnapCeil(size: number, dpr: number): number {
+  return Math.ceil(size * dpr) / dpr;
+}
 /**
  * Renderer interface for canvas rendering
  * All renderers must implement these methods

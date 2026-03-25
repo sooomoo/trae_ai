@@ -13,7 +13,7 @@ import {
   type ClipWithRef
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { pixelSnap, type Renderer, type RendererInitOptions } from './canvas.render';
+import { type Renderer, type RendererInitOptions } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 
