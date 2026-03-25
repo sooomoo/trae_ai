@@ -72,6 +72,14 @@ export class Renderer2D implements Renderer {
   }
 
   /**
+   * Snap a value to physical pixels for crisp rendering
+   * @param size The size value to snap
+   */
+  pixelSnap(size: number): number {
+    return Math.round(size * this.dpr) / this.dpr;
+  }
+
+  /**
    * Clear the canvas
    */
   clear(): void {
@@ -142,21 +150,23 @@ export class Renderer2D implements Renderer {
         this.applyClip(element.clip, element);
       }
 
+      const isAnimating = element.isAnimating || false;
+
       switch (element.type) {
         case ElementType.RECT:
-          this.renderRect(element as RectElement);
+          this.renderRect(element as RectElement, isAnimating);
           break;
         case ElementType.TEXT:
-          this.renderText(element as TextElement);
+          this.renderText(element as TextElement, isAnimating);
           break;
         case ElementType.LINE:
-          this.renderLine(element as LineElement);
+          this.renderLine(element as LineElement, isAnimating);
           break;
         case ElementType.PATH:
-          this.renderPath(element as PathElement);
+          this.renderPath(element as PathElement, isAnimating);
           break;
         case ElementType.IMAGE:
-          this.renderImage(element as ImageElement);
+          this.renderImage(element as ImageElement, isAnimating);
           break;
       }
 
@@ -246,12 +256,22 @@ export class Renderer2D implements Renderer {
   /**
    * Render a rectangle (with caching for rounded rectangles)
    */
-  private renderRect(element: RectElement): void {
+  private renderRect(element: RectElement, isAnimating: boolean): void {
     if (!this.ctx) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
-    const { width = 0, height = 0, borderRadius, fill, stroke, strokeWidth = 0  } = element;
+    let left = (element as any).__renderX ?? element.left ?? 0;
+    let top = (element as any).__renderY ?? element.top ?? 0;
+    let width = element.width ?? 0;
+    let height = element.height ?? 0;
+
+    if (!isAnimating) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+      width = this.pixelSnap(width);
+      height = this.pixelSnap(height);
+    }
+
+    const { borderRadius, fill, stroke, strokeWidth = 0 } = element;
 
     if (!fill && !stroke) return;
  
@@ -288,12 +308,18 @@ export class Renderer2D implements Renderer {
   /**
    * Render text
    */
-  private renderText(element: TextElement): void {
+  private renderText(element: TextElement, isAnimating: boolean): void {
     if (!this.ctx) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
-    const { text = '', font, fill, stroke, strokeWidth = 1,  textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight, maxLines } = element;
+    let left = (element as any).__renderX ?? element.left ?? 0;
+    let top = (element as any).__renderY ?? element.top ?? 0;
+
+    if (!isAnimating) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+    }
+
+    const { text = '', font, fill, stroke, strokeWidth = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight, maxLines } = element;
  
     this.ctx.font = font || this.defaultFont;
     this.ctx.textAlign = textAlign;
@@ -311,15 +337,15 @@ export class Renderer2D implements Renderer {
       x = left + (maxWidth || this._width - left);
     }
 
-    let lineX = element.isAnimating ? x : Math.round(x);
+    let lineX = isAnimating ? x : this.pixelSnap(x);
     let lineY = y;
 
     for (let i = 0; i < processedMeasurements.length; i++) {
       const line = processedMeasurements[i]?.text || '';
 
       lineY = y + i * actualLineHeight;
-      if (!element.isAnimating) {
-        lineY = Math.round(lineY);
+      if (!isAnimating) {
+        lineY = this.pixelSnap(lineY);
       }
 
       if (stroke) {
@@ -415,11 +441,17 @@ export class Renderer2D implements Renderer {
   /**
    * Render a line
    */
-  private renderLine(element: LineElement): void {
+  private renderLine(element: LineElement, isAnimating: boolean): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
+    let left = (element as any).__renderX ?? element.left ?? 0;
+    let top = (element as any).__renderY ?? element.top ?? 0;
+
+    if (!isAnimating) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+    }
+
     const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
     this.ctx.strokeStyle = stroke;
@@ -443,12 +475,18 @@ export class Renderer2D implements Renderer {
   /**
    * Render a path
    */
-  private renderPath(element: PathElement): void {
+  private renderPath(element: PathElement, isAnimating: boolean): void {
     if (!this.ctx) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
-    const { commands, fill, stroke, strokeWidth = 1,  closed = false } = element;
+    let left = (element as any).__renderX ?? element.left ?? 0;
+    let top = (element as any).__renderY ?? element.top ?? 0;
+
+    if (!isAnimating) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+    }
+
+    const { commands, fill, stroke, strokeWidth = 1, closed = false } = element;
  
     this.ctx.beginPath();
     this.ctx.translate(left, top);
@@ -496,12 +534,22 @@ export class Renderer2D implements Renderer {
   /**
    * Render an image
    */
-  private renderImage(element: ImageElement): void {
+  private renderImage(element: ImageElement, isAnimating: boolean): void {
     if (!this.ctx || !element.image) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
-    const { width = element.image.width, height = element.image.height, opacity = 1, slice } = element;
+    let left = (element as any).__renderX ?? element.left ?? 0;
+    let top = (element as any).__renderY ?? element.top ?? 0;
+    let width = element.width ?? element.image.width;
+    let height = element.height ?? element.image.height;
+
+    if (!isAnimating) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+      width = this.pixelSnap(width);
+      height = this.pixelSnap(height);
+    }
+
+    const { slice } = element;
 
 
     if (slice) {

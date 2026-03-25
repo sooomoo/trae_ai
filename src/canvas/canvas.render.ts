@@ -19,6 +19,12 @@ export interface Renderer {
   changeDefaultFont(font: string): void;
 
   /**
+   * Snap a value to physical pixels for crisp rendering
+   * @param size The size value to snap
+   */
+  pixelSnap(size: number): number;
+
+  /**
    * Clear the canvas
    */
   clear(): void;
