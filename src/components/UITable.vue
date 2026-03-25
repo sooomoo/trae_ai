@@ -82,17 +82,10 @@ const drawVisibleRows = () => {
 
         // 更新 rect
         if (i % 2 == 0) {
-            const rect = newRowRect(0, y)
-            rect.fill = colorScheme.value === 'light' ? '#8884' : '#4444'
+            const rect = newRowRect(0, y) 
             canvasContainer.canvas.addElement(rect, group.id)
         }
-
-        // 横向线
-        if (i !== firstVisibleRow) {
-            const line = newLineElem([[orderColumnWidth.value, y], [canvasContainer.width, y]])
-            canvasContainer.canvas.addElement(line, group.id)
-        }
-
+ 
         // 更新文本
         let x = -scrollLeft.value + orderColumnWidth.value
         for (let j = 0; j < props.columns.length; j++) {
@@ -142,7 +135,7 @@ const drawVisibleRows = () => {
 
         // 横向线
         if (i > firstVisibleRow) {
-            const line = newLineElem([[0, y], [orderColumnWidth.value, y]])
+            const line = newLineElem([[0, y], [canvasContainer.width, y]])
             canvasContainer.canvas.addElement(line)
         }
 
@@ -162,6 +155,7 @@ const newRowRect = (x: number, y: number) => {
         top: y,
         width: canvasContainer!.width,
         height: rowHeight,
+        fill: colorScheme.value === 'light' ? '#ccc4' : '#4444',
     })
 }
 
