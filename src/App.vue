@@ -7,8 +7,8 @@ import Demo2 from './Demo2.vue';
 </script>
 
 <template>
-  <!-- <Demo/> -->
-  <Demo2 />
+  <Demo/>
+  <!-- <Demo2 /> -->
 </template>
 
 <style  > 

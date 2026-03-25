@@ -334,6 +334,7 @@ export class Renderer2D implements Renderer {
       strokeWidth = 0,
       textAlign = 'left',
       textBaseline = 'top',
+      verticalAlign = 'top',
       maxWidth,
       maxLines
     } = element;
@@ -384,9 +385,16 @@ export class Renderer2D implements Renderer {
 
     const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
     const actualLineHeight = finalLineHeight || (finalFontSize || 14) * 1.2;
+    const totalTextHeight = processedMeasurements.length * actualLineHeight;
 
     let x = left;
     let y = top;
+
+    if (verticalAlign === 'middle' && element.height) {
+      y = top + (element.height - totalTextHeight) / 2;
+    } else if (verticalAlign === 'bottom' && element.height) {
+      y = top + element.height - totalTextHeight;
+    }
 
     if (textAlign === 'center') {
       x = left + (maxWidth || this._width - left) / 2;

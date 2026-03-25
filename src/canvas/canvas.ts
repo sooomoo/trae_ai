@@ -630,6 +630,8 @@ export namespace Elements {
     id?: string;
     left: number;
     top: number;
+    width?: number;
+    height?: number;
     text: string;
     font?: string;
     fontSize?: number;
@@ -645,6 +647,7 @@ export namespace Elements {
     opacity?: number;
     textAlign?: 'left' | 'center' | 'right';
     textBaseline?: 'top' | 'middle' | 'bottom';
+    verticalAlign?: 'top' | 'middle' | 'bottom';
     maxWidth?: number;
     lineHeight?: number;
     maxLines?: number;
@@ -673,9 +676,12 @@ export namespace Elements {
       opacity: options.opacity,
       textAlign: options.textAlign,
       textBaseline: options.textBaseline,
+      verticalAlign: options.verticalAlign,
       maxWidth: options.maxWidth,
       lineHeight: options.lineHeight,
       maxLines: options.maxLines,
+      width: options.width,
+      height: options.height,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,

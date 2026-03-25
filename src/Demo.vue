@@ -179,6 +179,86 @@ function createBasicDemo() {
   });
   canvas.addElement(overlineText);
 
+  // Vertical align demo
+  const vaTitle = Elements.createText({
+    left: 900,
+    top: 50,
+    text: 'Vertical Align Demo',
+    fill: '#2c3e50',
+    fontSize: 18,
+    verticalAlign: 'top'
+  });
+  canvas.addElement(vaTitle);
+  const vaTop = Elements.createRect({
+    left: 900,
+    top: 80,
+    width: 120,
+    height: 60,
+    fill: '#e74c3c',
+    stroke: '#c0392b',
+    strokeWidth: 1
+  });
+  canvas.addElement(vaTop);
+  const vaTopText = Elements.createText({
+    left: 900,
+    top: 80,
+    text: 'Top',
+    fill: '#f00',
+    fontSize: 14,
+    width: 120,
+    height: 60,
+    verticalAlign: 'top',
+    textAlign: 'center'
+  });
+  canvas.addElement(vaTopText);
+
+
+  const vaMiddle = Elements.createRect({
+    left: 900,
+    top: 150,
+    width: 120,
+    height: 60,
+    fill: '#3498db',
+    stroke: '#2980b9',
+    strokeWidth: 1
+  });
+  canvas.addElement(vaMiddle);
+  const vaMiddleText = Elements.createText({
+    left: 900,
+    top: 150,
+    text: 'Middle',
+    fill: '#f00',
+    fontSize: 14,
+    width: 120,
+    height: 60,
+    verticalAlign: 'middle',
+    textAlign: 'center'
+  });
+  canvas.addElement(vaMiddleText);
+ 
+  const vaBottom = Elements.createRect({
+    left: 900,
+    top: 220,
+    width: 120,
+    height: 60,
+    fill: '#2ecc71',
+    stroke: '#27ae60',
+    strokeWidth: 1
+  });
+  canvas.addElement(vaBottom); 
+  const vaBottomText = Elements.createText({
+    left: 900,
+    top: 220,
+    text: 'Bottom',
+    fill: '#f00',
+    fontSize: 14,
+    width: 120,
+    height: 60,
+    verticalAlign: 'bottom',
+    textAlign: 'center'
+  });
+  canvas.addElement(vaBottomText);
+
   // Create line element
   const line = Elements.createLine({
     left: 0,
@@ -1165,8 +1245,8 @@ h1 {
 }
 
 .canvas-container {
-  width: 1100px;
-  height: 900px;
+  width: 100%;
+  height: 1000px;
 }
 
 .fps-display {

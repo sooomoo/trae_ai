@@ -75,6 +75,7 @@ export interface TextElement extends Element {
   textDecorationWidth?: number;
   textAlign?: 'left' | 'center' | 'right';
   textBaseline?: 'top' | 'middle' | 'bottom';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
   maxWidth?: number;
   lineHeight?: number;
   maxLines?: number;
