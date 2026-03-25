@@ -1,5 +1,13 @@
 import type { Element } from './canvas.share';
 
+
+/**
+ * Snap a value to physical pixels for crisp rendering
+ * @param size The size value to snap
+ */
+export function pixelSnap(size: number, dpr: number): number {
+  return Math.round(size * dpr) / dpr;
+}
 /**
  * Renderer interface for canvas rendering
  * All renderers must implement these methods
@@ -17,12 +25,6 @@ export interface Renderer {
    * @param font New font to use
    */
   changeDefaultFont(font: string): void;
-
-  /**
-   * Snap a value to physical pixels for crisp rendering
-   * @param size The size value to snap
-   */
-  pixelSnap(size: number): number;
 
   /**
    * Clear the canvas

@@ -55,10 +55,10 @@ export class Renderer2D implements Renderer {
     console.log('2D Renderer initialized with dpr:', options);
 
     this.ctx.textBaseline = 'top';
-
-    this.resize(options.width, options.height, options.dpr);
     this.ctx.font = this.defaultFont;
     this.ellipsisWidth = this.ctx.measureText('...').width;
+
+    this.resize(options.width, options.height, options.dpr);
 
     return Promise.resolve();
   }
@@ -105,10 +105,10 @@ export class Renderer2D implements Renderer {
     const dprChanged = this.dpr !== dpr;
 
     this.dpr = dpr;
-    this._width = this.pixelSnap(width);
-    this._height = this.pixelSnap(height);
+    this._width = Math.floor(width * dpr) / dpr; // 此处向下取整，确保像素整数
+    this._height = Math.floor(height * dpr) / dpr; // 此处向下取整，确保像素整数 
     this.canvas.width = this._width * dpr;
-    this.canvas.height = this._height * dpr;
+    this.canvas.height = this._height * dpr; 
     if (dprChanged) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.clearCaches();

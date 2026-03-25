@@ -13,7 +13,7 @@ import {
   type ClipWithRef
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import type { Renderer, RendererInitOptions } from './canvas.render';
+import { pixelSnap, type Renderer, type RendererInitOptions } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 
@@ -413,13 +413,14 @@ export class Canvas {
   }
 
   resize(width: number, height: number): void {
-    if (!this.initialized) return;
-    this.width = width;
-    this.height = height;
+    if (!this.initialized || !this.renderer) return;
+    const dpr = window.devicePixelRatio;
+    this.width = Math.floor(width * dpr) / dpr; // 此处向下取整，确保像素整数
+    this.height = Math.floor(height * dpr) / dpr; // 此处向下取整，确保像素整数
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    this.renderer?.resize(this.width, this.height, window.devicePixelRatio);
+    this.renderer?.resize(this.width, this.height, dpr);
 
     // this.needsLayout = true;
     // this.updateLayoutAndRenderables();
