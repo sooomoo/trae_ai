@@ -57,8 +57,8 @@ export class Canvas {
     this.boundClickHandler = this.handleClick.bind(this);
     this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
 
-    this.width = Math.floor(width);
-    this.height = Math.floor(height);
+    this.width = width;
+    this.height = height;
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
@@ -248,11 +248,6 @@ export class Canvas {
       let absoluteLeft = parentLeft + (element.left || 0);
       let absoluteTop = parentTop + (element.top || 0);
 
-      if (!element.isAnimating) {
-        absoluteLeft = Math.round(absoluteLeft);
-        absoluteTop = Math.round(absoluteTop);
-      }
-
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
 
@@ -419,10 +414,6 @@ export class Canvas {
 
   resize(width: number, height: number): void {
     if (!this.initialized) return;
-    width = Math.ceil(width);
-    height = Math.ceil(height);
-    if ((width & 1) === 1) width--;
-    if ((height & 1) === 1) height--;
     this.width = width;
     this.height = height;
     this.canvas.style.width = `${this.width}px`;
@@ -636,6 +627,8 @@ export namespace Elements {
     top: number;
     text: string;
     font?: string;
+    fontSize?: number;
+    fontFamily?: string;
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
@@ -657,6 +650,8 @@ export namespace Elements {
       top: options.top,
       text: options.text,
       font: options.font,
+      fontSize: options.fontSize,
+      fontFamily: options.fontFamily,
       fill: options.fill,
       stroke: options.stroke,
       strokeWidth: options.strokeWidth,

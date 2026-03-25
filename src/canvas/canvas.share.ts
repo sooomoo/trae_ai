@@ -66,6 +66,8 @@ export interface TextElement extends Element {
   type: ElementType.TEXT;
   text: string;
   font?: string;
+  fontSize?: number;
+  fontFamily?: string;
   textAlign?: 'left' | 'center' | 'right';
   textBaseline?: 'top' | 'middle' | 'bottom';
   maxWidth?: number;

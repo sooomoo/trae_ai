@@ -78,7 +78,7 @@ const drawVisibleRows = () => {
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
         const item = props.data[i]
         if (!item) continue
-        const y = Math.round((i * rowHeight) - scrollTop.value)
+        const y = ((i * rowHeight) - scrollTop.value)
 
         // 更新 rect
         if (i % 2 == 0) {
@@ -97,7 +97,7 @@ const drawVisibleRows = () => {
         let x = -scrollLeft.value + orderColumnWidth.value
         for (let j = 0; j < props.columns.length; j++) {
             const column = props.columns[j]!;
-            const cellWidth = Math.floor(column.width || 150)
+            const cellWidth = column.width || 150
             const cellRight = x + cellWidth
             if (cellRight < -10 || x > canvasContainer.width + 10) {
                 x += cellWidth
@@ -116,7 +116,7 @@ const drawVisibleRows = () => {
     let x = -scrollLeft.value + orderColumnWidth.value
     for (let j = 0; j < props.columns.length; j++) {
         const column = props.columns[j]!;
-        const cellWidth = Math.floor(column.width || 150)
+        const cellWidth = column.width || 150
         const cellRight = x + cellWidth
         if (cellRight < -10 || x > canvasContainer.width + 10) {
             x += cellWidth
@@ -138,7 +138,7 @@ const drawVisibleRows = () => {
     })
     canvasContainer.canvas.addElement(orderBack)
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
-        const y = Math.floor((i * rowHeight) - scrollTop.value)
+        const y = (i * rowHeight) - scrollTop.value
 
         // 横向线
         if (i > firstVisibleRow) {
@@ -177,8 +177,8 @@ const newLineElem = (pts: [number, number][]) => {
 
 const newTextElem = (x: number, y: number, text: string) => {
     return Elements.createText({
-        left: Math.round(x),
-        top: Math.round(y + rowHeight / 2),
+        left: (x),
+        top: (y + rowHeight / 2),
         text: text,
         fill: colorScheme.value === 'light' ? '#101010' : '#f8f8f8',
         textAlign: 'center',

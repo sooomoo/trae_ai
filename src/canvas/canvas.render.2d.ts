@@ -313,20 +313,64 @@ export class Renderer2D implements Renderer {
 
     let left = (element as any).__renderX ?? element.left ?? 0;
     let top = (element as any).__renderY ?? element.top ?? 0;
+ 
+    const { text = '', font= this.defaultFont, fontSize, fontFamily, fill, stroke, strokeWidth = 1, textAlign = 'left', textBaseline = 'top', maxWidth, maxLines } = element;
 
-    if (!isAnimating) {
-      left = this.pixelSnap(left);
-      top = this.pixelSnap(top);
+    let resolvedFontSize: number | undefined;
+    let resolvedFontFamily: string | undefined;
+    let resolvedLineHeight = element.lineHeight;
+
+    if (font) {
+      const fontParts = font.split(' ');
+      let parsedFontSize: number | undefined;
+      let parsedFontFamily = '';
+
+      for (let i = 0; i < fontParts.length; i++) {
+        const part = fontParts[i]!;
+        if (part.endsWith('px')) {
+          parsedFontSize = parseFloat(part);
+          parsedFontFamily = fontParts.slice(i + 1).join(' ');
+          break;
+        }
+      }
+
+      resolvedFontSize = parsedFontSize;
+      resolvedFontFamily = parsedFontFamily || fontFamily;
+
+      if (!isAnimating && resolvedFontSize) {
+        resolvedFontSize = this.pixelSnap(resolvedFontSize);
+        this.ctx.font = `${resolvedFontSize}px ${resolvedFontFamily}`;
+      } else {
+        this.ctx.font = font;
+      }
+    } else {
+      resolvedFontSize = fontSize;
+      resolvedFontFamily = fontFamily;
+
+      if (resolvedFontSize && !isAnimating) {
+        resolvedFontSize = this.pixelSnap(resolvedFontSize);
+      }
+
+      if (resolvedFontSize && resolvedFontFamily) {
+        this.ctx.font = `${resolvedFontSize}px ${resolvedFontFamily}`;
+      } else if (resolvedFontSize) {
+        this.ctx.font = `${resolvedFontSize}px ${this.defaultFont.split('px')[1] || 'sans-serif'}`;
+      } else {
+        this.ctx.font = this.defaultFont;
+      }
     }
 
-    const { text = '', font, fill, stroke, strokeWidth = 1, textAlign = 'left', textBaseline = 'top', maxWidth, lineHeight, maxLines } = element;
- 
-    this.ctx.font = font || this.defaultFont;
+    if (resolvedLineHeight && !isAnimating) {
+      resolvedLineHeight = this.pixelSnap(resolvedLineHeight);
+    }
+    if (!resolvedFontSize) resolvedFontSize = 14;
+
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
     const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
-    const actualLineHeight = lineHeight || parseInt(this.ctx.font) * 1.2;
+    const actualLineHeight = resolvedLineHeight || resolvedFontSize * 1.2;
+    console.log('resolve font', this.ctx.font, resolvedLineHeight, actualLineHeight);
 
     let x = left;
     let y = top;

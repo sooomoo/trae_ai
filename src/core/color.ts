@@ -85,11 +85,11 @@ export function parseColor(color: string): RGB | RGBA | HSL | null {
 
 export function rgbToString(color: RGB | RGBA | HSL): string {
   if ('a' in color && color.a < 1) {
-    return `rgba(${Math.round(color.r)}, ${Math.round(color.g)}, ${Math.round(color.b)}, ${color.a.toFixed(2)})`;
+    return `rgba(${Math.floor(color.r)}, ${Math.floor(color.g)}, ${Math.floor(color.b)}, ${color.a.toFixed(2)})`;
   } else if (isHSL(color)) {
-    return `hsl(${Math.round(color.h)}, ${Math.round(color.s)}, ${Math.round(color.l)})`;
+    return `hsl(${Math.floor(color.h)}, ${Math.floor(color.s)}, ${Math.floor(color.l)})`;
   }
-  const toHex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+  const toHex = (n: number) => Math.floor(n).toString(16).padStart(2, '0');
   return `#${toHex(color.r)}${toHex(color.g)}${toHex(color.b)}`;
 }
 
