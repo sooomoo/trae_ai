@@ -108,11 +108,11 @@ export class Renderer2D implements Renderer {
     this._width = Math.floor(width * dpr) / dpr; // 此处向下取整，确保像素整数
     this._height = Math.floor(height * dpr) / dpr; // 此处向下取整，确保像素整数 
     this.canvas.width = this._width * dpr;
-    this.canvas.height = this._height * dpr; 
+    this.canvas.height = this._height * dpr;
     if (dprChanged) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.clearCaches();
-    } 
+    }
     this.render(this._lastRenderElements); // 此时需要绘制一下，防止闪烁
   }
 
@@ -274,7 +274,7 @@ export class Renderer2D implements Renderer {
     const { borderRadius, fill, stroke, strokeWidth = 0 } = element;
 
     if (!fill && !stroke) return;
- 
+
     if (borderRadius && (fill || stroke)) {
       this.ctx.beginPath();
       this.ctx.roundRect(left, top, width, height, borderRadius);
@@ -313,64 +313,73 @@ export class Renderer2D implements Renderer {
 
     let left = (element as any).__renderX ?? element.left ?? 0;
     let top = (element as any).__renderY ?? element.top ?? 0;
- 
-    const { text = '', font= this.defaultFont, fontSize, fontFamily, fill, stroke, strokeWidth = 1, textAlign = 'left', textBaseline = 'top', maxWidth, maxLines } = element;
 
-    let resolvedFontSize: number | undefined;
-    let resolvedFontFamily: string | undefined;
-    let resolvedLineHeight = element.lineHeight;
+    const {
+      text = '',
+      font = this.defaultFont,
+      fontSize: userFontSize,
+      fontFamily: userFontFamily,
+      fontWeight: userFontWeight,
+      fontStyle: userFontStyle,
+      textDecoration,
+      textDecorationColor,
+      textDecorationWidth,
+      fill,
+      stroke,
+      strokeWidth = 1,
+      textAlign = 'left',
+      textBaseline = 'top',
+      maxWidth,
+      maxLines
+    } = element;
 
-    if (font) {
-      const fontParts = font.split(' ');
-      let parsedFontSize: number | undefined;
-      let parsedFontFamily = '';
+    let parsedFontSize: number | undefined;
+    let parsedFontFamily = '';
+    let parsedFontWeight = '';
+    let parsedFontStyle = '';
 
-      for (let i = 0; i < fontParts.length; i++) {
-        const part = fontParts[i]!;
-        if (part.endsWith('px')) {
-          parsedFontSize = parseFloat(part);
-          parsedFontFamily = fontParts.slice(i + 1).join(' ');
-          break;
+    const fontParts = font.split(' ');
+    for (let i = 0; i < fontParts.length; i++) {
+      const part = fontParts[i]!;
+      if (part.endsWith('px')) {
+        parsedFontSize = parseFloat(part);
+        parsedFontFamily = fontParts.slice(i + 1).join(' ');
+        const beforeParts = fontParts.slice(0, i);
+        for (const bp of beforeParts) {
+          if (bp === 'italic' || bp === 'oblique') {
+            parsedFontStyle = bp;
+          } else if (!isNaN(Number(bp)) || bp === 'bold' || bp === 'lighter' || bp === 'bolder' || bp === 'normal') {
+            parsedFontWeight = bp;
+          }
         }
-      }
-
-      resolvedFontSize = parsedFontSize;
-      resolvedFontFamily = parsedFontFamily || fontFamily;
-
-      if (!isAnimating && resolvedFontSize) {
-        resolvedFontSize = this.pixelSnap(resolvedFontSize);
-        this.ctx.font = `${resolvedFontSize}px ${resolvedFontFamily}`;
-      } else {
-        this.ctx.font = font;
-      }
-    } else {
-      resolvedFontSize = fontSize;
-      resolvedFontFamily = fontFamily;
-
-      if (resolvedFontSize && !isAnimating) {
-        resolvedFontSize = this.pixelSnap(resolvedFontSize);
-      }
-
-      if (resolvedFontSize && resolvedFontFamily) {
-        this.ctx.font = `${resolvedFontSize}px ${resolvedFontFamily}`;
-      } else if (resolvedFontSize) {
-        this.ctx.font = `${resolvedFontSize}px ${this.defaultFont.split('px')[1] || 'sans-serif'}`;
-      } else {
-        this.ctx.font = this.defaultFont;
+        break;
       }
     }
 
-    if (resolvedLineHeight && !isAnimating) {
-      resolvedLineHeight = this.pixelSnap(resolvedLineHeight);
+    const resolvedFontSize = userFontSize ?? parsedFontSize;
+    const resolvedFontFamily = userFontFamily || parsedFontFamily || this.defaultFont.split('px')[1] || 'sans-serif';
+    const resolvedFontWeight = userFontWeight ?? parsedFontWeight;
+    let resolvedFontStyle = userFontStyle ?? parsedFontStyle;
+    const resolvedLineHeight = element.lineHeight;
+
+    let finalFontSize = resolvedFontSize;
+    if (!isAnimating && finalFontSize) {
+      finalFontSize = this.pixelSnap(finalFontSize);
     }
-    if (!resolvedFontSize) resolvedFontSize = 14;
+
+    let finalLineHeight = resolvedLineHeight;
+    if (!isAnimating && finalLineHeight) {
+      finalLineHeight = this.pixelSnap(finalLineHeight);
+    }
+
+    this.buildFont(finalFontSize, resolvedFontFamily, resolvedFontWeight);
 
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
     const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
-    const actualLineHeight = resolvedLineHeight || resolvedFontSize * 1.2;
- 
+    const actualLineHeight = finalLineHeight || (finalFontSize || 14) * 1.2;
+
     let x = left;
     let y = top;
 
@@ -383,8 +392,18 @@ export class Renderer2D implements Renderer {
     let lineX = isAnimating ? x : this.pixelSnap(x);
     let lineY = y;
 
+    const decorationColor = textDecorationColor || fill || '#000000';
+    const decorationWidth = textDecorationWidth ?? strokeWidth;
+
+    if (resolvedFontStyle === 'italic') {
+      this.ctx.translate(this.pixelSnap(0.25 * y + 2.5), 0);
+      this.ctx.transform(1, 0, -0.25, 1, 0, 0);
+    }
+
     for (let i = 0; i < processedMeasurements.length; i++) {
-      const line = processedMeasurements[i]?.text || '';
+      const measurement = processedMeasurements[i]!;
+      const line = measurement.text || '';
+      const lineWidth = measurement.width;
 
       lineY = y + i * actualLineHeight;
       if (!isAnimating) {
@@ -393,7 +412,7 @@ export class Renderer2D implements Renderer {
 
       if (stroke) {
         this.ctx.strokeStyle = stroke;
-        this.ctx.lineWidth = strokeWidth;
+        this.ctx.lineWidth = this.pixelSnap(strokeWidth);
         this.ctx.strokeText(line, lineX, lineY);
       }
 
@@ -401,7 +420,69 @@ export class Renderer2D implements Renderer {
         this.ctx.fillStyle = fill;
         this.ctx.fillText(line, lineX, lineY);
       }
+
+
+      if (textDecoration && textDecoration !== 'none') {
+        this.renderTextDecoration(lineX, lineY, measurement, finalFontSize || 14, textDecoration, decorationColor, decorationWidth, isAnimating);
+      }
     }
+  }
+
+  /**
+   * Build font string and set to context
+   */
+  private buildFont(fontSize: number | undefined, fontFamily: string | undefined, fontWeight?: number | string): void {
+    const size = fontSize ? `${fontSize}px` : '14px';
+    const family = fontFamily || this.defaultFont.split('px')[1] || 'sans-serif';
+    const weight = fontWeight ? `${fontWeight}` : '';
+
+    const parts = [weight, size, family].filter(p => p);
+    this.ctx!.font = parts.join(' ');
+  }
+
+  /**
+   * Render text decoration (underline, overline, line-through)
+   */
+  private renderTextDecoration(
+    x: number,
+    y: number,
+    measurement: TextMeasurement,
+    fontSize: number,
+    decoration: string,
+    color: string,
+    thickness: number,
+    isAnimating: boolean
+  ): void {
+    this.ctx!.save();
+    this.ctx!.strokeStyle = color;
+    this.ctx!.lineWidth = this.pixelSnap(thickness);
+
+    const actualWidth = measurement.width;
+    let textHeight = measurement.metrics.actualBoundingBoxDescent + measurement.metrics.actualBoundingBoxAscent;
+
+    if (decoration === 'underline' || decoration === 'overline' || decoration === 'line-through') {
+      let decorationY: number;
+
+      if (decoration === 'underline') {
+        decorationY = y + textHeight * 1.1;
+      } else if (decoration === 'line-through') {
+        decorationY = y + textHeight * 0.5;
+      } else {
+        decorationY = y - textHeight * 0.1;
+      }
+
+      this.ctx!.beginPath();
+      if (isAnimating) {
+        this.ctx!.moveTo(x, decorationY);
+        this.ctx!.lineTo(x + actualWidth, decorationY);
+      } else {
+        this.ctx!.moveTo(this.pixelSnap(x), this.pixelSnap(decorationY));
+        this.ctx!.lineTo(this.pixelSnap(x + actualWidth), this.pixelSnap(decorationY));
+      }
+      this.ctx!.stroke();
+    }
+
+    this.ctx!.restore();
   }
 
   /**
@@ -530,7 +611,7 @@ export class Renderer2D implements Renderer {
     }
 
     const { commands, fill, stroke, strokeWidth = 1, closed = false } = element;
- 
+
     this.ctx.beginPath();
     this.ctx.translate(left, top);
     const p = new Path2D();

@@ -630,6 +630,11 @@ export namespace Elements {
     font?: string;
     fontSize?: number;
     fontFamily?: string;
+    fontWeight?: number | string;
+    fontStyle?: 'normal' | 'italic' | 'oblique';
+    textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
+    textDecorationColor?: string;
+    textDecorationWidth?: number;
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
@@ -653,6 +658,11 @@ export namespace Elements {
       font: options.font,
       fontSize: options.fontSize,
       fontFamily: options.fontFamily,
+      fontWeight: options.fontWeight,
+      fontStyle: options.fontStyle,
+      textDecoration: options.textDecoration,
+      textDecorationColor: options.textDecorationColor,
+      textDecorationWidth: options.textDecorationWidth,
       fill: options.fill,
       stroke: options.stroke,
       strokeWidth: options.strokeWidth,

@@ -102,6 +102,83 @@ function createBasicDemo() {
   });
   canvas.addElement(text2);
 
+  // Text with fontWeight, fontStyle and textDecoration demo
+  const fontStyleTitle = Elements.createText({
+    left: 826,
+    top: 230,
+    text: 'Font Styles Demo',
+    fill: '#2c3e50',
+    fontSize: 18
+  });
+  canvas.addElement(fontStyleTitle);
+
+  const boldText = Elements.createText({
+    left: 826,
+    top: 260,
+    text: 'Bold Text - 粗体文字',
+    fill: '#000000',
+    fontSize: 16, 
+    fontWeight: 'bold'
+  });
+  canvas.addElement(boldText);
+
+  const italicText = Elements.createText({
+    left: 826,
+    top: 285,
+    text: 'Italic Text - 斜体文字',
+    fill: '#000000',
+    fontSize: 16,
+    fontStyle: 'italic'
+  });
+  canvas.addElement(italicText);
+
+  const boldItalicText = Elements.createText({
+    left: 826,
+    top: 310,
+    text: 'Bold Italic Text - 粗斜体',
+    fill: '#000000',
+    fontSize: 16,
+    fontWeight: 'bold',
+    fontStyle: 'italic'
+  });
+  canvas.addElement(boldItalicText);
+
+  const underlineText = Elements.createText({
+    left: 826,
+    top: 335,
+    text: 'Underline Text - 下划线',
+    fill: '#000000',
+    fontSize: 16,
+    textDecoration: 'underline',
+    textDecorationColor: '#e74c3c',
+    textDecorationWidth: 1
+  });
+  canvas.addElement(underlineText);
+
+  const lineThroughText = Elements.createText({
+    left: 826,
+    top: 360,
+    text: 'Line-through Text - 删除线',
+    fill: '#000000',
+    fontSize: 16, 
+    textDecoration: 'line-through',
+    textDecorationColor: '#e74c3c',
+    textDecorationWidth: 1
+  });
+  canvas.addElement(lineThroughText);
+
+  const overlineText = Elements.createText({
+    left: 826,
+    top: 385,
+    text: 'Overline Text - 上划线',
+    fill: '#000000',
+    fontSize: 16, 
+    textDecoration: 'overline',
+    textDecorationColor: '#e74c3c',
+    textDecorationWidth: 1
+  });
+  canvas.addElement(overlineText);
+
   // Create line element
   const line = Elements.createLine({
     left: 0,
@@ -1077,9 +1154,9 @@ function stopNineSliceStressTest() {
   </div>
 </template>
 
-<style scoped> 
+<style scoped>
 .demo {
-    position: relative;
+  position: relative;
 }
 
 h1 {

@@ -68,6 +68,11 @@ export interface TextElement extends Element {
   font?: string;
   fontSize?: number;
   fontFamily?: string;
+  fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic' | 'oblique';
+  textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
+  textDecorationColor?: string;
+  textDecorationWidth?: number;
   textAlign?: 'left' | 'center' | 'right';
   textBaseline?: 'top' | 'middle' | 'bottom';
   maxWidth?: number;
