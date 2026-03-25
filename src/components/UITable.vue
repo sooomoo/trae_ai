@@ -18,18 +18,15 @@ const props = defineProps<{
     data: T[];
 }>()
 
-const totalHeight = computed(() => {
-    return props.data.length * rowHeight
-})
-
+const bodyRef = ref<HTMLDivElement | null>(null)
+const scrollviewRef = ref<HTMLDivElement | null>(null)
+const totalHeight = computed(() => props.data.length * rowHeight) 
 const rowHeight = 32
 const buffer = 2
 const visibleRowCount = ref(0)
 const startIndex = ref(0)
 let isRendering = false
 
-const bodyRef = ref<HTMLDivElement | null>(null)
-const scrollviewRef = ref<HTMLDivElement | null>(null)
 
 let canvasContainer: CanvasContainer | null = null
 
@@ -198,26 +195,10 @@ const updateOrderColumnWidth = () => {
     console.log('orderMaxWidth', orderMaxWidth)
     orderColumnWidth.value = orderMaxWidth + 16
 }
-const resizeCanvas = async () => {
-    if (!bodyRef.value) return
-
-    updateOrderColumnWidth()
-    if (!canvasContainer) {
-        canvasContainer = new CanvasContainer(bodyRef.value!)
-        canvasContainer.onSizeChange = (width, height) => {
-            visibleRowCount.value = Math.floor(height / rowHeight) + buffer * 2
-            drawVisibleRows()
-        }
-    }
-    visibleRowCount.value = Math.floor(canvasContainer!.height / rowHeight) + buffer * 2
-
-
-    drawVisibleRows()
-}
 
 watch(() => props.data, () => {
     updateOrderColumnWidth()
-    resizeCanvas()
+    drawVisibleRows()
 })
 
 watch(colorScheme, () => drawVisibleRows())
@@ -225,13 +206,26 @@ watch(colorScheme, () => drawVisibleRows())
 let scroller: ScrollDispatcher | null = null
 
 onMounted(() => {
-    resizeCanvas()
-    scroller = new ScrollDispatcher(bodyRef.value!, scrollviewRef.value!)
+    if (!bodyRef.value) return
+
+    scroller = new ScrollDispatcher(bodyRef.value, scrollviewRef.value!)
+    if (!canvasContainer) {
+        canvasContainer = new CanvasContainer(bodyRef.value!)
+        canvasContainer.onSizeChange = (_width, height) => {
+            visibleRowCount.value = Math.floor(height / rowHeight) + buffer * 2
+            drawVisibleRows()
+        }
+    }
+    updateOrderColumnWidth()
+    visibleRowCount.value = Math.floor(canvasContainer!.height / rowHeight) + buffer * 2
+    drawVisibleRows()
 })
 
 onUnmounted(() => {
     scroller?.stop()
     scroller = null
+    canvasContainer?.destroy()
+    canvasContainer = null
 })
 </script>
 <template>
@@ -249,24 +243,24 @@ onUnmounted(() => {
             <div :style="{ height: totalHeight + 'px', width: columnsWidth + 'px' }"></div>
         </div>
         <div class="ui-table-body" ref="bodyRef"> </div>
-        <!-- <div class="table-stats">
-      <div class="stat-item">
-        <span class="stat-label">总数据量:</span>
-        <span class="stat-value">{{ data.length.toLocaleString() }}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">可见行:</span>
-        <span class="stat-value">{{ visibleRowCount }}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">起始行:</span>
-        <span class="stat-value">{{ startIndex + 1 }}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">结束行:</span>
-        <span class="stat-value">{{ Math.min(startIndex + visibleRowCount, data.length) }}</span>
-      </div>
-    </div> -->
+        <div class="table-stats">
+            <div class="stat-item">
+                <span class="stat-label">总数据量:</span>
+                <span class="stat-value">{{ data.length.toLocaleString() }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">可见行:</span>
+                <span class="stat-value">{{ visibleRowCount }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">起始行:</span>
+                <span class="stat-value">{{ startIndex + 1 }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">结束行:</span>
+                <span class="stat-value">{{ Math.min(startIndex + visibleRowCount, data.length) }}</span>
+            </div>
+        </div>
     </div>
 </template>
 

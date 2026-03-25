@@ -86,7 +86,7 @@ export class CanvasContainer {
 
   destroy(): void {
     if (this._canvas) {
-      this._canvas.destroy();
+      this._canvas.fullDestroy();
     }
 
     if (this.resizeObserver) {

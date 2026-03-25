@@ -88,7 +88,6 @@ onMounted(async () => {
 .demo2 {
     width: 100%;
     height: 100%;
-    color: #333;
 }
 
 .panel {
