@@ -396,10 +396,11 @@ export class Renderer2D implements Renderer {
       y = top + element.height - totalTextHeight;
     }
 
+    const effectiveWidth = element.width || maxWidth || this._width - left;
     if (textAlign === 'center') {
-      x = left + (maxWidth || this._width - left) / 2;
+      x = left + effectiveWidth / 2;
     } else if (textAlign === 'right') {
-      x = left + (maxWidth || this._width - left);
+      x = left + effectiveWidth;
     }
 
     let lineX = isAnimating ? x : this.pixelSnap(x);
