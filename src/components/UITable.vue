@@ -61,11 +61,11 @@ const drawVisibleRows = () => {
     const group = Elements.createRect({
         left: 0,
         top: 0,
-        width:  canvasContainer.width,
+        width: canvasContainer.width,
         height: canvasContainer.height,
         layout: LayoutType.RELATIVE,
         layoutOptions: Layout.relative(),
-        clip:{
+        clip: {
             type: 'rect',
             x: orderColumnWidth.value,
             y: 0,
@@ -81,7 +81,7 @@ const drawVisibleRows = () => {
         const y = ((i * rowHeight) - scrollTop.value)
         // 更新 rect
         if (i % 2 == 0) {
-            const rect = newRowRect(0, y) 
+            const rect = newRowRect(0, y)
             canvasContainer.canvas.addElement(rect, group.id)
         }
 
@@ -108,10 +108,11 @@ const drawVisibleRows = () => {
     }
     let x = -scrollLeft.value + orderColumnWidth.value
     for (let j = 0; j < props.columns.length; j++) {
+
         const column = props.columns[j]!;
         const cellWidth = column.width || 150
         const cellRight = x + cellWidth
-        if (cellRight < -10 || x > canvasContainer.width + 10) {
+        if (j == 0 || cellRight < -10 || x > canvasContainer.width + 10) {
             x += cellWidth
             continue
         }
@@ -123,13 +124,16 @@ const drawVisibleRows = () => {
         x += cellWidth
     }
 
-
     const orderBack = Elements.createRect({
         left: 0, top: 0,
         width: orderColumnWidth.value, height: canvasContainer.height,
         fill: colorScheme.value === 'light' ? '#ccc4' : '#4444',
     })
     canvasContainer.canvas.addElement(orderBack)
+    // 纵向线
+    const line = newLineElem([[orderColumnWidth.value, 0],
+    [orderColumnWidth.value, canvasContainer.height]])
+    canvasContainer.canvas.addElement(line)
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
         const y = (i * rowHeight) - scrollTop.value
 
@@ -171,12 +175,13 @@ const newLineElem = (pts: [number, number][]) => {
 
 const newTextElem = (x: number, y: number, text: string) => {
     return Elements.createText({
-        left: (x),
-        top: (y + rowHeight / 2),
+        left: x,
+        top: y,
         text: text,
         fill: colorScheme.value === 'light' ? '#101010' : '#f8f8f8',
         textAlign: 'center',
-        textBaseline: 'middle',
+        verticalAlign: 'middle',
+        height: rowHeight,
         maxLines: 1,
         maxWidth: 200,
     });
@@ -192,13 +197,13 @@ const updateOrderColumnWidth = () => {
     const orderMaxWidth = ctx.measureText(orderMaxText).width
     console.log('orderMaxWidth', orderMaxWidth)
     orderColumnWidth.value = orderMaxWidth + 16
-} 
+}
 const resizeCanvas = async () => {
     if (!bodyRef.value) return
 
-    updateOrderColumnWidth() 
+    updateOrderColumnWidth()
     if (!canvasContainer) {
-        canvasContainer = new CanvasContainer(bodyRef.value!) 
+        canvasContainer = new CanvasContainer(bodyRef.value!)
         canvasContainer.onSizeChange = (width, height) => {
             visibleRowCount.value = Math.floor(height / rowHeight) + buffer * 2
             drawVisibleRows()

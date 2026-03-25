@@ -384,7 +384,7 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = textBaseline;
 
     const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
-    const actualLineHeight = finalLineHeight || (finalFontSize || 14) * 1.2;
+    const actualLineHeight = finalLineHeight || (finalFontSize || 14) ;
     const totalTextHeight = processedMeasurements.length * actualLineHeight;
 
     let x = left;
