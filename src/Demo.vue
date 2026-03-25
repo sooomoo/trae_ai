@@ -205,6 +205,7 @@ function createBasicDemo() {
     text: 'Top',
     fill: '#000',
     fontSize: 14,
+    lineHeight: 14,
     width: 120,
     height: 60,
     verticalAlign: 'top',
@@ -229,6 +230,7 @@ function createBasicDemo() {
     text: 'Middle',
     fill: '#000',
     fontSize: 14,
+    lineHeight: 14,
     width: 120,
     height: 60,
     verticalAlign: 'middle',
@@ -252,6 +254,7 @@ function createBasicDemo() {
     text: 'Bottom',
     fill: '#000',
     fontSize: 14,
+    lineHeight: 14,
     width: 120,
     height: 60,
     verticalAlign: 'bottom',
@@ -1143,15 +1146,15 @@ function createNineSliceStressTest() {
         id: `nineSliceStress_${row}_${col}`,
         left,
         top,
-        src: '/vite.svg',
+        src: '/round_sm.svg',
         width: rectWidth,
         height: rectHeight,
-        // slice: {
-        //   left: 6,
-        //   top: 6,
-        //   right: 6,
-        //   bottom: 6
-        // }
+        slice: {
+          left: 6,
+          top: 6,
+          right: 6,
+          bottom: 6
+        }
       });
 
       canvas.addElement(nineSliceImage);
