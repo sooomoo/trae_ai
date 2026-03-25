@@ -105,10 +105,10 @@ export class Renderer2D implements Renderer {
     const dprChanged = this.dpr !== dpr;
 
     this.dpr = dpr;
-    this._width = width;
-    this._height = height;
-    this.canvas.width = width * dpr;
-    this.canvas.height = height * dpr;
+    this._width = this.pixelSnap(width);
+    this._height = this.pixelSnap(height);
+    this.canvas.width = this._width * dpr;
+    this.canvas.height = this._height * dpr;
     if (dprChanged) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.clearCaches();
@@ -370,8 +370,7 @@ export class Renderer2D implements Renderer {
 
     const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
     const actualLineHeight = resolvedLineHeight || resolvedFontSize * 1.2;
-    console.log('resolve font', this.ctx.font, resolvedLineHeight, actualLineHeight);
-
+ 
     let x = left;
     let y = top;
 
