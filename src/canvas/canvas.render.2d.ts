@@ -105,10 +105,14 @@ export class Renderer2D implements Renderer {
     const dprChanged = this.dpr !== dpr;
 
     this.dpr = dpr;
-    this._width = Math.floor(width * dpr) / dpr; // 此处向下取整，确保像素整数
-    this._height = Math.floor(height * dpr) / dpr; // 此处向下取整，确保像素整数 
-    this.canvas.width = this._width * dpr;
-    this.canvas.height = this._height * dpr;
+    this._width = Math.round(width * dpr) / dpr; // 此处向下取整，确保像素整数
+    this._height = Math.round(height * dpr) / dpr; // 此处向下取整，确保像素整数 
+    const canvasWidth = this._width * dpr;
+    const canvasHeight = this._height * dpr;
+    this.canvas.width = canvasWidth;
+    this.canvas.height = canvasHeight; 
+    console.log('2D Renderer resized to:', this._width, this._height, this.canvas.width, this.canvas.height, canvasWidth, canvasHeight);
+    
     if (dprChanged) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.clearCaches();
@@ -188,19 +192,19 @@ export class Renderer2D implements Renderer {
     switch (clip.type) {
       case 'rect':
         this.ctx.rect(
-          left + clip.x,
-          top + clip.y,
-          clip.width,
-          clip.height
+          this.pixelSnap(left + clip.x),
+          this.pixelSnap(top + clip.y),
+          this.pixelSnap(clip.width),
+          this.pixelSnap(clip.height)
         );
         break;
 
       case 'roundedRect':
         this.ctx.roundRect(
-          left + clip.x,
-          top + clip.y,
-          clip.width,
-          clip.height,
+          this.pixelSnap(left + clip.x),
+          this.pixelSnap(top + clip.y),
+          this.pixelSnap(clip.width),
+          this.pixelSnap(clip.height),
           clip.borderRadius
         );
         break;
@@ -210,35 +214,35 @@ export class Renderer2D implements Renderer {
         for (const cmd of clip.commands) {
           switch (cmd.type) {
             case 'moveTo':
-              p.moveTo(left + cmd.params[0], top + cmd.params[1]);
+              p.moveTo(this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]));
               break;
             case 'lineTo':
-              p.lineTo(left + cmd.params[0], top + cmd.params[1]);
+              p.lineTo(this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]));
               break;
             case 'quadraticCurveTo':
               p.quadraticCurveTo(
-                left + cmd.params[0], top + cmd.params[1],
-                left + cmd.params[2], top + cmd.params[3]
+                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
+                this.pixelSnap(left + cmd.params[2]), this.pixelSnap(top + cmd.params[3])
               );
               break;
             case 'bezierCurveTo':
               p.bezierCurveTo(
-                left + cmd.params[0], top + cmd.params[1],
-                left + cmd.params[2], top + cmd.params[3],
-                left + cmd.params[4], top + cmd.params[5]
+                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
+                this.pixelSnap(left + cmd.params[2]), this.pixelSnap(top + cmd.params[3]),
+                this.pixelSnap(left + cmd.params[4]), this.pixelSnap(top + cmd.params[5])
               );
               break;
             case 'arc':
               p.arc(
-                left + cmd.params[0], top + cmd.params[1],
-                cmd.params[2]!, cmd.params[3]!, cmd.params[4]!
+                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
+                this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!)
               );
               break;
             case 'arcTo':
               p.arcTo(
-                left + cmd.params[0], top + cmd.params[1],
-                left + cmd.params[2]!, top + cmd.params[3],
-                cmd.params[4]!
+                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
+                this.pixelSnap(left + cmd.params[2])!, this.pixelSnap(top + cmd.params[3]),
+                this.pixelSnap(cmd.params[4]!)
               );
               break;
           }
@@ -263,15 +267,16 @@ export class Renderer2D implements Renderer {
     let top = (element as any).__renderY ?? element.top ?? 0;
     let width = element.width ?? 0;
     let height = element.height ?? 0;
+    let { borderRadius, fill, stroke, strokeWidth = 0 } = element;
 
     if (!isAnimating) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
       width = this.pixelSnap(width);
       height = this.pixelSnap(height);
+      strokeWidth = this.pixelSnap(strokeWidth);
     }
 
-    const { borderRadius, fill, stroke, strokeWidth = 0 } = element;
 
     if (!fill && !stroke) return;
 
@@ -326,7 +331,7 @@ export class Renderer2D implements Renderer {
       textDecorationWidth,
       fill,
       stroke,
-      strokeWidth = 1,
+      strokeWidth = 0,
       textAlign = 'left',
       textBaseline = 'top',
       maxWidth,
@@ -347,7 +352,7 @@ export class Renderer2D implements Renderer {
         const beforeParts = fontParts.slice(0, i);
         for (const bp of beforeParts) {
           if (bp === 'italic' || bp === 'oblique') {
-            parsedFontStyle = bp;
+            parsedFontStyle = 'italic';
           } else if (!isNaN(Number(bp)) || bp === 'bold' || bp === 'lighter' || bp === 'bolder' || bp === 'normal') {
             parsedFontWeight = bp;
           }
@@ -402,8 +407,7 @@ export class Renderer2D implements Renderer {
 
     for (let i = 0; i < processedMeasurements.length; i++) {
       const measurement = processedMeasurements[i]!;
-      const line = measurement.text || '';
-      const lineWidth = measurement.width;
+      const line = measurement.text || ''; 
 
       lineY = y + i * actualLineHeight;
       if (!isAnimating) {
@@ -423,7 +427,7 @@ export class Renderer2D implements Renderer {
 
 
       if (textDecoration && textDecoration !== 'none') {
-        this.renderTextDecoration(lineX, lineY, measurement, finalFontSize || 14, textDecoration, decorationColor, decorationWidth, isAnimating);
+        this.renderTextDecoration(lineX, lineY, measurement, textDecoration, decorationColor, decorationWidth, isAnimating);
       }
     }
   }
@@ -447,7 +451,6 @@ export class Renderer2D implements Renderer {
     x: number,
     y: number,
     measurement: TextMeasurement,
-    fontSize: number,
     decoration: string,
     color: string,
     thickness: number,
@@ -570,16 +573,11 @@ export class Renderer2D implements Renderer {
 
     let left = (element as any).__renderX ?? element.left ?? 0;
     let top = (element as any).__renderY ?? element.top ?? 0;
-
-    if (!isAnimating) {
-      left = this.pixelSnap(left);
-      top = this.pixelSnap(top);
-    }
-
+ 
     const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
     this.ctx.strokeStyle = stroke;
-    this.ctx.lineWidth = strokeWidth;
+    this.ctx.lineWidth = this.pixelSnap(strokeWidth);
     this.ctx.lineCap = lineCap;
     this.ctx.lineJoin = lineJoin;
 
@@ -587,10 +585,16 @@ export class Renderer2D implements Renderer {
     const p = new Path2D();
 
     const [start, ...rest] = element.points;
-    p.moveTo(left + start![0], top + start![1]);
-
-    for (const point of rest) {
-      p.lineTo(left + point[0]!, top + point[1]!);
+    if (isAnimating) {
+      p.moveTo(left + start![0], top + start![1]); 
+      for (const point of rest) {
+        p.lineTo(left + point[0]!, top + point[1]!);
+      }
+    } else {
+      p.moveTo(this.pixelSnap(left + start![0]), this.pixelSnap(top + start![1]));
+      for (const point of rest) {
+        p.lineTo(this.pixelSnap(left + point[0]), this.pixelSnap(top + point[1]!));
+      }
     }
 
     this.ctx.stroke(p);
@@ -619,22 +623,22 @@ export class Renderer2D implements Renderer {
     for (const cmd of commands) {
       switch (cmd.type) {
         case 'moveTo':
-          p.moveTo(cmd.params[0]!, cmd.params[1]!);
+          p.moveTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!));
           break;
         case 'lineTo':
-          p.lineTo(cmd.params[0]!, cmd.params[1]!);
+          p.lineTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!));
           break;
         case 'quadraticCurveTo':
-          p.quadraticCurveTo(cmd.params[0]!, cmd.params[1]!, cmd.params[2]!, cmd.params[3]!);
+          p.quadraticCurveTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!));
           break;
         case 'bezierCurveTo':
-          p.bezierCurveTo(cmd.params[0]!, cmd.params[1]!, cmd.params[2]!, cmd.params[3]!, cmd.params[4]!, cmd.params[5]!);
+          p.bezierCurveTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!), this.pixelSnap(cmd.params[5]!));
           break;
         case 'arc':
-          p.arc(cmd.params[0]!, cmd.params[1]!, cmd.params[2]!, cmd.params[3]!, cmd.params[4]!);
+          p.arc(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!));
           break;
         case 'arcTo':
-          p.arcTo(cmd.params[0]!, cmd.params[1]!, cmd.params[2]!, cmd.params[3]!, cmd.params[4]!);
+          p.arcTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!));
           break;
       }
     }
@@ -650,7 +654,7 @@ export class Renderer2D implements Renderer {
 
     if (stroke) {
       this.ctx.strokeStyle = stroke;
-      this.ctx.lineWidth = strokeWidth;
+      this.ctx.lineWidth = this.pixelSnap(strokeWidth);
       this.ctx.stroke(p);
     }
   }
@@ -674,8 +678,7 @@ export class Renderer2D implements Renderer {
     }
 
     const { slice } = element;
-
-
+ 
     if (slice) {
       this.renderSlicedImage(element, left, top, width, height, element.image, slice);
     } else {

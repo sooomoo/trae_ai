@@ -79,14 +79,13 @@ const drawVisibleRows = () => {
         const item = props.data[i]
         if (!item) continue
         const y = ((i * rowHeight) - scrollTop.value)
-
         // 更新 rect
         if (i % 2 == 0) {
             const rect = newRowRect(0, y) 
             canvasContainer.canvas.addElement(rect, group.id)
         }
- 
-        // 更新文本
+
+        // 更新文本（先添加，后渲染，会在底层）
         let x = -scrollLeft.value + orderColumnWidth.value
         for (let j = 0; j < props.columns.length; j++) {
             const column = props.columns[j]!;
@@ -105,6 +104,7 @@ const drawVisibleRows = () => {
 
             x += cellWidth
         }
+
     }
     let x = -scrollLeft.value + orderColumnWidth.value
     for (let j = 0; j < props.columns.length; j++) {

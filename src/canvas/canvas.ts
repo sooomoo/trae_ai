@@ -258,12 +258,19 @@ export class Canvas {
       renderable.push(element);
 
       if (element.children && element.children.length > 0) {
-        for (const childId of element.children) {
+        for (let j = element.children.length - 1; j >= 0; j--) {
+          const childId = element.children[j]!;
           const child = this.elements.get(childId);
           if (child) {
             stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack });
           }
         }
+        // for (const childId of element.children) {
+        //   const child = this.elements.get(childId);
+        //   if (child) {
+        //     stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack });
+        //   }
+        // }
       }
     }
 
@@ -415,15 +422,12 @@ export class Canvas {
   resize(width: number, height: number): void {
     if (!this.initialized || !this.renderer) return;
     const dpr = window.devicePixelRatio;
-    this.width = Math.floor(width * dpr) / dpr; // 此处向下取整，确保像素整数
-    this.height = Math.floor(height * dpr) / dpr; // 此处向下取整，确保像素整数
+    this.width = Math.round(width * dpr) / dpr; // 此处向下取整，确保像素整数
+    this.height = Math.round(height * dpr) / dpr; // 此处向下取整，确保像素整数
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
     this.renderer?.resize(this.width, this.height, dpr);
-
-    // this.needsLayout = true;
-    // this.updateLayoutAndRenderables();
   }
 
   addElement(element: AnyElement, parentId?: string): void {
