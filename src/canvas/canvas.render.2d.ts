@@ -145,10 +145,10 @@ export class Renderer2D implements Renderer {
         this.ctx.globalAlpha = element.opacity;
       }
 
-      const isAnimating = element.isAnimating || false;
+      const isAnimating = element.__isAnimating || false;
       const hasAnimatingAncestor = element.__hasAnimatingAncestor || false;
 
-      const clipStack = element.clipStack || [];
+      const clipStack = element.__clipStack || [];
       for (const clipWithRef of clipStack) {
         const clipElementHasAnimatingAncestor = clipWithRef.element.__hasAnimatingAncestor || false;
         this.applyClip(clipWithRef.clip, clipWithRef.element, hasAnimatingAncestor || clipElementHasAnimatingAncestor);

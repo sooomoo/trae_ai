@@ -13,7 +13,7 @@ import {
   type ClipWithRef
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { type Renderer, type RendererInitOptions } from './canvas.render';
+import { pixelSnapFloor, type Renderer, type RendererInitOptions } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 
@@ -187,7 +187,7 @@ export class Canvas {
       const element = this.elements.get(anim.elementId);
       if (element) {
         (element as any)[anim.property] = currentValue;
-        element.isAnimating = true;
+        element.__isAnimating = true;
         hasActiveAnimations = true;
       }
 
@@ -209,7 +209,7 @@ export class Canvas {
         } else {
           animationsToRemove.push(animId);
           if (element) {
-            element.isAnimating = false;
+            element.__isAnimating = false;
           }
         }
       }
@@ -250,13 +250,13 @@ export class Canvas {
 
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
- 
-      element.__hasAnimatingAncestor = hasAnimatingAncestor || element.isAnimating || false;
+
+      element.__hasAnimatingAncestor = hasAnimatingAncestor || element.__isAnimating || false;
 
       const currentClipStack = element.clip
         ? [...clipStack, { clip: element.clip, element }]
         : clipStack;
-      element.clipStack = currentClipStack;
+      element.__clipStack = currentClipStack;
       renderable.push(element);
 
       if (element.children && element.children.length > 0) {
@@ -418,8 +418,8 @@ export class Canvas {
   resize(width: number, height: number): void {
     if (!this.initialized || !this.renderer) return;
     const dpr = window.devicePixelRatio;
-    this.width = Math.round(width * dpr) / dpr; // 此处向下取整，确保像素整数
-    this.height = Math.round(height * dpr) / dpr; // 此处向下取整，确保像素整数
+    this.width = pixelSnapFloor(width, dpr); // 此处向下取整，确保像素整数
+    this.height = pixelSnapFloor(height, dpr); // 此处向下取整，确保像素整数
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 

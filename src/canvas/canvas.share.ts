@@ -11,7 +11,6 @@ export interface Element {
   layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
   children?: string[];
   parentId?: string;
-  isAnimating?: boolean;
   // Common style properties
   fill?: string;
   stroke?: string;
@@ -19,11 +18,12 @@ export interface Element {
   opacity?: number;
   __renderX?: number;
   __renderY?: number;
+  __isAnimating?: boolean;
   __hasAnimatingAncestor?: boolean;
   // Clip properties
   clip?: Clip;
   // Inherited clip stack from parent elements (with element reference)
-  clipStack?: ClipWithRef[];
+  __clipStack?: ClipWithRef[];
 }
 
 // Element types
