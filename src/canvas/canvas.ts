@@ -13,7 +13,7 @@ import {
   type ClipWithRef
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { pixelSnapFloor, type Renderer, type RendererInitOptions } from './canvas.render';
+import { pixelSnapFloor, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 
@@ -38,7 +38,6 @@ export class Canvas {
   private initialized: boolean = false;
   private elements: Map<string, AnyElement> = new Map();
   private eventListeners: Map<string, ((event: any) => void)[]> = new Map();
-  private savedInitOptions: RendererInitOptions | null = null;
   private imageCache: Map<string, HTMLImageElement> = new Map();
 
   private animations: Map<string, Animation> = new Map();
@@ -49,18 +48,11 @@ export class Canvas {
   private hoveredElement: AnyElement | null = null;
   private width: number = 0;
   private height: number = 0;
-  private boundClickHandler: (event: MouseEvent) => void;
-  private boundMouseMoveHandler: (event: MouseEvent) => void;
+  private boundClickHandler: (event: MouseEvent) => void = () => { };
+  private boundMouseMoveHandler: (event: MouseEvent) => void = () => { };
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
-    this.boundClickHandler = this.handleClick.bind(this);
-    this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
-
-    this.width = width;
-    this.height = height;
-    this.canvas.style.width = `${this.width}px`;
-    this.canvas.style.height = `${this.height}px`;
 
     let defaultFont = "";
     if (!defaultFont) {
@@ -69,13 +61,11 @@ export class Canvas {
     }
 
     console.log('Using font:', defaultFont);
-    this.savedInitOptions = { dpr: window.devicePixelRatio, font: defaultFont, width: this.width, height: this.height };
     this.renderer = new Renderer2D();
-    this.renderer.init(this.canvas, this.savedInitOptions);
+    this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: defaultFont, width: width, height: height });
+    this.initialized = true;
 
     this.setupEventListeners();
-
-    this.initialized = true;
     this.resize(this.width, this.height);
     this.startRenderLoop();
   }
@@ -85,6 +75,8 @@ export class Canvas {
   }
 
   private setupEventListeners(): void {
+    this.boundClickHandler = this.handleClick.bind(this);
+    this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
     this.canvas.addEventListener('click', this.boundClickHandler);
     this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
   }
@@ -402,13 +394,7 @@ export class Canvas {
     this.eventListeners.clear();
     this.initialized = false;
   }
-
-  fullDestroy(): void {
-    this.destroy();
-    this.elements.clear();
-    this.savedInitOptions = null;
-  }
-
+ 
   changeDpr(dpr: number): void {
     if (!this.initialized) return;
     if (this.renderer) {
