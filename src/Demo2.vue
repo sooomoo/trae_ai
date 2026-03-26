@@ -61,7 +61,6 @@ onMounted(async () => {
             <!-- 左侧面板 -->
             <template #first>
                 <!-- 左侧内容 -->
-
             </template>
             <!-- 右侧面板 -->
             <template #second>
@@ -69,8 +68,6 @@ onMounted(async () => {
                     firstClass="panel" secondClass="panel result-table">
                     <!-- 右侧上方面板 -->
                     <template #first>
-                        dpr:{{ dpr }}<br>
-                        fps: {{ fps }}
                         <!-- 编辑器内容 -->
                         <div contenteditable="true"></div>
                     </template>
