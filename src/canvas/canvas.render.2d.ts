@@ -1,5 +1,5 @@
 import type { Renderer, RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, ClipWithRef } from './canvas.share';
+import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 
@@ -110,9 +110,9 @@ export class Renderer2D implements Renderer {
     const canvasWidth = this._width * dpr;
     const canvasHeight = this._height * dpr;
     this.canvas.width = canvasWidth;
-    this.canvas.height = canvasHeight; 
+    this.canvas.height = canvasHeight;
     console.log('2D Renderer resized to:', this._width, this._height, this.canvas.width, this.canvas.height, canvasWidth, canvasHeight);
-    
+
     if (dprChanged) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.clearCaches();
@@ -388,7 +388,7 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = textBaseline;
 
     const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
-    const actualLineHeight = finalLineHeight || (finalFontSize || 14) ;
+    const actualLineHeight = finalLineHeight || (finalFontSize || 14);
     const totalTextHeight = processedMeasurements.length * actualLineHeight;
 
     let x = left;
@@ -420,7 +420,7 @@ export class Renderer2D implements Renderer {
 
     for (let i = 0; i < processedMeasurements.length; i++) {
       const measurement = processedMeasurements[i]!;
-      const line = measurement.text || ''; 
+      const line = measurement.text || '';
 
       lineY = y + i * actualLineHeight;
       if (shouldSnap) {
@@ -437,8 +437,7 @@ export class Renderer2D implements Renderer {
         this.ctx.fillStyle = fill;
         this.ctx.fillText(line, lineX, lineY);
       }
-
-
+      
       if (textDecoration && textDecoration !== 'none') {
         this.renderTextDecoration(lineX, lineY, measurement, textDecoration, decorationColor, decorationWidth, shouldSnap);
       }
@@ -469,7 +468,6 @@ export class Renderer2D implements Renderer {
     thickness: number,
     shouldSnap: boolean
   ): void {
-    this.ctx!.save();
     this.ctx!.strokeStyle = color;
     this.ctx!.lineWidth = shouldSnap ? this.pixelSnap(thickness) : thickness;
 
@@ -497,8 +495,6 @@ export class Renderer2D implements Renderer {
       }
       this.ctx!.stroke();
     }
-
-    this.ctx!.restore();
   }
 
   /**
@@ -586,7 +582,7 @@ export class Renderer2D implements Renderer {
 
     let left = element.__renderX ?? element.left ?? 0;
     let top = element.__renderY ?? element.top ?? 0;
- 
+
     const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
@@ -606,7 +602,7 @@ export class Renderer2D implements Renderer {
         p.lineTo(this.pixelSnap(left + point[0]), this.pixelSnap(top + point[1]!));
       }
     } else {
-      p.moveTo(left + start![0], top + start![1]); 
+      p.moveTo(left + start![0], top + start![1]);
       for (const point of rest) {
         p.lineTo(left + point[0]!, top + point[1]!);
       }
@@ -698,7 +694,6 @@ export class Renderer2D implements Renderer {
     }
 
     const { slice } = element;
- 
     if (slice) {
       this.renderSlicedImage(element, left, top, width, height, element.image, slice);
     } else {
@@ -713,24 +708,22 @@ export class Renderer2D implements Renderer {
     element: ImageElement,
     dx: number,
     dy: number,
-    dw: number,
-    dh: number,
+    dstW: number,
+    dstH: number,
     img: HTMLImageElement,
   ): void {
     if (!this.ctx) return;
-    const cacheKey = `${this.dpr}-${element.type}-${element.src}-${Math.round(dw)}-${Math.round(dh)}`;
+    const cacheKey = `${this.dpr}-${element.type}-${element.src}-${Math.round(dstW)}-${Math.round(dstH)}`;
 
-    const { width = img.width, height = img.height, objectFit = 'fill' } = element;
     let cachedCanvas = this.elementCache.get(cacheKey);
-
-    const cacheWidth = Math.round(dw) * this.dpr;
-    const cacheHeight = Math.round(dh) * this.dpr;
     if (!cachedCanvas) {
+      const cacheWidth = this.pixelSnap(dstW) * this.dpr;
+      const cacheHeight = this.pixelSnap(dstH) * this.dpr;
+      const { width = img.width, height = img.height, objectFit = 'fill' } = element;
       console.log('create cached canvas', cacheKey, cacheWidth, cacheHeight);
       cachedCanvas = new OffscreenCanvas(cacheWidth, cacheHeight);
       const cachedCtx = cachedCanvas.getContext('2d')!;
       cachedCtx.scale(this.dpr, this.dpr);
-
       let sx = 0, sy = 0, sw = img.width, sh = img.height;
       let dx = 0, dy = 0, dw = width, dh = height;
 
@@ -772,11 +765,20 @@ export class Renderer2D implements Renderer {
         }
       }
 
+      dx = this.pixelSnap(dx);
+      dy = this.pixelSnap(dy);
+      dw = this.pixelSnap(dw);
+      dh = this.pixelSnap(dh);
+      sx = this.pixelSnap(sx);
+      sy = this.pixelSnap(sy);
+      sw = this.pixelSnap(sw);
+      sh = this.pixelSnap(sh);
+
       cachedCtx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
       this.elementCache.set(cacheKey, cachedCanvas);
     }
 
-    this.ctx!.drawImage(cachedCanvas, dx, dy, dw, dh);
+    this.ctx!.drawImage(cachedCanvas, dx, dy, dstW, dstH);
   }
 
   /**
@@ -799,10 +801,9 @@ export class Renderer2D implements Renderer {
     const cacheKey = `${this.dpr}-${element.type}-${element.src}-${left}-${top}-${right}-${bottom}-${Math.round(dw)}-${Math.round(dh)}`;
 
     let cachedCanvas = this.elementCache.get(cacheKey);
-
-    const cacheWidth = Math.round(dw) * this.dpr;
-    const cacheHeight = Math.round(dh) * this.dpr;
     if (!cachedCanvas) {
+      const cacheWidth = this.pixelSnap(dw) * this.dpr;
+      const cacheHeight = this.pixelSnap(dh) * this.dpr;
       cachedCanvas = new OffscreenCanvas(cacheWidth, cacheHeight);
       const cachedCtx = cachedCanvas.getContext('2d')!;
       cachedCtx.scale(this.dpr, this.dpr);
@@ -826,14 +827,18 @@ export class Renderer2D implements Renderer {
     right: number,
     bottom: number
   ): void {
-    const imgWidth = img.width;
-    const imgHeight = img.height;
+    left = this.pixelSnap(left);
+    top = this.pixelSnap(top);
+    right = this.pixelSnap(right);
+    bottom = this.pixelSnap(bottom);
+    const imgWidth = this.pixelSnap(img.width);
+    const imgHeight = this.pixelSnap(img.height);
 
-    const centerX = imgWidth - left - right;
-    const centerY = imgHeight - top - bottom;
+    const centerX = this.pixelSnap(imgWidth - left - right);
+    const centerY = this.pixelSnap(imgHeight - top - bottom);
 
-    const centerWidth = centerX > 0 ? dw - left - right : 0;
-    const centerHeight = centerY > 0 ? dh - top - bottom : 0;
+    const centerWidth = this.pixelSnap(centerX > 0 ? dw - left - right : 0);
+    const centerHeight = this.pixelSnap(centerY > 0 ? dh - top - bottom : 0);
 
     ctx.drawImage(img, 0, 0, left, top, 0, 0, left, top);
     ctx.drawImage(img, left, 0, centerX, top, left, 0, centerWidth, top);

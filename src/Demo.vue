@@ -234,7 +234,7 @@ function createBasicDemo() {
     width: 120,
     height: 60,
     verticalAlign: 'middle',
-    textAlign: 'center'
+    textAlign: 'left'
   });
   canvas.addElement(vaMiddleText);
  
@@ -258,7 +258,7 @@ function createBasicDemo() {
     width: 120,
     height: 60,
     verticalAlign: 'bottom',
-    textAlign: 'center'
+    textAlign: 'right'
   });
   canvas.addElement(vaBottomText);
 
