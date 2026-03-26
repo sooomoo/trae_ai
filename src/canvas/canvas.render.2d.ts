@@ -26,7 +26,7 @@ export class Renderer2D implements Renderer {
   private dpr: number = 1;
   private _width: number = 0;
   private _height: number = 0;
-  private defaultFont: string = '16px "Ubuntu Sans Mono", "阿里巴巴普惠体 3.0", "Courier New", monospace';
+  private defaultFont: string = '14px system-ui, Avenir, Helvetica, Arial, sans-serif, monospace';
 
   public get width(): number { return this._width; }
   public get height(): number { return this._height; }
@@ -437,7 +437,7 @@ export class Renderer2D implements Renderer {
         this.ctx.fillStyle = fill;
         this.ctx.fillText(line, lineX, lineY);
       }
-      
+
       if (textDecoration && textDecoration !== 'none') {
         this.renderTextDecoration(lineX, lineY, measurement, textDecoration, decorationColor, decorationWidth, shouldSnap);
       }

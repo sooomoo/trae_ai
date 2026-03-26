@@ -46,32 +46,63 @@ export class Canvas {
   private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
   private hoveredElement: AnyElement | null = null;
-  private width: number = 0;
-  private height: number = 0;
+  private _width: number = 0;
+  private _height: number = 0;
   private boundClickHandler: (event: MouseEvent) => void = () => { };
   private boundMouseMoveHandler: (event: MouseEvent) => void = () => { };
+  private detectFontTimer: number | null = null;
+  private latestFont: string = "";
+  private dpr: number = window.devicePixelRatio;
+  private dprInterval: number | null = null;
+
+  get width(): number {
+    return this._width;
+  }
+
+  get height(): number {
+    return this._height;
+  }
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
 
-    let defaultFont = "";
-    if (!defaultFont) {
-      const computedStyle = getComputedStyle(this.canvas);
-      defaultFont = computedStyle.font || '14px Arial';
-    }
+    this.listenFontChange();
+    this.listenDprChange();
 
-    console.log('Using font:', defaultFont);
+    console.log('Using font:', this.latestFont);
     this.renderer = new Renderer2D();
-    this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: defaultFont, width: width, height: height });
+    this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: this.latestFont, width: width, height: height });
     this.initialized = true;
 
     this.setupEventListeners();
-    this.resize(this.width, this.height);
+    this.resize(this._width, this._height);
     this.startRenderLoop();
   }
 
-  public changeDefaultFont(font: string): void {
-    this.renderer?.changeDefaultFont(font);
+  private listenFontChange() {
+    this.latestFont = getComputedStyle(this.canvas).font;
+    const detectFont = () => {
+      const font = getComputedStyle(this.canvas).font;
+      if (font !== this.latestFont) {
+        this.latestFont = font;
+        this.renderer?.changeDefaultFont(font);
+      }
+    }
+
+    document.fonts.ready.then(detectFont);
+    if (this.detectFontTimer) clearInterval(this.detectFontTimer);
+    this.detectFontTimer = setInterval(detectFont, 16);
+  }
+
+  private listenDprChange() {
+    this.dprInterval = setInterval(() => {
+      const currentDpr = window.devicePixelRatio;
+      if (currentDpr !== this.dpr) {
+        this.dpr = currentDpr;
+        if (!this.initialized) return;
+        this.renderer?.resize(this._width, this._height, this.dpr);
+      }
+    }, 100);
   }
 
   private setupEventListeners(): void {
@@ -279,8 +310,8 @@ export class Canvas {
     const justifyContent = (layoutOptions as any).justifyContent || 'flex-start';
     const alignItems = (layoutOptions as any).alignItems || 'stretch';
 
-    const availableWidth = element.width || this.width;
-    const availableHeight = element.height || this.height;
+    const availableWidth = element.width || this._width;
+    const availableHeight = element.height || this._height;
 
     if (flexDirection === 'row') {
       let totalChildWidth = 0;
@@ -389,28 +420,25 @@ export class Canvas {
       this.renderer = null;
     }
 
+    if (this.detectFontTimer) clearInterval(this.detectFontTimer);
+    if (this.dprInterval) clearInterval(this.dprInterval);
+    this.dprInterval = null;
+    this.detectFontTimer = null;
+    this.dprInterval = null;
     this.elements.clear();
     this.animations.clear();
     this.eventListeners.clear();
     this.initialized = false;
   }
- 
-  changeDpr(dpr: number): void {
-    if (!this.initialized) return;
-    if (this.renderer) {
-      this.renderer.resize(this.width, this.height, dpr);
-    }
-  }
 
   resize(width: number, height: number): void {
     if (!this.initialized || !this.renderer) return;
-    const dpr = window.devicePixelRatio;
-    this.width = pixelSnapFloor(width, dpr); // 此处向下取整，确保像素整数
-    this.height = pixelSnapFloor(height, dpr); // 此处向下取整，确保像素整数
-    this.canvas.style.width = `${this.width}px`;
-    this.canvas.style.height = `${this.height}px`;
-
-    this.renderer?.resize(this.width, this.height, dpr);
+    this.dpr = window.devicePixelRatio;
+    this._width = pixelSnapFloor(width, this.dpr); // 此处向下取整，确保像素整数
+    this._height = pixelSnapFloor(height, this.dpr); // 此处向下取整，确保像素整数
+    this.canvas.style.width = `${this._width}px`;
+    this.canvas.style.height = `${this._height}px`;
+    this.renderer.resize(this._width, this._height, this.dpr);
   }
 
   addElement(element: AnyElement, parentId?: string): void {

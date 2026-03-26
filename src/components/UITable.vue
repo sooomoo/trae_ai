@@ -58,16 +58,16 @@ const drawVisibleRows = () => {
     const group = Elements.createRect({
         left: 0,
         top: 0,
-        width: canvasContainer.width,
-        height: canvasContainer.height,
+        width: canvasContainer.canvas.width,
+        height: canvasContainer.canvas.height,
         layout: LayoutType.RELATIVE,
         layoutOptions: Layout.relative(),
         clip: {
             type: 'rect',
             x: orderColumnWidth.value,
             y: 0,
-            width: canvasContainer.width - orderColumnWidth.value,
-            height: canvasContainer.height
+            width: canvasContainer.canvas.width - orderColumnWidth.value,
+            height: canvasContainer.canvas.height
         }
     })
     canvasContainer.canvas.addElement(group)
@@ -88,7 +88,7 @@ const drawVisibleRows = () => {
             const column = props.columns[j]!;
             const cellWidth = column.width || 150
             const cellRight = x + cellWidth
-            if (cellRight < -10 || x > canvasContainer.width + 10) {
+            if (cellRight < -10 || x > canvasContainer.canvas.width + 10) {
                 x += cellWidth
                 continue
             }
@@ -109,13 +109,13 @@ const drawVisibleRows = () => {
         const column = props.columns[j]!;
         const cellWidth = column.width || 150
         const cellRight = x + cellWidth
-        if (j == 0 || cellRight < -10 || x > canvasContainer.width + 10) {
+        if (j == 0 || cellRight < -10 || x > canvasContainer.canvas.width + 10) {
             x += cellWidth
             continue
         }
 
         // 纵向线
-        const line = newLineElem([[x, 0], [x, canvasContainer.height]])
+        const line = newLineElem([[x, 0], [x, canvasContainer.canvas.height]])
         canvasContainer.canvas.addElement(line, group.id)
 
         x += cellWidth
@@ -123,20 +123,20 @@ const drawVisibleRows = () => {
 
     const orderBack = Elements.createRect({
         left: 0, top: 0,
-        width: orderColumnWidth.value, height: canvasContainer.height,
+        width: orderColumnWidth.value, height: canvasContainer.canvas.height,
         fill: colorScheme.value === 'light' ? '#ccc4' : '#4444',
     })
     canvasContainer.canvas.addElement(orderBack)
     // 纵向线
     const line = newLineElem([[orderColumnWidth.value, 0],
-    [orderColumnWidth.value, canvasContainer.height]])
+    [orderColumnWidth.value, canvasContainer.canvas.height]])
     canvasContainer.canvas.addElement(line)
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
         const y = (i * rowHeight) - scrollTop.value
 
         // 横向线
         if (i > firstVisibleRow) {
-            const line = newLineElem([[0, y], [canvasContainer.width, y]])
+            const line = newLineElem([[0, y], [canvasContainer.canvas.width, y]])
             canvasContainer.canvas.addElement(line)
         }
 
@@ -154,7 +154,7 @@ const newRowRect = (x: number, y: number) => {
     return Elements.createRect({
         left: x,
         top: y,
-        width: canvasContainer!.width,
+        width: canvasContainer!.canvas.width,
         height: rowHeight,
         fill: colorScheme.value === 'light' ? '#ccc4' : '#4444',
     })
@@ -217,7 +217,7 @@ onMounted(() => {
         }
     }
     updateOrderColumnWidth()
-    visibleRowCount.value = Math.floor(canvasContainer!.height / rowHeight) + buffer * 2
+    visibleRowCount.value = Math.floor(canvasContainer!.canvas.height / rowHeight) + buffer * 2
     drawVisibleRows()
 })
 
