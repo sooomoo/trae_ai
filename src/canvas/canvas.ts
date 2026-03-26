@@ -76,6 +76,7 @@ export class Canvas {
     this.setupEventListeners();
 
     this.initialized = true;
+    this.resize(this.width, this.height);
     this.startRenderLoop();
   }
 
@@ -633,7 +634,7 @@ export namespace Elements {
     fontSize?: number;
     fontFamily?: string;
     fontWeight?: number | string;
-    fontStyle?: 'normal' | 'italic' | 'oblique';
+    fontStyle?: 'normal' | 'italic';
     textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
     textDecorationColor?: string;
     textDecorationWidth?: number;

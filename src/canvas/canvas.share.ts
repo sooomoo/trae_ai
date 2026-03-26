@@ -70,7 +70,7 @@ export interface TextElement extends Element {
   fontSize?: number;
   fontFamily?: string;
   fontWeight?: number | string;
-  fontStyle?: 'normal' | 'italic' | 'oblique';
+  fontStyle?: 'normal' | 'italic';
   textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
   textDecorationColor?: string;
   textDecorationWidth?: number;
