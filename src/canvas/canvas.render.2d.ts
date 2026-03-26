@@ -145,32 +145,34 @@ export class Renderer2D implements Renderer {
         this.ctx.globalAlpha = element.opacity;
       }
 
-      const clipStack = (element as any).clipStack as ClipWithRef[] || [];
+      const isAnimating = element.isAnimating || false;
+      const hasAnimatingAncestor = element.__hasAnimatingAncestor || false;
+
+      const clipStack = element.clipStack || [];
       for (const clipWithRef of clipStack) {
-        this.applyClip(clipWithRef.clip, clipWithRef.element);
+        const clipElementHasAnimatingAncestor = clipWithRef.element.__hasAnimatingAncestor || false;
+        this.applyClip(clipWithRef.clip, clipWithRef.element, hasAnimatingAncestor || clipElementHasAnimatingAncestor);
       }
 
       if (element.clip) {
-        this.applyClip(element.clip, element);
+        this.applyClip(element.clip, element, hasAnimatingAncestor);
       }
-
-      const isAnimating = element.isAnimating || false;
 
       switch (element.type) {
         case ElementType.RECT:
-          this.renderRect(element as RectElement, isAnimating);
+          this.renderRect(element as RectElement, isAnimating, hasAnimatingAncestor);
           break;
         case ElementType.TEXT:
-          this.renderText(element as TextElement, isAnimating);
+          this.renderText(element as TextElement, isAnimating, hasAnimatingAncestor);
           break;
         case ElementType.LINE:
-          this.renderLine(element as LineElement, isAnimating);
+          this.renderLine(element as LineElement, isAnimating, hasAnimatingAncestor);
           break;
         case ElementType.PATH:
-          this.renderPath(element as PathElement, isAnimating);
+          this.renderPath(element as PathElement, isAnimating, hasAnimatingAncestor);
           break;
         case ElementType.IMAGE:
-          this.renderImage(element as ImageElement, isAnimating);
+          this.renderImage(element as ImageElement, isAnimating, hasAnimatingAncestor);
           break;
       }
 
@@ -181,30 +183,32 @@ export class Renderer2D implements Renderer {
   /**
    * Apply clip to the canvas context
    */
-  private applyClip(clip: Clip, element: Element): void {
+  private applyClip(clip: Clip, element: Element, shouldSnap: boolean): void {
     if (!this.ctx) return;
 
     const left = (element as any).__renderX ?? element.left ?? 0;
     const top = (element as any).__renderY ?? element.top ?? 0;
+
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
 
     this.ctx.beginPath();
 
     switch (clip.type) {
       case 'rect':
         this.ctx.rect(
-          this.pixelSnap(left + clip.x),
-          this.pixelSnap(top + clip.y),
-          this.pixelSnap(clip.width),
-          this.pixelSnap(clip.height)
+          snap(left + clip.x),
+          snap(top + clip.y),
+          snap(clip.width),
+          snap(clip.height)
         );
         break;
 
       case 'roundedRect':
         this.ctx.roundRect(
-          this.pixelSnap(left + clip.x),
-          this.pixelSnap(top + clip.y),
-          this.pixelSnap(clip.width),
-          this.pixelSnap(clip.height),
+          snap(left + clip.x),
+          snap(top + clip.y),
+          snap(clip.width),
+          snap(clip.height),
           clip.borderRadius
         );
         break;
@@ -214,35 +218,35 @@ export class Renderer2D implements Renderer {
         for (const cmd of clip.commands) {
           switch (cmd.type) {
             case 'moveTo':
-              p.moveTo(this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]));
+              p.moveTo(snap(left + cmd.params[0]), snap(top + cmd.params[1]));
               break;
             case 'lineTo':
-              p.lineTo(this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]));
+              p.lineTo(snap(left + cmd.params[0]), snap(top + cmd.params[1]));
               break;
             case 'quadraticCurveTo':
               p.quadraticCurveTo(
-                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
-                this.pixelSnap(left + cmd.params[2]), this.pixelSnap(top + cmd.params[3])
+                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
+                snap(left + cmd.params[2]), snap(top + cmd.params[3])
               );
               break;
             case 'bezierCurveTo':
               p.bezierCurveTo(
-                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
-                this.pixelSnap(left + cmd.params[2]), this.pixelSnap(top + cmd.params[3]),
-                this.pixelSnap(left + cmd.params[4]), this.pixelSnap(top + cmd.params[5])
+                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
+                snap(left + cmd.params[2]), snap(top + cmd.params[3]),
+                snap(left + cmd.params[4]), snap(top + cmd.params[5])
               );
               break;
             case 'arc':
               p.arc(
-                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
-                this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!)
+                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
+                snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!)
               );
               break;
             case 'arcTo':
               p.arcTo(
-                this.pixelSnap(left + cmd.params[0]), this.pixelSnap(top + cmd.params[1]),
-                this.pixelSnap(left + cmd.params[2])!, this.pixelSnap(top + cmd.params[3]),
-                this.pixelSnap(cmd.params[4]!)
+                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
+                snap(left + cmd.params[2])!, snap(top + cmd.params[3]),
+                snap(cmd.params[4]!)
               );
               break;
           }
@@ -260,25 +264,24 @@ export class Renderer2D implements Renderer {
   /**
    * Render a rectangle (with caching for rounded rectangles)
    */
-  private renderRect(element: RectElement, isAnimating: boolean): void {
+  private renderRect(element: RectElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    let left = (element as any).__renderX ?? element.left ?? 0;
-    let top = (element as any).__renderY ?? element.top ?? 0;
+    let { borderRadius, fill, stroke, strokeWidth = 0 } = element;
+    if (!fill && !stroke) return;
+
+    let left = element.__renderX ?? element.left ?? 0;
+    let top = element.__renderY ?? element.top ?? 0;
     let width = element.width ?? 0;
     let height = element.height ?? 0;
-    let { borderRadius, fill, stroke, strokeWidth = 0 } = element;
-
-    if (!isAnimating) {
+    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
       width = this.pixelSnap(width);
       height = this.pixelSnap(height);
       strokeWidth = this.pixelSnap(strokeWidth);
     }
-
-
-    if (!fill && !stroke) return;
 
     if (borderRadius && (fill || stroke)) {
       this.ctx.beginPath();
@@ -313,11 +316,11 @@ export class Renderer2D implements Renderer {
   /**
    * Render text
    */
-  private renderText(element: TextElement, isAnimating: boolean): void {
+  private renderText(element: TextElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    let left = (element as any).__renderX ?? element.left ?? 0;
-    let top = (element as any).__renderY ?? element.top ?? 0;
+    let left = element.__renderX ?? element.left ?? 0;
+    let top = element.__renderY ?? element.top ?? 0;
 
     const {
       text = '',
@@ -369,12 +372,13 @@ export class Renderer2D implements Renderer {
     const resolvedLineHeight = element.lineHeight;
 
     let finalFontSize = resolvedFontSize;
-    if (!isAnimating && finalFontSize) {
+    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    if (shouldSnap && finalFontSize) {
       finalFontSize = this.pixelSnap(finalFontSize);
     }
 
     let finalLineHeight = resolvedLineHeight;
-    if (!isAnimating && finalLineHeight) {
+    if (shouldSnap && finalLineHeight) {
       finalLineHeight = this.pixelSnap(finalLineHeight);
     }
 
@@ -403,7 +407,7 @@ export class Renderer2D implements Renderer {
       x = left + effectiveWidth;
     }
 
-    let lineX = isAnimating ? x : this.pixelSnap(x);
+    let lineX = shouldSnap ? this.pixelSnap(x) : x;
     let lineY = y;
 
     const decorationColor = textDecorationColor || fill || '#000000';
@@ -419,13 +423,13 @@ export class Renderer2D implements Renderer {
       const line = measurement.text || ''; 
 
       lineY = y + i * actualLineHeight;
-      if (!isAnimating) {
+      if (shouldSnap) {
         lineY = this.pixelSnap(lineY);
       }
 
       if (stroke) {
         this.ctx.strokeStyle = stroke;
-        this.ctx.lineWidth = this.pixelSnap(strokeWidth);
+        this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
         this.ctx.strokeText(line, lineX, lineY);
       }
 
@@ -436,7 +440,7 @@ export class Renderer2D implements Renderer {
 
 
       if (textDecoration && textDecoration !== 'none') {
-        this.renderTextDecoration(lineX, lineY, measurement, textDecoration, decorationColor, decorationWidth, isAnimating);
+        this.renderTextDecoration(lineX, lineY, measurement, textDecoration, decorationColor, decorationWidth, shouldSnap);
       }
     }
   }
@@ -463,11 +467,11 @@ export class Renderer2D implements Renderer {
     decoration: string,
     color: string,
     thickness: number,
-    isAnimating: boolean
+    shouldSnap: boolean
   ): void {
     this.ctx!.save();
     this.ctx!.strokeStyle = color;
-    this.ctx!.lineWidth = this.pixelSnap(thickness);
+    this.ctx!.lineWidth = shouldSnap ? this.pixelSnap(thickness) : thickness;
 
     const actualWidth = measurement.width;
     let textHeight = measurement.metrics.actualBoundingBoxDescent + measurement.metrics.actualBoundingBoxAscent;
@@ -484,12 +488,12 @@ export class Renderer2D implements Renderer {
       }
 
       this.ctx!.beginPath();
-      if (isAnimating) {
-        this.ctx!.moveTo(x, decorationY);
-        this.ctx!.lineTo(x + actualWidth, decorationY);
-      } else {
+      if (shouldSnap) {
         this.ctx!.moveTo(this.pixelSnap(x), this.pixelSnap(decorationY));
         this.ctx!.lineTo(this.pixelSnap(x + actualWidth), this.pixelSnap(decorationY));
+      } else {
+        this.ctx!.moveTo(x, decorationY);
+        this.ctx!.lineTo(x + actualWidth, decorationY);
       }
       this.ctx!.stroke();
     }
@@ -577,16 +581,18 @@ export class Renderer2D implements Renderer {
   /**
    * Render a line
    */
-  private renderLine(element: LineElement, isAnimating: boolean): void {
+  private renderLine(element: LineElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
-    let left = (element as any).__renderX ?? element.left ?? 0;
-    let top = (element as any).__renderY ?? element.top ?? 0;
+    let left = element.__renderX ?? element.left ?? 0;
+    let top = element.__renderY ?? element.top ?? 0;
  
     const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
+    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+
     this.ctx.strokeStyle = stroke;
-    this.ctx.lineWidth = this.pixelSnap(strokeWidth);
+    this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
     this.ctx.lineCap = lineCap;
     this.ctx.lineJoin = lineJoin;
 
@@ -594,15 +600,15 @@ export class Renderer2D implements Renderer {
     const p = new Path2D();
 
     const [start, ...rest] = element.points;
-    if (isAnimating) {
-      p.moveTo(left + start![0], top + start![1]); 
-      for (const point of rest) {
-        p.lineTo(left + point[0]!, top + point[1]!);
-      }
-    } else {
+    if (shouldSnap) {
       p.moveTo(this.pixelSnap(left + start![0]), this.pixelSnap(top + start![1]));
       for (const point of rest) {
         p.lineTo(this.pixelSnap(left + point[0]), this.pixelSnap(top + point[1]!));
+      }
+    } else {
+      p.moveTo(left + start![0], top + start![1]); 
+      for (const point of rest) {
+        p.lineTo(left + point[0]!, top + point[1]!);
       }
     }
 
@@ -612,13 +618,15 @@ export class Renderer2D implements Renderer {
   /**
    * Render a path
    */
-  private renderPath(element: PathElement, isAnimating: boolean): void {
+  private renderPath(element: PathElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    let left = (element as any).__renderX ?? element.left ?? 0;
-    let top = (element as any).__renderY ?? element.top ?? 0;
+    let left = element.__renderX ?? element.left ?? 0;
+    let top = element.__renderY ?? element.top ?? 0;
 
-    if (!isAnimating) {
+    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+
+    if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
     }
@@ -629,25 +637,27 @@ export class Renderer2D implements Renderer {
     this.ctx.translate(left, top);
     const p = new Path2D();
 
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
+
     for (const cmd of commands) {
       switch (cmd.type) {
         case 'moveTo':
-          p.moveTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!));
+          p.moveTo(snap(cmd.params[0]!), snap(cmd.params[1]!));
           break;
         case 'lineTo':
-          p.lineTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!));
+          p.lineTo(snap(cmd.params[0]!), snap(cmd.params[1]!));
           break;
         case 'quadraticCurveTo':
-          p.quadraticCurveTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!));
+          p.quadraticCurveTo(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!));
           break;
         case 'bezierCurveTo':
-          p.bezierCurveTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!), this.pixelSnap(cmd.params[5]!));
+          p.bezierCurveTo(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!), snap(cmd.params[5]!));
           break;
         case 'arc':
-          p.arc(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!));
+          p.arc(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!));
           break;
         case 'arcTo':
-          p.arcTo(this.pixelSnap(cmd.params[0]!), this.pixelSnap(cmd.params[1]!), this.pixelSnap(cmd.params[2]!), this.pixelSnap(cmd.params[3]!), this.pixelSnap(cmd.params[4]!));
+          p.arcTo(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!));
           break;
       }
     }
@@ -663,7 +673,7 @@ export class Renderer2D implements Renderer {
 
     if (stroke) {
       this.ctx.strokeStyle = stroke;
-      this.ctx.lineWidth = this.pixelSnap(strokeWidth);
+      this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
       this.ctx.stroke(p);
     }
   }
@@ -671,15 +681,16 @@ export class Renderer2D implements Renderer {
   /**
    * Render an image
    */
-  private renderImage(element: ImageElement, isAnimating: boolean): void {
+  private renderImage(element: ImageElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.image) return;
 
-    let left = (element as any).__renderX ?? element.left ?? 0;
-    let top = (element as any).__renderY ?? element.top ?? 0;
+    let left = element.__renderX ?? element.left ?? 0;
+    let top = element.__renderY ?? element.top ?? 0;
     let width = element.width ?? element.image.width;
     let height = element.height ?? element.image.height;
 
-    if (!isAnimating) {
+    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
       width = this.pixelSnap(width);

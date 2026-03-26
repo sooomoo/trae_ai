@@ -230,16 +230,16 @@ export class Canvas {
 
   private updateLayoutAndRenderables(): void {
     const renderable: AnyElement[] = [];
-    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number; clipStack: ClipWithRef[] }> = [];
+    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number; clipStack: ClipWithRef[]; hasAnimatingAncestor: boolean }> = [];
 
     const roots = this.rootElements.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
 
     for (let i = roots.length - 1; i >= 0; i--) {
-      stack.push({ element: roots[i]!, parentLeft: 0, parentTop: 0, clipStack: [] });
+      stack.push({ element: roots[i]!, parentLeft: 0, parentTop: 0, clipStack: [], hasAnimatingAncestor: false });
     }
 
     while (stack.length > 0) {
-      const { element, parentLeft, parentTop, clipStack } = stack.pop()!;
+      const { element, parentLeft, parentTop, clipStack, hasAnimatingAncestor } = stack.pop()!;
 
       if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
@@ -250,6 +250,8 @@ export class Canvas {
 
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
+ 
+      element.__hasAnimatingAncestor = hasAnimatingAncestor || element.isAnimating || false;
 
       const currentClipStack = element.clip
         ? [...clipStack, { clip: element.clip, element }]
@@ -262,15 +264,9 @@ export class Canvas {
           const childId = element.children[j]!;
           const child = this.elements.get(childId);
           if (child) {
-            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack });
+            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack, hasAnimatingAncestor: element.__hasAnimatingAncestor });
           }
         }
-        // for (const childId of element.children) {
-        //   const child = this.elements.get(childId);
-        //   if (child) {
-        //     stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack });
-        //   }
-        // }
       }
     }
 

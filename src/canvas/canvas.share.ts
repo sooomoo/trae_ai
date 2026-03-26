@@ -19,6 +19,7 @@ export interface Element {
   opacity?: number;
   __renderX?: number;
   __renderY?: number;
+  __hasAnimatingAncestor?: boolean;
   // Clip properties
   clip?: Clip;
   // Inherited clip stack from parent elements (with element reference)
