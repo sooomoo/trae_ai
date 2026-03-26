@@ -2,6 +2,8 @@
 import { ref } from 'vue';
 import Demo from './Demo.vue';
 import Demo2 from './Demo2.vue';
+import { dpr } from './core/dpr';
+import { fps } from './core/fps';
 
 const tab = ref<'demo' | 'demo2'>('demo')
 
@@ -11,12 +13,16 @@ const tab = ref<'demo' | 'demo2'>('demo')
   <Demo v-if="tab === 'demo'" />
   <Demo2 v-else />
   <div class="tabs">
-    <div @click="tab = 'demo'">Demo</div>
-    <div @click="tab = 'demo2'">Demo2</div>
+    <div @click="tab = 'demo'" class="button">Demo</div>
+    <div @click="tab = 'demo2'" class="button">Demo2</div>
+    <div class="stats">
+      <div>DPR: {{ dpr }}</div>
+      <div>FPS: {{ fps }}</div>
+    </div>
   </div>
 </template>
 
-<style  > 
+<style>
 .tabs {
   position: fixed;
   left: 0;
@@ -25,18 +31,30 @@ const tab = ref<'demo' | 'demo2'>('demo')
   margin: 0 auto;
   display: flex;
   justify-content: center;
-  align-items: center; 
+  align-items: center;
   gap: 16px;
-  div {
+
+  .button {
     padding: 10px 20px;
     cursor: pointer;
-    background-color: #fff;
-    border-radius: 5px; 
+    background-color: light-dark(#ccc, #404040);
+    border-radius: 5px;
     box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
     transition: all 0.3s ease-in-out;
   }
-  div:hover {
-    background-color: #e0e0e0;
+
+  .button:hover {
+    background-color: light-dark(#fff, #555);
+  }
+
+  .stats {
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: light-dark(#ccc, #404040);
+    border-radius: 5px;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
   }
 }
 </style>

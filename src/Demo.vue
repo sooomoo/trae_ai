@@ -1200,8 +1200,7 @@ function stopNineSliceStressTest() {
 
 <template>
   <div class="demo">
-    <h1>Canvas Library Demo</h1>
-    <div class="fps-display">FPS: {{ fps }}</div>
+    <h1>Canvas Library Demo</h1> 
     <div class="renderer-display">Renderer: {{ rendererType }}</div>
 
     <div class="demo-buttons">
@@ -1265,13 +1264,12 @@ h1 {
 
 .renderer-display {
   position: absolute;
-  top: 60px;
+  top: 20px;
   right: 20px;
-  background-color: rgba(0, 0, 0, 0.7);
-  color: white;
+  background-color: light-dark(#ccc, #333);
+  color: light-dark(#000, #fff);
   padding: 10px 15px;
-  border-radius: 5px;
-  font-weight: bold;
+  border-radius: 5px; 
 }
 
 .switch-button {
