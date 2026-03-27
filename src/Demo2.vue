@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import UISplitPane from './components/UISplitPane.vue';
 import type { UITableColumn } from './components/UITable.vue';
 import UITable from './components/UITable.vue';
+import UITooltip from './components/UITooltip.vue';
 import { dpr } from './core/dpr';
 import { fps } from './core/fps';
 
@@ -60,7 +61,67 @@ onMounted(async () => {
             @size-changed="handleSizeChanged">
             <!-- 左侧面板 -->
             <template #first>
-                <!-- 左侧内容 -->
+                <div class="tooltip-demo">
+                    <h3>Tooltip 演示</h3>
+                    <div class="demo-section">
+                        <h4>基本用法</h4>
+                        <UITooltip text="这是一个简单的提示">
+                            <button>hover 显示</button>
+                        </UITooltip>
+                    </div>
+                    <div class="demo-section">
+                        <h4>不同位置</h4>
+                        <div class="position-demo">
+                            <UITooltip text="上方提示" placement="top">
+                                <button>上</button>
+                            </UITooltip>
+                            <UITooltip text="下方提示" placement="bottom">
+                                <button>下</button>
+                            </UITooltip>
+                            <UITooltip text="左侧提示" placement="left">
+                                <button>左</button>
+                            </UITooltip>
+                            <UITooltip text="右侧提示" placement="right">
+                                <button>右</button>
+                            </UITooltip>
+                        </div>
+                    </div>
+                    <div class="demo-section">
+                        <h4>不同主题</h4>
+                        <UITooltip text="深色主题" theme="dark">
+                            <button>深色</button>
+                        </UITooltip>
+                        <UITooltip text="浅色主题" theme="light">
+                            <button>浅色</button>
+                        </UITooltip>
+                    </div>
+                    <div class="demo-section">
+                        <h4>自定义内容</h4>
+                        <UITooltip>
+                            <template #content>
+                                <div class="custom-tooltip">
+                                    <strong>自定义标题</strong>
+                                    <p>这是自定义的提示内容</p>
+                                </div>
+                            </template>
+                            <button>自定义内容</button>
+                        </UITooltip>
+                    </div>
+                    <div class="demo-section">
+                        <h4>点击触发</h4>
+                        <UITooltip text="点击显示的提示" trigger="click">
+                            <button>点击</button>
+                        </UITooltip>
+                    </div>
+                    <div class="demo-section overflow-test">
+                        <h4>overflow:hidden 测试</h4>
+                        <div class="overflow-box">
+                            <UITooltip text="这个提示不会被裁剪，始终可见！">
+                                <span>鼠标移入这里测试</span>
+                            </UITooltip>
+                        </div>
+                    </div>
+                </div>
             </template>
             <!-- 右侧面板 -->
             <template #second>
@@ -99,5 +160,70 @@ onMounted(async () => {
     padding-top: 0;
     padding-right: 0;
     padding-bottom: 0;
+}
+
+.tooltip-demo {
+    padding: 16px;
+}
+
+.tooltip-demo h3 {
+    margin: 0 0 16px 0;
+    font-size: 18px;
+}
+
+.tooltip-demo h4 {
+    margin: 12px 0 8px 0;
+    font-size: 14px;
+    color: #666;
+}
+
+.demo-section {
+    margin-bottom: 16px;
+}
+
+.demo-section button {
+    padding: 8px 16px;
+    margin-right: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.demo-section button:hover {
+    background: #f5f5f5;
+}
+
+.position-demo {
+    display: flex;
+    gap: 8px;
+}
+
+.custom-tooltip {
+    padding: 4px 0;
+}
+
+.custom-tooltip strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.custom-tooltip p {
+    margin: 0;
+    font-size: 12px;
+    color: #ccc;
+}
+
+.overflow-test {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px dashed #ccc;
+}
+
+.overflow-box {
+    overflow: hidden;
+    padding: 8px;
+    background: #f0f0f0;
+    border-radius: 4px;
 }
 </style>
