@@ -64,7 +64,7 @@ const emit = defineEmits<{
 
 const triggerRef = ref<HTMLElement | null>(null);
 const tooltipRef = ref<HTMLElement | null>(null);
-const visible = ref(false);
+const visible = defineModel<boolean>();
 const position = ref({ x: 0, y: 0 });
 const transform = ref('');
 

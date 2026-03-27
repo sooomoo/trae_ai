@@ -9,6 +9,7 @@ import { fps } from './core/fps';
 
 
 const leftPanelSize = ref(0);
+const tooltipVisible = ref(false);
 
 const handleSizeChanged = (size: number) => {
     leftPanelSize.value = size;
@@ -112,6 +113,13 @@ onMounted(async () => {
                         <UITooltip text="点击显示的提示" trigger="click">
                             <button>点击</button>
                         </UITooltip>
+                    </div>
+                    <div class="demo-section">
+                        <h4>手动触发 (v-model)</h4>
+                        <UITooltip text="通过v-model控制" trigger="manual" v-model="tooltipVisible">
+                            <button @click="tooltipVisible = !tooltipVisible">切换</button>
+                        </UITooltip>
+                        <span class="tooltip-status">{{ tooltipVisible ? '显示' : '隐藏' }}</span>
                     </div>
                     <div class="demo-section overflow-test">
                         <h4>overflow:hidden 测试</h4>
