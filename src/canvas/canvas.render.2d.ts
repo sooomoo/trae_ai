@@ -930,7 +930,8 @@ export class Renderer2D implements Renderer {
           width,
           left,
           defaultFill,
-          defaultFontFamily
+          defaultFontFamily,
+          shouldSnap
         );
 
         currentX += metrics.width;
@@ -956,10 +957,15 @@ export class Renderer2D implements Renderer {
     maxWidth: number,
     containerX: number,
     defaultFill: string,
-    defaultFontFamily: string
+    defaultFontFamily: string,
+    shouldSnap: boolean
   ): void {
     if (!this.ctx || !text) return;
     this.ctx.save();
+
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
+    const x2 = snap(x);
+    const y2 = snap(y);
 
     const fontSize = style.fontSize || 14;
     const lineHeight = style.lineHeight || fontSize * 1.5;
@@ -969,40 +975,40 @@ export class Renderer2D implements Renderer {
 
     if (style.backgroundColor) { 
       const metrics = this.ctx.measureText(text);
-      // console.log('metrics',metrics);
-      const bgHeight = fontSize + 4;
-      const bgY = y - metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent - 2 ;
+      const bgHeight = snap(fontSize + 4);
+      const bgY = snap(y2 - metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent - 2);
       this.ctx.fillStyle = style.backgroundColor;
-      this.ctx.fillRect(x - 1, bgY, metrics.width + 2, bgHeight);
+      this.ctx.fillRect(snap(x - 1), bgY, snap(metrics.width + 2), bgHeight);
     }
 
     this.ctx.fillStyle = style.color || defaultFill;
     
     if (fontStyle === 'italic') {
-      this.ctx.translate(this.pixelSnap(0.25 * y), 0);
+      this.ctx.translate(snap(0.25 * y2), 0);
       this.ctx.transform(1, 0, -0.25, 1, 0, 0);
     }
 
     this.ctx.textBaseline = 'bottom';
-    this.ctx.fillText(text, x, y);
+    this.ctx.fillText(text, x2, y2);
 
     if (style.textDecoration && style.textDecoration !== 'none') {
       const metrics = this.ctx.measureText(text);
       this.ctx.strokeStyle = style.textDecorationColor || style.color || defaultFill;
-      this.ctx.lineWidth = 1;
+      this.ctx.lineWidth = snap(1);
       
       let decorY: number;
       if (style.textDecoration === 'underline') {
-        decorY = y - 2;
+        decorY = y2 - 2;
       } else if (style.textDecoration === 'overline') {
-        decorY = y - fontSize + 2;
+        decorY = y2 - fontSize + 2;
       } else {
-        decorY = y - fontSize / 2;
+        decorY = y2 - fontSize / 2;
       }
+      decorY = snap(decorY);
       
       this.ctx.beginPath();
-      this.ctx.moveTo(x, decorY);
-      this.ctx.lineTo(x + metrics.width, decorY);
+      this.ctx.moveTo(snap(x2),  decorY);
+      this.ctx.lineTo(snap(x + metrics.width), decorY);
       this.ctx.stroke();
     }
     this.ctx.restore();
