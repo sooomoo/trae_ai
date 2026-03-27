@@ -1104,14 +1104,17 @@ export class Renderer2D implements Renderer {
 
     if (style.backgroundColor) {
       const metrics = this.ctx.measureText(text);
+      const bgHeight = fontSize + 4;
+      const bgY = y - fontSize - (bgHeight - fontSize) / 2;
       this.ctx.fillStyle = style.backgroundColor;
-      this.ctx.fillRect(x, y, metrics.width, lineHeight);
+      this.ctx.fillRect(x, bgY, metrics.width, bgHeight);
     }
 
     this.ctx.fillStyle = style.color || defaultFill;
 
-    this.ctx.textBaseline = 'top';
+    this.ctx.textBaseline = 'bottom';
     this.ctx.fillText(text, x, y);
+    this.ctx.textBaseline = 'top';
 
     if (style.textDecoration && style.textDecoration !== 'none') {
       const metrics = this.ctx.measureText(text);
@@ -1120,11 +1123,11 @@ export class Renderer2D implements Renderer {
       
       let decorY: number;
       if (style.textDecoration === 'underline') {
-        decorY = y + fontSize - 1;
+        decorY = y - 2;
       } else if (style.textDecoration === 'overline') {
-        decorY = y + 1;
+        decorY = y - fontSize + 2;
       } else {
-        decorY = y + fontSize / 2;
+        decorY = y - fontSize / 2;
       }
       
       this.ctx.beginPath();
