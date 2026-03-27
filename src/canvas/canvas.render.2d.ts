@@ -1,5 +1,5 @@
 import { type Renderer, type RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip } from './canvas.share';
+import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, RichTextElement, RichTextSegment } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 
@@ -175,6 +175,9 @@ export class Renderer2D implements Renderer {
           break;
         case ElementType.IMAGE:
           this.renderImage(element as ImageElement, isAnimating, hasAnimatingAncestor);
+          break;
+        case ElementType.RICH_TEXT:
+          this.renderRichText(element as any, isAnimating, hasAnimatingAncestor);
           break;
       }
 
@@ -853,6 +856,282 @@ export class Renderer2D implements Renderer {
     ctx.drawImage(img, 0, imgHeight - bottom, left, bottom, 0, top + centerHeight, left, bottom);
     ctx.drawImage(img, left, imgHeight - bottom, centerX, bottom, left, top + centerHeight, centerWidth, bottom);
     ctx.drawImage(img, imgWidth - right, imgHeight - bottom, right, bottom, left + centerWidth, top + centerHeight, right, bottom);
+  }
+
+  /**
+   * Clean HTML-like rich text and extract segments
+   */
+  private cleanRichText(html: string): RichTextSegment[] {
+    const segments: RichTextSegment[] = [];
+    const stack: RichTextSegment[] = [];
+    
+    const defaultSegment: RichTextSegment = {
+      text: '',
+      color: undefined,
+      backgroundColor: undefined,
+      font: this.defaultFont,
+      fontSize: undefined,
+      fontFamily: undefined,
+      fontWeight: undefined,
+      fontStyle: undefined,
+      textDecoration: undefined,
+      textDecorationColor: undefined,
+      textDecorationStyle: undefined,
+      lineHeight: undefined
+    };
+
+    let currentText = '';
+    let i = 0;
+    let tagStart = -1;
+    let isTag = false;
+    let isClosingTag = false;
+    let tagName = '';
+    let currentStyle = { ...defaultSegment };
+
+    const pushText = (text: string) => {
+      if (!text) return;
+      if (segments.length > 0 && segments[segments.length - 1]!.color === currentStyle.color &&
+          segments[segments.length - 1]!.backgroundColor === currentStyle.backgroundColor &&
+          segments[segments.length - 1]!.font === currentStyle.font &&
+          segments[segments.length - 1]!.fontSize === currentStyle.fontSize &&
+          segments[segments.length - 1]!.fontWeight === currentStyle.fontWeight &&
+          segments[segments.length - 1]!.fontStyle === currentStyle.fontStyle &&
+          segments[segments.length - 1]!.textDecoration === currentStyle.textDecoration) {
+        segments[segments.length - 1]!.text += text;
+      } else {
+        segments.push({
+          ...currentStyle,
+          text
+        });
+      }
+    };
+
+    while (i < html.length) {
+      const char = html[i];
+
+      if (char === '<' && !isTag) {
+        if (currentText) {
+          pushText(currentText);
+          currentText = '';
+        }
+        isTag = true;
+        tagStart = i + 1;
+      } else if (char === '>' && isTag) {
+        tagName = html.slice(tagStart, i).trim().toLowerCase();
+        
+        if (tagName.startsWith('/')) {
+          isClosingTag = true;
+          tagName = tagName.slice(1);
+        } else {
+          isClosingTag = false;
+        }
+
+        const styleProps: Partial<RichTextSegment> = {};
+
+        if (tagName.startsWith('span') || tagName.startsWith('font')) {
+          const styleMatch = tagName.match(/style="([^"]*)"/);
+          if (styleMatch) {
+            const styles = styleMatch[1]!.split(';');
+            for (const style of styles) {
+              const [key, value] = style.split(':').map(s => s.trim());
+              if (!key || !value) continue;
+              
+              switch (key) {
+                case 'color':
+                  styleProps.color = value;
+                  break;
+                case 'background':
+                case 'background-color':
+                  styleProps.backgroundColor = value;
+                  break;
+                case 'font-size':
+                  styleProps.fontSize = parseFloat(value);
+                  break;
+                case 'font-family':
+                  styleProps.fontFamily = value.replace(/['"]/g, '');
+                  break;
+                case 'font-weight':
+                  styleProps.fontWeight = isNaN(Number(value)) ? value : Number(value);
+                  break;
+                case 'font-style':
+                  styleProps.fontStyle = value as 'normal' | 'italic';
+                  break;
+                case 'text-decoration':
+                  styleProps.textDecoration = value as 'none' | 'underline' | 'overline' | 'line-through';
+                  break;
+              }
+            }
+          }
+
+          const colorMatch = tagName.match(/color="([^"]*)"/);
+          if (colorMatch) {
+            styleProps.color = colorMatch[1];
+          }
+        }
+
+        if (!isClosingTag && tagName !== 'br' && tagName !== 'p' && tagName !== 'div') {
+          stack.push({ ...currentStyle });
+          currentStyle = { ...currentStyle, ...styleProps };
+        } else if (isClosingTag && tagName !== 'br' && tagName !== 'p' && tagName !== 'div') {
+          if (stack.length > 0) {
+            currentStyle = stack.pop()!;
+          }
+        }
+
+        if (tagName === 'br') {
+          pushText('\n');
+        }
+
+        isTag = false;
+        tagStart = -1;
+      } else if (!isTag) {
+        currentText += char;
+      }
+
+      i++;
+    }
+
+    if (currentText) {
+      pushText(currentText);
+    }
+
+    return segments;
+  }
+
+  /**
+   * Render rich text with word wrap
+   */
+  private renderRichText(element: RichTextElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
+    if (!this.ctx || !element.segments || element.segments.length === 0) return;
+
+    let left = element.__renderX ?? element.left ?? 0;
+    let top = element.__renderY ?? element.top ?? 0;
+    const width = element.width ?? 200;
+    const lineHeight = element.lineHeight ?? 20;
+    const textAlign = element.textAlign ?? 'left';
+    const defaultFill = element.fill ?? '#000';
+
+    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    if (shouldSnap) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+    }
+
+    const defaultFontSize = 14;
+    const defaultLineHeight = lineHeight || defaultFontSize * 1.5;
+
+    const buildFontString = (style: RichTextSegment): string => {
+      const fontStyle = style.fontStyle || 'normal';
+      const fontWeight = style.fontWeight || 'normal';
+      const fontSize = style.fontSize || defaultFontSize;
+      const fontFamily = style.fontFamily || 'system-ui, sans-serif';
+      const result = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
+      return result;
+    };
+
+    let currentX = left;
+    let currentY = top;
+    let lineStartX = left;
+    let lineMaxHeight = defaultLineHeight;
+
+    for (let i = 0; i < element.segments.length; i++) {
+      const segment = element.segments[i]!;
+      const fontSize = segment.fontSize || defaultFontSize;
+      const segLineHeight = segment.lineHeight || lineHeight || fontSize * 1.5;
+      lineMaxHeight = Math.max(lineMaxHeight, segLineHeight);
+
+      if (segment.text === '\n') {
+        currentX = left;
+        currentY += lineMaxHeight;
+        lineMaxHeight = defaultLineHeight;
+        continue;
+      }
+
+      const lines = segment.text.split('\n');
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        const lineText = lines[lineIdx]!;
+        
+        this.ctx!.font = buildFontString(segment);
+        const metrics = this.ctx!.measureText(lineText);
+
+        if (currentX + metrics.width > left + width && currentX > left) {
+          currentX = left;
+          currentY += lineMaxHeight;
+          lineMaxHeight = segLineHeight;
+        }
+
+        this.drawRichTextSegment(
+          lineText,
+          currentX,
+          currentY,
+          segment,
+          textAlign,
+          width,
+          left,
+          defaultFill
+        );
+
+        currentX += metrics.width;
+
+        if (lineIdx < lines.length - 1) {
+          currentX = left;
+          currentY += lineMaxHeight;
+          lineMaxHeight = defaultLineHeight;
+        }
+      }
+    }
+  }
+
+  /**
+   * Draw a single rich text segment
+   */
+  private drawRichTextSegment(
+    text: string,
+    x: number,
+    y: number,
+    style: RichTextSegment,
+    textAlign: 'left' | 'center' | 'right',
+    maxWidth: number,
+    containerX: number,
+    defaultFill: string
+  ): void {
+    if (!this.ctx || !text) return;
+
+    const fontSize = style.fontSize || 14;
+    const lineHeight = style.lineHeight || fontSize * 1.5;
+
+    this.ctx.font = `${style.fontStyle || 'normal'} ${style.fontWeight || 'normal'} ${fontSize}px ${style.fontFamily || 'system-ui, sans-serif'}`;
+
+    if (style.backgroundColor) {
+      const metrics = this.ctx.measureText(text);
+      this.ctx.fillStyle = style.backgroundColor;
+      this.ctx.fillRect(x, y, metrics.width, lineHeight);
+    }
+
+    this.ctx.fillStyle = style.color || defaultFill;
+
+    this.ctx.textBaseline = 'top';
+    this.ctx.fillText(text, x, y);
+
+    if (style.textDecoration && style.textDecoration !== 'none') {
+      const metrics = this.ctx.measureText(text);
+      this.ctx.strokeStyle = style.textDecorationColor || style.color || defaultFill;
+      this.ctx.lineWidth = 1;
+      
+      let decorY: number;
+      if (style.textDecoration === 'underline') {
+        decorY = y + fontSize - 1;
+      } else if (style.textDecoration === 'overline') {
+        decorY = y + 1;
+      } else {
+        decorY = y + fontSize / 2;
+      }
+      
+      this.ctx.beginPath();
+      this.ctx.moveTo(x, decorY);
+      this.ctx.lineTo(x + metrics.width, decorY);
+      this.ctx.stroke();
+    }
   }
 }
 

@@ -10,7 +10,9 @@ import {
   type LineElement,
   type PathElement,
   type RectElement,
-  type ClipWithRef
+  type ClipWithRef,
+  type RichTextElement,
+  type RichTextSegment
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
@@ -805,6 +807,206 @@ export namespace Elements {
       children: options.children,
       clip: options.clip
     };
+  }
+
+  export function createRichText(options: {
+    id?: string;
+    left: number;
+    top: number;
+    width: number;
+    segments: RichTextSegment[];
+    lineHeight?: number;
+    textAlign?: 'left' | 'center' | 'right';
+    fill?: string;
+    opacity?: number;
+    layout?: LayoutType;
+    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
+    children?: string[];
+    clip?: Clip;
+  }): RichTextElement {
+    return {
+      id: options.id || `richtext_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      type: ElementType.RICH_TEXT,
+      left: options.left,
+      top: options.top,
+      width: options.width,
+      segments: options.segments,
+      lineHeight: options.lineHeight,
+      textAlign: options.textAlign,
+      fill: options.fill,
+      opacity: options.opacity,
+      layout: options.layout,
+      layoutOptions: options.layoutOptions,
+      children: options.children,
+      clip: options.clip
+    };
+  }
+
+  export function parseRichText(html: string): RichTextSegment[] {
+    const segments: RichTextSegment[] = [];
+    const stack: RichTextSegment[] = [];
+    
+    const defaultSegment: RichTextSegment = {
+      text: '',
+      color: undefined,
+      backgroundColor: undefined,
+      font: undefined,
+      fontSize: undefined,
+      fontFamily: undefined,
+      fontWeight: undefined,
+      fontStyle: undefined,
+      textDecoration: undefined,
+      textDecorationColor: undefined,
+      textDecorationStyle: undefined,
+      lineHeight: undefined
+    };
+
+    let currentText = '';
+    let i = 0;
+    let tagStart = -1;
+    let isTag = false;
+    let isClosingTag = false;
+    let tagName = '';
+    let currentStyle: RichTextSegment = { ...defaultSegment };
+
+    const pushText = (text: string) => {
+      if (!text) return;
+      const lastSegment = segments[segments.length - 1];
+      const fontWeightMatch = (a: number | string | undefined, b: number | string | undefined) => {
+        if (a === b) return true;
+        if (a === 'bold' && b === 700) return true;
+        if (a === 700 && b === 'bold') return true;
+        if (a === 'normal' && b === 400) return true;
+        if (a === 400 && b === 'normal') return true;
+        return false;
+      };
+      if (lastSegment && 
+          lastSegment.color === currentStyle.color &&
+          lastSegment.backgroundColor === currentStyle.backgroundColor &&
+          lastSegment.fontSize === currentStyle.fontSize &&
+          fontWeightMatch(lastSegment.fontWeight, currentStyle.fontWeight) &&
+          lastSegment.fontStyle === currentStyle.fontStyle &&
+          lastSegment.textDecoration === currentStyle.textDecoration) {
+        lastSegment.text += text;
+      } else {
+        segments.push({
+          ...currentStyle,
+          text
+        });
+      }
+    };
+
+    while (i < html.length) {
+      const char = html[i];
+
+      if (char === '<' && !isTag) {
+        if (currentText) {
+          pushText(currentText);
+          currentText = '';
+        }
+        isTag = true;
+        tagStart = i + 1;
+      } else if (char === '>' && isTag) {
+        const fullTag = html.slice(tagStart, i).trim();
+        
+        const closeMatch = fullTag.match(/^\/(\w+)/);
+        if (closeMatch) {
+          isClosingTag = true;
+          tagName = closeMatch[1]!.toLowerCase();
+        } else {
+          isClosingTag = false;
+          const tagMatch = fullTag.match(/^(\w+)/);
+          tagName = tagMatch ? tagMatch[1]!.toLowerCase() : '';
+        }
+
+        const styleProps: Partial<RichTextSegment> = {};
+
+        if ((tagName === 'span' || tagName === 'font') && fullTag.includes('style=')) {
+          const styleMatch = fullTag.match(/style=["']([^"']*)["']/);
+          if (styleMatch) {
+            const styles = styleMatch[1]!.split(';');
+            for (const style of styles) {
+              const [key, value] = style.split(':').map(s => s.trim());
+              if (!key || !value) continue;
+              
+              switch (key) {
+                case 'color':
+                  styleProps.color = value;
+                  break;
+                case 'background':
+                case 'background-color':
+                  styleProps.backgroundColor = value;
+                  break;
+                case 'font-size':
+                  styleProps.fontSize = parseFloat(value);
+                  break;
+                case 'font-family':
+                  styleProps.fontFamily = value.replace(/['"]/g, '');
+                  break;
+                case 'font-weight':
+                  if (value === 'bold') {
+                    styleProps.fontWeight = 700;
+                  } else if (value === 'normal') {
+                    styleProps.fontWeight = 400;
+                  } else {
+                    styleProps.fontWeight = isNaN(Number(value)) ? value : Number(value);
+                  }
+                  break;
+                case 'font-style':
+                  styleProps.fontStyle = value as 'normal' | 'italic';
+                  break;
+                case 'text-decoration':
+                  styleProps.textDecoration = value as 'none' | 'underline' | 'overline' | 'line-through';
+                  break;
+              }
+            }
+          }
+
+          const colorMatch = fullTag.match(/color=["']([^"']*)["']/);
+          if (colorMatch) {
+            styleProps.color = colorMatch[1];
+          }
+        }
+
+        if (tagName === 'b' || tagName === 'strong') {
+          styleProps.fontWeight = 700;
+        } else if (tagName === 'i' || tagName === 'em') {
+          styleProps.fontStyle = 'italic';
+        } else if (tagName === 'u') {
+          styleProps.textDecoration = 'underline';
+        } else if (tagName === 's' || tagName === 'strike' || tagName === 'del') {
+          styleProps.textDecoration = 'line-through';
+        }
+
+        if (!isClosingTag && !['br', 'p', 'div', 'span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
+          // Keep pushing for unhandled tags but don't change style
+        } else if (!isClosingTag && ['span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
+          stack.push({ ...currentStyle });
+          currentStyle = { ...currentStyle, ...styleProps };
+        } else if (isClosingTag && ['span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
+          if (stack.length > 0) {
+            currentStyle = stack.pop()!;
+          }
+        }
+
+        if (tagName === 'br') {
+          pushText('\n');
+        }
+
+        isTag = false;
+        tagStart = -1;
+      } else if (!isTag) {
+        currentText += char;
+      }
+
+      i++;
+    }
+
+    if (currentText) {
+      pushText(currentText);
+    }
+
+    return segments;
   }
 }
 

@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { Canvas, Elements, Layout } from './canvas/canvas';
 import { LayoutType } from './canvas/canvas.share';
-import { dpr } from './core/dpr';
 import { CanvasContainer } from './canvas/canvas.container';
 
 // Canvas ref
 const canvasContainerRef = ref<HTMLDivElement | null>(null);
 // FPS display
-import { fps } from './core/fps';
 // Canvas instance
 let canvas: Canvas | null = null;
 // Canvas container
@@ -17,9 +15,6 @@ let canvasContainer: CanvasContainer | null = null;
 const rendererType = ref<'2d' | 'webgpu'>('2d');
 // Track which demos are created
 const demosCreated = ref<Set<string>>(new Set());
-watch(dpr, (newDpr) => {
-  canvas?.changeDpr(newDpr);
-});
 
 onMounted(() => {
   if (!canvasContainerRef.value) return;
@@ -600,6 +595,35 @@ function createBasicDemo() {
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clipCircleText);
+
+  // RichText Demo
+  const richTextTitle = Elements.createText({
+    left: 100,
+    top: 320,
+    text: 'RichText Demo',
+    fill: '#000',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(richTextTitle);
+
+  const richTextHtml = `这是普通文本<b>这是加粗文本</b>，<i>这是斜体</i>，<u>这是下划线</u>，
+<s>这是删除线</s>，
+<span style="color: red">这是红色</span>，<span style="background: yellow">这是黄色背景</span>，
+<span style="font-size: 20px">大字体</span>，<span style="font-weight: bold">粗体</span>，
+<span style="font-style: italic">斜体</span>`;
+
+  const segments = Elements.parseRichText(richTextHtml);
+  console.log('Parsed segments:', segments);
+  
+  const richText = Elements.createRichText({
+    left: 1100,
+    top: 50,
+    width: 400,
+    segments: segments,
+    lineHeight: 24,
+    fill: '#fff'
+  });
+  canvas.addElement(richText);
 
   demosCreated.value.add('basic');
 }

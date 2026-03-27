@@ -215,6 +215,9 @@ onMounted(() => {
             visibleRowCount.value = Math.floor(height / rowHeight) + buffer * 2
             drawVisibleRows()
         }
+        canvasContainer.canvas.addEventListener('click', (evt) => {
+          console.log('click', evt)
+        })
     }
     updateOrderColumnWidth()
     visibleRowCount.value = Math.floor(canvasContainer!.canvas.height / rowHeight) + buffer * 2
@@ -243,7 +246,7 @@ onUnmounted(() => {
             <div :style="{ height: totalHeight + 'px', width: columnsWidth + 'px' }"></div>
         </div>
         <div class="ui-table-body" ref="bodyRef"> </div>
-        <div class="table-stats">
+        <!-- <div class="table-stats">
             <div class="stat-item">
                 <span class="stat-label">总数据量:</span>
                 <span class="stat-value">{{ data.length.toLocaleString() }}</span>
@@ -260,7 +263,7 @@ onUnmounted(() => {
                 <span class="stat-label">结束行:</span>
                 <span class="stat-value">{{ Math.min(startIndex + visibleRowCount, data.length) }}</span>
             </div>
-        </div>
+        </div> -->
     </div>
 </template>
 

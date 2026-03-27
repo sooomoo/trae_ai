@@ -32,7 +32,8 @@ export enum ElementType {
   TEXT = 'text',
   LINE = 'line',
   PATH = 'path',
-  IMAGE = 'image'
+  IMAGE = 'image',
+  RICH_TEXT = 'richText'
 }
 
 // Layout types
@@ -117,6 +118,32 @@ export interface ImageElement extends Element {
   };
 }
 
+// Rich text segment
+export interface RichTextSegment {
+  text: string;
+  color?: string;
+  backgroundColor?: string;
+  font?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic';
+  textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
+  textDecorationColor?: string;
+  textDecorationStyle?: 'solid' | 'double' | 'dashed' | 'dotted';
+  lineHeight?: number;
+}
+
+// Rich text element
+export interface RichTextElement extends Element {
+  type: ElementType.RICH_TEXT;
+  segments: RichTextSegment[];
+  width: number;
+  lineHeight?: number;
+  textAlign?: 'left' | 'center' | 'right';
+  fill?: string;
+}
+
 // Clip types
 export type ClipType = 'rect' | 'roundedRect' | 'path';
 
@@ -154,4 +181,4 @@ export interface ClipWithRef {
 }
 
 // Union type for all element types
-export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement;
+export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement | RichTextElement;
