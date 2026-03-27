@@ -1,5 +1,17 @@
 import type { Element } from './canvas.share';
 
+/**
+ * 保留2位小数
+ */
+export function round2(num: number): number {
+  return Math.round(num * 100) / 100;
+}
+/**
+ * 保留3位小数
+ */
+export function round3(num: number): number {
+  return Math.round(num * 1000) / 1000;
+}
 
 /**
  * Snap a value to physical pixels for crisp rendering
@@ -10,7 +22,7 @@ export function pixelSnap(size: number, dpr: number): number {
 }
 
 export function pixelSnapFloor(size: number, dpr: number): number {
-  return Math.floor(size * dpr) / dpr;
+  return  Math.floor(size * dpr) / dpr;
 }
 
 export function pixelSnapCeil(size: number, dpr: number): number {

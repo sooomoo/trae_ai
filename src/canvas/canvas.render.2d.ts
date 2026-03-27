@@ -1,4 +1,4 @@
-import type { Renderer, RendererInitOptions } from './canvas.render';
+import { type Renderer, type RendererInitOptions } from './canvas.render';
 import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
@@ -76,7 +76,9 @@ export class Renderer2D implements Renderer {
    * @param size The size value to snap
    */
   pixelSnap(size: number): number {
-    return Math.round(size * this.dpr) / this.dpr;
+    const v = Math.round(size * this.dpr) / this.dpr;
+    // return round3(v);
+    return v
   }
 
   /**
@@ -105,12 +107,12 @@ export class Renderer2D implements Renderer {
     const dprChanged = this.dpr !== dpr;
 
     this.dpr = dpr;
-    this._width = Math.round(width * dpr) / dpr; // 此处向下取整，确保像素整数
-    this._height = Math.round(height * dpr) / dpr; // 此处向下取整，确保像素整数 
+    this._width = width;  // 此处向下取整，确保像素整数
+    this._height = height; // 此处向下取整，确保像素整数 
     const canvasWidth = this._width * dpr;
     const canvasHeight = this._height * dpr;
-    this.canvas.width = canvasWidth;
-    this.canvas.height = canvasHeight;
+    this.canvas.width = Math.round(canvasWidth);
+    this.canvas.height = Math.round(canvasHeight);
     console.log('2D Renderer resized to:', this._width, this._height, this.canvas.width, this.canvas.height, canvasWidth, canvasHeight);
 
     if (dprChanged) {

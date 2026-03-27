@@ -13,7 +13,7 @@ import {
   type ClipWithRef
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { pixelSnapFloor, type Renderer } from './canvas.render';
+import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 
@@ -436,6 +436,9 @@ export class Canvas {
     this.dpr = window.devicePixelRatio;
     this._width = pixelSnapFloor(width, this.dpr); // 此处向下取整，确保像素整数
     this._height = pixelSnapFloor(height, this.dpr); // 此处向下取整，确保像素整数
+    this._width = round2(this._width); // 保留2位小数, 超过2位小数会导致画布偶尔出现模糊，主要是 style.width 无法支持更多的小数位
+    this._height = round2(this._height); // 保留2位小数, 超过2位小数会导致画布偶尔出现模糊，主要是 style.height 无法支持更多的小数位
+    console.log('Canvas resized to:', this._width, this._height);
     this.canvas.style.width = `${this._width}px`;
     this.canvas.style.height = `${this._height}px`;
     this.renderer.resize(this._width, this._height, this.dpr);
