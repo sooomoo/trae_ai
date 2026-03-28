@@ -16,6 +16,11 @@ export interface Element {
   stroke?: string;
   strokeWidth?: number;
   opacity?: number;
+  // Transform properties
+  translate?: { x: number; y: number };
+  scale?: { x: number; y: number };
+  rotate?: number;
+  transformOrigin?: { x: number; y: number };
   __renderX?: number;
   __renderY?: number;
   __isAnimating?: boolean;

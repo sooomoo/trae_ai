@@ -2,19 +2,22 @@
 import { ref } from 'vue';
 import Demo from './Demo.vue';
 import Demo2 from './Demo2.vue';
+import DemoTransform from './DemoTransform.vue';
 import { dpr } from './core/dpr';
 import { fps } from './core/fps';
 
-const tab = ref<'demo' | 'demo2'>('demo')
+const tab = ref<'demo' | 'demo2' | 'demoTransform'>('demo')
 
 </script>
 
 <template>
   <Demo v-if="tab === 'demo'" />
-  <Demo2 v-else />
+  <Demo2 v-else-if="tab === 'demo2'" />
+  <DemoTransform v-else-if="tab === 'demoTransform'" />
   <div class="tabs">
     <div @click="tab = 'demo'" class="button">Demo</div>
     <div @click="tab = 'demo2'" class="button">Demo2</div>
+    <div @click="tab = 'demoTransform'" class="button">Transform</div>
     <div class="stats">
       <div>DPR: {{ dpr }}</div>
       <div>FPS: {{ fps }}</div>

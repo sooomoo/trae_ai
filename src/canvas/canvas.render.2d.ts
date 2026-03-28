@@ -160,6 +160,10 @@ export class Renderer2D implements Renderer {
         this.applyClip(element.clip, element, hasAnimatingAncestor);
       }
 
+      if (element.translate || element.scale || element.rotate || element.transformOrigin) {
+        this.applyTransform(element);
+      }
+
       switch (element.type) {
         case ElementType.RECT:
           this.renderRect(element as RectElement, isAnimating, hasAnimatingAncestor);
@@ -182,6 +186,35 @@ export class Renderer2D implements Renderer {
       }
 
       this.ctx.restore();
+    }
+  }
+
+  /**
+   * Apply transform to the canvas context
+   */
+  private applyTransform(element: Element): void {
+    if (!this.ctx) return;
+
+    const left = (element as any).__renderX ?? element.left ?? 0;
+    const top = (element as any).__renderY ?? element.top ?? 0;
+
+    const originX = left + (element.transformOrigin?.x ?? 0);
+    const originY = top + (element.transformOrigin?.y ?? 0);
+
+    if (element.translate) {
+      this.ctx.translate(element.translate.x, element.translate.y);
+    }
+
+    if (element.rotate) {
+      this.ctx.translate(originX, originY);
+      this.ctx.rotate((element.rotate * Math.PI) / 180);
+      this.ctx.translate(-originX, -originY);
+    }
+
+    if (element.scale) {
+      this.ctx.translate(originX, originY);
+      this.ctx.scale(element.scale.x, element.scale.y);
+      this.ctx.translate(-originX, -originY);
     }
   }
 

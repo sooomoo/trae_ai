@@ -618,6 +618,10 @@ export namespace Elements {
     stroke?: string;
     strokeWidth?: number;
     opacity?: number;
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    rotate?: number;
+    transformOrigin?: { x: number; y: number };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -635,6 +639,10 @@ export namespace Elements {
       stroke: options.stroke,
       strokeWidth: options.strokeWidth,
       opacity: options.opacity,
+      translate: options.translate,
+      scale: options.scale,
+      rotate: options.rotate,
+      transformOrigin: options.transformOrigin,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,
@@ -667,6 +675,8 @@ export namespace Elements {
     maxWidth?: number;
     lineHeight?: number;
     maxLines?: number;
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -698,6 +708,8 @@ export namespace Elements {
       maxLines: options.maxLines,
       width: options.width,
       height: options.height,
+      translate: options.translate,
+      scale: options.scale,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,
@@ -715,6 +727,10 @@ export namespace Elements {
     opacity?: number;
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    rotate?: number;
+    transformOrigin?: { x: number; y: number };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -731,6 +747,10 @@ export namespace Elements {
       opacity: options.opacity,
       lineCap: options.lineCap,
       lineJoin: options.lineJoin,
+      translate: options.translate,
+      scale: options.scale,
+      rotate: options.rotate,
+      transformOrigin: options.transformOrigin,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,
@@ -748,6 +768,10 @@ export namespace Elements {
     strokeWidth?: number;
     opacity?: number;
     closed?: boolean;
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    rotate?: number;
+    transformOrigin?: { x: number; y: number };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -764,6 +788,10 @@ export namespace Elements {
       strokeWidth: options.strokeWidth,
       opacity: options.opacity,
       closed: options.closed,
+      translate: options.translate,
+      scale: options.scale,
+      rotate: options.rotate,
+      transformOrigin: options.transformOrigin,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,
@@ -786,6 +814,10 @@ export namespace Elements {
       bottom?: number;
       left?: number;
     };
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    rotate?: number;
+    transformOrigin?: { x: number; y: number };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -802,6 +834,10 @@ export namespace Elements {
       opacity: options.opacity,
       objectFit: options.objectFit,
       slice: options.slice,
+      translate: options.translate,
+      scale: options.scale,
+      rotate: options.rotate,
+      transformOrigin: options.transformOrigin,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,
@@ -819,6 +855,10 @@ export namespace Elements {
     textAlign?: 'left' | 'center' | 'right';
     fill?: string;
     opacity?: number;
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    rotate?: number;
+    transformOrigin?: { x: number; y: number };
     layout?: LayoutType;
     layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
     children?: string[];
@@ -835,6 +875,10 @@ export namespace Elements {
       textAlign: options.textAlign,
       fill: options.fill,
       opacity: options.opacity,
+      translate: options.translate,
+      scale: options.scale,
+      rotate: options.rotate,
+      transformOrigin: options.transformOrigin,
       layout: options.layout,
       layoutOptions: options.layoutOptions,
       children: options.children,
