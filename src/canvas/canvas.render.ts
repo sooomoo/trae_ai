@@ -59,11 +59,6 @@ export interface Renderer {
   render(elements: Element[]): void;
 
   /**
-   * Set canvas transform
-   */
-  setCanvasTransform(translate: { x: number; y: number }, scale: { x: number; y: number }, scaleOrigin: { x: number; y: number }): void;
-
-  /**
    * Resize the canvas
    * @param width New width
    * @param height New height
