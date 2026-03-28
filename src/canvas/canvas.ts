@@ -178,11 +178,13 @@ export class Canvas {
 
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
-      const hasActiveAnimations = this.updateAnimations(timestamp);
+      const animatingElementIds = this.updateAnimations(timestamp);
 
-      if (hasActiveAnimations || this.needsLayout) {
+      if (this.needsLayout) {
         this.updateLayoutAndRenderables();
         this.needsLayout = false;
+      } else if (animatingElementIds.size > 0) {
+        this.updateAnimatingElements(animatingElementIds);
       }
 
       this.render();
@@ -193,9 +195,9 @@ export class Canvas {
     this.animationFrameId = requestAnimationFrame(renderLoop);
   }
 
-  private updateAnimations(timestamp: number): boolean {
+  private updateAnimations(timestamp: number): Set<string> {
     const animationsToRemove: string[] = [];
-    let hasActiveAnimations = false;
+    const animatingElementIds = new Set<string>();
 
     for (const [animId, anim] of this.animations) {
       const elapsed = timestamp - anim.startTime;
@@ -222,7 +224,7 @@ export class Canvas {
           (element as any)[anim.property] = currentValue;
         }
         element.__isAnimating = true;
-        hasActiveAnimations = true;
+        animatingElementIds.add(anim.elementId);
       }
 
       if (progress >= 1) {
@@ -253,7 +255,68 @@ export class Canvas {
       this.animations.delete(animId);
     }
 
-    return hasActiveAnimations;
+    return animatingElementIds;
+  }
+
+  private updateAnimatingElements(animatingElementIds: Set<string>): void {
+    const allAffectedIds = new Set<string>();
+
+    for (const elementId of animatingElementIds) {
+      this.collectDescendants(elementId, allAffectedIds);
+    }
+
+    for (const elementId of allAffectedIds) {
+      const element = this.elements.get(elementId);
+      if (!element) continue;
+
+      const newLeft = element.left ?? 0;
+      const newTop = element.top ?? 0;
+
+      if (element.parentId) {
+        const parent = this.elements.get(element.parentId);
+        if (parent) {
+          element.__renderX = (parent.__renderX ?? parent.left ?? 0) + newLeft;
+          element.__renderY = (parent.__renderY ?? parent.top ?? 0) + newTop;
+        } else {
+          element.__renderX = newLeft;
+          element.__renderY = newTop;
+        }
+      } else {
+        element.__renderX = newLeft;
+        element.__renderY = newTop;
+      }
+
+      const animatingAncestors = this.getAnimatingAncestors(elementId);
+      element.__hasAnimatingAncestor = animatingAncestors.size > 0;
+    }
+  }
+
+  private collectDescendants(elementId: string, result: Set<string>): void {
+    result.add(elementId);
+    const element = this.elements.get(elementId);
+    if (!element || !element.children) return;
+
+    for (const childId of element.children) {
+      this.collectDescendants(childId, result);
+    }
+  }
+
+  private getAnimatingAncestors(elementId: string): Set<string> {
+    const animatingAncestors = new Set<string>();
+    const element = this.elements.get(elementId);
+    if (!element) return animatingAncestors;
+
+    let current = element;
+    while (current.parentId) {
+      const parent = this.elements.get(current.parentId);
+      if (!parent) break;
+      if (parent.__isAnimating) {
+        animatingAncestors.add(parent.id);
+      }
+      current = parent;
+    }
+
+    return animatingAncestors;
   }
 
   private render(): void {
