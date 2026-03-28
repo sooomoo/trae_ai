@@ -428,10 +428,10 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimText);
 
-  canvas.animate('colorAnimRect1', 'fill', '#3498db', '#e74c3c', 1500, 'easeInOutQuad', true, true);
-  canvas.animate('colorAnimRect2', 'fill', '#e74c3c', '#9b59b6', 1500, 'easeInOutQuad', true, true);
-  canvas.animate('colorAnimRect3', 'fill', '#2ecc71', '#3498db', 1500, 'easeInOutQuad', true, true);
-  canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad', true, true);
+  // canvas.animate('colorAnimRect1', 'fill', '#3498db', '#e74c3c', 1500, 'easeInOutQuad', true, true);
+  // canvas.animate('colorAnimRect2', 'fill', '#e74c3c', '#9b59b6', 1500, 'easeInOutQuad', true, true);
+  // canvas.animate('colorAnimRect3', 'fill', '#2ecc71', '#3498db', 1500, 'easeInOutQuad', true, true);
+  // canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad', true, true);
 
   // Clip Demo Section
   const clipSectionTitle = Elements.createText({
@@ -1080,7 +1080,7 @@ function createStressTest() {
   const rectHeight = 30;
   const spacingX = 5;
   const spacingY = 5;
-  const startX = -1500;
+  const startX = -10;
   const startY =  10;
 
   for (let row = 0; row < rows; row++) {
@@ -1128,7 +1128,7 @@ function createStressTest() {
     setTimeout(startNineSliceStressAnimation, 2500);
   }
 
-  setTimeout(startNineSliceStressAnimation, 500);
+  // setTimeout(startNineSliceStressAnimation, 500);
 
   demosCreated.value.add('stress');
 }

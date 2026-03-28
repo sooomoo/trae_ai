@@ -179,6 +179,12 @@ export class Canvas {
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
       const animatingElementIds = this.updateAnimations(timestamp);
+      if (animatingElementIds.size === 0 && !this.needsLayout) {
+        // 无动画，且不需要布局，不重绘
+        this.animationFrameId = requestAnimationFrame(renderLoop);
+        return;
+      }
+      // console.log('renderLoop', animatingElementIds, this.needsLayout);
 
       if (this.needsLayout) {
         this.updateLayoutAndRenderables();
@@ -187,8 +193,7 @@ export class Canvas {
         this.updateAnimatingElements(animatingElementIds);
       }
 
-      this.render();
-
+      this.render(); 
       this.animationFrameId = requestAnimationFrame(renderLoop);
     };
 
@@ -1080,7 +1085,7 @@ export namespace Elements {
   export function parseRichText(html: string): RichTextSegment[] {
     const segments: RichTextSegment[] = [];
     const stack: RichTextSegment[] = [];
-    
+
     const defaultSegment: RichTextSegment = {
       text: '',
       color: undefined,
@@ -1115,13 +1120,13 @@ export namespace Elements {
         if (a === 400 && b === 'normal') return true;
         return false;
       };
-      if (lastSegment && 
-          lastSegment.color === currentStyle.color &&
-          lastSegment.backgroundColor === currentStyle.backgroundColor &&
-          lastSegment.fontSize === currentStyle.fontSize &&
-          fontWeightMatch(lastSegment.fontWeight, currentStyle.fontWeight) &&
-          lastSegment.fontStyle === currentStyle.fontStyle &&
-          lastSegment.textDecoration === currentStyle.textDecoration) {
+      if (lastSegment &&
+        lastSegment.color === currentStyle.color &&
+        lastSegment.backgroundColor === currentStyle.backgroundColor &&
+        lastSegment.fontSize === currentStyle.fontSize &&
+        fontWeightMatch(lastSegment.fontWeight, currentStyle.fontWeight) &&
+        lastSegment.fontStyle === currentStyle.fontStyle &&
+        lastSegment.textDecoration === currentStyle.textDecoration) {
         lastSegment.text += text;
       } else {
         segments.push({
@@ -1143,7 +1148,7 @@ export namespace Elements {
         tagStart = i + 1;
       } else if (char === '>' && isTag) {
         const fullTag = html.slice(tagStart, i).trim();
-        
+
         const closeMatch = fullTag.match(/^\/(\w+)/);
         if (closeMatch) {
           isClosingTag = true;
@@ -1163,7 +1168,7 @@ export namespace Elements {
             for (const style of styles) {
               const [key, value] = style.split(':').map(s => s.trim());
               if (!key || !value) continue;
-              
+
               switch (key) {
                 case 'color':
                   styleProps.color = value;
