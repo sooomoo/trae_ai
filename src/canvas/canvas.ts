@@ -259,7 +259,7 @@ export class Canvas {
   }
 
   private updateAnimatingElements(animatingElementIds: Set<string>): void {
-    const allAffectedIds = new Set<string>();
+    const allAffectedIds: string[] = [];
 
     for (const elementId of animatingElementIds) {
       this.collectDescendants(elementId, allAffectedIds);
@@ -291,13 +291,21 @@ export class Canvas {
     }
   }
 
-  private collectDescendants(elementId: string, result: Set<string>): void {
-    result.add(elementId);
-    const element = this.elements.get(elementId);
-    if (!element || !element.children) return;
+  private collectDescendants(rootId: string, result: string[]): void {
+    const stack: string[] = [rootId];
 
-    for (const childId of element.children) {
-      this.collectDescendants(childId, result);
+    while (stack.length > 0) {
+      const elementId = stack.pop()!;
+
+      if (result.includes(elementId)) continue;
+      result.push(elementId);
+
+      const element = this.elements.get(elementId);
+      if (!element || !element.children) continue;
+
+      for (let i = element.children.length - 1; i >= 0; i--) {
+        stack.push(element.children[i]!);
+      }
     }
   }
 
