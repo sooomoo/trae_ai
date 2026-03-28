@@ -212,7 +212,15 @@ export class Canvas {
 
       const element = this.elements.get(anim.elementId);
       if (element) {
-        (element as any)[anim.property] = currentValue;
+        if (anim.property.includes('.')) {
+          const [parentProp, childProp] = anim.property.split('.');
+          if (!(element as any)[parentProp]) {
+            (element as any)[parentProp] = {};
+          }
+          (element as any)[parentProp][childProp] = currentValue;
+        } else {
+          (element as any)[anim.property] = currentValue;
+        }
         element.__isAnimating = true;
         hasActiveAnimations = true;
       }
@@ -582,6 +590,22 @@ export class Canvas {
     };
 
     this.animations.set(animation.id, animation);
+  }
+
+  animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+    if (!this.initialized) return;
+
+    if (property === 'rotate') {
+      const fromValue = from as number;
+      const toValue = to as number;
+      this.animate(elementId, 'rotate', fromValue, toValue, duration, ease, reverse, forever);
+    } else {
+      const fromObj = from as { x: number; y: number };
+      const toObj = to as { x: number; y: number };
+
+      this.animate(elementId, `${property}.x`, fromObj.x, toObj.x, duration, ease, reverse, forever);
+      this.animate(elementId, `${property}.y`, fromObj.y, toObj.y, duration, ease, reverse, forever);
+    }
   }
 
   addEventListener(event: string, listener: (event: any) => void): void {
