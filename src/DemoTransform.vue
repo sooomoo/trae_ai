@@ -13,13 +13,38 @@ onMounted(() => {
 
   canvasContainer = new CanvasContainer(canvasContainerRef.value);
   canvas = canvasContainer.canvas;
+
+  const containerEl = canvasContainerRef.value;
+  containerEl.addEventListener('wheel', handleWheel, { passive: false });
 });
 
 onUnmounted(() => {
   if (canvasContainer) {
+    const containerEl = canvasContainerRef.value;
+    if (containerEl) {
+      containerEl.removeEventListener('wheel', handleWheel);
+    }
     canvasContainer.destroy();
   }
 });
+
+function handleWheel(e: WheelEvent) {
+  if (!canvas) return;
+  e.preventDefault();
+
+  const rect = canvasContainerRef.value?.getBoundingClientRect();
+  if (!rect) return;
+
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+
+  const delta = e.deltaY > 0 ? 0.9 : 1.1;
+  const currentScale = canvas.canvasScale;
+  const newScaleX = Math.max(0.1, Math.min(5, currentScale.x * delta));
+  const newScaleY = Math.max(0.1, Math.min(5, currentScale.y * delta));
+
+  canvas.setCanvasScale(newScaleX, newScaleY, mouseX, mouseY);
+}
 
 function createTransformDemo() {
   if (!canvas || demosCreated.value.has('transform')) return;
@@ -27,7 +52,7 @@ function createTransformDemo() {
   canvas.addElement(Elements.createText({
     left: 50,
     top: 20,
-    text: '变换动画演示',
+    text: '元素变换动画演示',
     fill: '#333',
     font: '20px "微软雅黑", sans-serif'
   }));
@@ -68,7 +93,8 @@ function createTransformDemo() {
     height: 80,
     fill: '#2ecc71',
     stroke: '#27ae60',
-    strokeWidth: 2
+    strokeWidth: 2,
+    transformOrigin: { x: 40, y: 40 }
   });
   canvas.addElement(scaleRect);
 
@@ -113,6 +139,14 @@ function createTransformDemo() {
   });
   canvas.addElement(comboRect);
 
+  canvas.addElement(Elements.createText({
+    left: 300,
+    top: 200,
+    text: '画布变换（使用鼠标滚轮缩放）',
+    fill: '#666',
+    font: '14px "微软雅黑", sans-serif'
+  }));
+
   demosCreated.value.add('transform');
 }
 
@@ -137,6 +171,18 @@ function animateCombo() {
   canvas.animateTransform('comboRect', 'scale', { x: 1, y: 1 }, { x: 1.5, y: 1.5 }, 1000, 'easeInOutCubic', true, true);
   canvas.animateTransform('comboRect', 'rotate', 0, 180, 1500, 'easeInOutCubic', true, true);
 }
+
+function panCanvas(dx: number, dy: number) {
+  if (!canvas) return;
+  const current = canvas.canvasTranslate;
+  canvas.setCanvasTranslate(current.x + dx, current.y + dy);
+}
+
+function resetCanvas() {
+  if (!canvas) return;
+  canvas.setCanvasTranslate(0, 0);
+  canvas.setCanvasScale(1, 1, 0, 0);
+}
 </script>
 
 <template>
@@ -148,6 +194,14 @@ function animateCombo() {
       <button class="demo-button" @click="animateScale">Scale 动画</button>
       <button class="demo-button" @click="animateRotate">Rotate 动画</button>
       <button class="demo-button" @click="animateCombo">组合动画</button>
+      <button class="demo-button" @click="panCanvas(-50, 0)">← 平移</button>
+      <button class="demo-button" @click="panCanvas(50, 0)">→ 平移</button>
+      <button class="demo-button" @click="panCanvas(0, -50)">↑ 平移</button>
+      <button class="demo-button" @click="panCanvas(0, 50)">↓ 平移</button>
+      <button class="demo-button" @click="resetCanvas">重置画布</button>
+    </div>
+    <div class="info">
+      鼠标滚轮：缩放画布（以鼠标位置为中心）
     </div>
   </div>
 </template>
@@ -169,21 +223,34 @@ function animateCombo() {
   top: 60px;
   left: 10px;
   display: flex;
-  gap: 10px;
+  gap: 5px;
   z-index: 100;
+  flex-wrap: wrap;
+  max-width: 600px;
 }
 
 .demo-button {
-  padding: 8px 16px;
+  padding: 6px 12px;
   background: #3498db;
   color: white;
   border: none;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .demo-button:hover {
   background: #2980b9;
+}
+
+.info {
+  position: fixed;
+  bottom: 20px;
+  left: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
 }
 </style>

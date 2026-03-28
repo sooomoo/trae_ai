@@ -57,6 +57,39 @@ export class Canvas {
   private dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
 
+  private _canvasTranslate: { x: number; y: number } = { x: 0, y: 0 };
+  private _canvasScale: { x: number; y: number } = { x: 1, y: 1 };
+  private _canvasScaleOrigin: { x: number; y: number } = { x: 0, y: 0 };
+
+  get canvasTranslate(): { x: number; y: number } {
+    return this._canvasTranslate;
+  }
+
+  get canvasScale(): { x: number; y: number } {
+    return this._canvasScale;
+  }
+
+  get canvasScaleOrigin(): { x: number; y: number } {
+    return this._canvasScaleOrigin;
+  }
+
+  setCanvasTranslate(x: number, y: number): void {
+    this._canvasTranslate = { x, y };
+  }
+
+  setCanvasScale(x: number, y: number, originX: number = 0, originY: number = 0): void {
+    const oldScale = this._canvasScale;
+    const oldOrigin = this._canvasScaleOrigin;
+    const oldTranslate = this._canvasTranslate;
+
+    this._canvasScale = { x, y };
+    this._canvasScaleOrigin = { x: originX, y: originY };
+
+    const newTranslateX = oldTranslate.x + oldOrigin.x * (1 - oldScale.x) - originX * (1 - x);
+    const newTranslateY = oldTranslate.y + oldOrigin.y * (1 - oldScale.y) - originY * (1 - y);
+    this._canvasTranslate = { x: newTranslateX, y: newTranslateY };
+  }
+
   get width(): number {
     return this._width;
   }
@@ -214,10 +247,10 @@ export class Canvas {
       if (element) {
         if (anim.property.includes('.')) {
           const [parentProp, childProp] = anim.property.split('.');
-          if (!(element as any)[parentProp]) {
-            (element as any)[parentProp] = {};
+          if (!(element as any)[parentProp! ]) {
+            (element as any)[parentProp!] = {};
           }
-          (element as any)[parentProp][childProp] = currentValue;
+          (element as any)[parentProp!][childProp!] = currentValue;
         } else {
           (element as any)[anim.property] = currentValue;
         }
@@ -259,6 +292,7 @@ export class Canvas {
   private render(): void {
     if (!this.renderer) return;
 
+    this.renderer.setCanvasTransform(this._canvasTranslate, this._canvasScale, this._canvasScaleOrigin);
     this.renderer.render(this.renderableElementsCache);
   }
 
