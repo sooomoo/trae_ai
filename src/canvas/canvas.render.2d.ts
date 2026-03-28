@@ -141,7 +141,7 @@ export class Renderer2D implements Renderer {
     this.clear();
 
     for (const element of elements) {
-      if (this.isNotInViewport(element)) {
+      if (!element.isInViewport) {
         continue;
       }
 
@@ -222,15 +222,6 @@ export class Renderer2D implements Renderer {
     }
   }
 
-  private isNotInViewport(element: Element): boolean {
-    const aabb = element.aabb;  
-    return aabb !== undefined && (
-      aabb.x + aabb.width <= 0 ||
-      aabb.x >= this._width ||
-      aabb.y + aabb.height <= 0 ||
-      aabb.y >= this._height
-    );
-  }
 
   /**
    * Apply clip to the canvas context

@@ -1,4 +1,5 @@
 import {
+  type Element,
   type AnyElement,
   ElementType,
   type FlexLayoutOptions,
@@ -292,6 +293,7 @@ export class Canvas {
       }
 
       this.calculateAABB(element, element.__renderX, element.__renderY);
+      element.isInViewport = !this.isNotInViewport(element)
 
       const animatingAncestors = this.getAnimatingAncestors(elementId);
       element.__hasAnimatingAncestor = animatingAncestors.size > 0;
@@ -334,6 +336,16 @@ export class Canvas {
     return animatingAncestors;
   }
 
+  private isNotInViewport(element: Element): boolean {
+    const aabb = element.aabb;  
+    return aabb !== undefined && (
+      aabb.x + aabb.width <= 0 ||
+      aabb.x >= this._width ||
+      aabb.y + aabb.height <= 0 ||
+      aabb.y >= this._height
+    );
+  }
+
   private render(): void {
     if (!this.renderer) return;
 
@@ -364,6 +376,7 @@ export class Canvas {
       element.__renderY = absoluteTop;
 
       this.calculateAABB(element, absoluteLeft, absoluteTop);
+      element.isInViewport = !this.isNotInViewport(element)
 
       element.__hasAnimatingAncestor = hasAnimatingAncestor || element.__isAnimating || false;
 

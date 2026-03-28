@@ -1080,7 +1080,7 @@ function createStressTest() {
   const rectHeight = 30;
   const spacingX = 5;
   const spacingY = 5;
-  const startX = -10;
+  const startX = -1500;
   const startY =  10;
 
   for (let row = 0; row < rows; row++) {

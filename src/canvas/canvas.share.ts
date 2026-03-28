@@ -23,6 +23,7 @@ export interface Element {
   transformOrigin?: { x: number; y: number };
   // AABB bounding box
   aabb?: { x: number; y: number; width: number; height: number };
+  isInViewport?: boolean 
   __renderX?: number;
   __renderY?: number;
   __isAnimating?: boolean;
