@@ -44,7 +44,7 @@ export class Canvas {
   private imageCache: Map<string, HTMLImageElement> = new Map();
 
   private animations: Map<string, Animation> = new Map();
-  private needsLayout: boolean = true;
+  private needsPaint: boolean = true;
   private rootElements: string[] = [];
   private renderableElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
@@ -180,21 +180,20 @@ export class Canvas {
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
       const animatingElementIds = this.updateAnimations(timestamp);
-      if (animatingElementIds.size === 0 && !this.needsLayout) {
-        // 无动画，且不需要布局，不重绘
-        this.animationFrameId = requestAnimationFrame(renderLoop);
-        return;
+      const animatingCount = animatingElementIds.size
+      if (animatingCount > 0) {
+        if (animatingCount > this.elements.size * 0.4) {
+          this.updateLayoutAndRenderables();
+        }
+        else {
+          this.updateAnimatingElements(animatingElementIds);
+        }
       }
-      // console.log('renderLoop', animatingElementIds, this.needsLayout);
-
-      if (this.needsLayout) {
-        this.updateLayoutAndRenderables();
-        this.needsLayout = false;
-      } else if (animatingElementIds.size > 0) {
-        this.updateAnimatingElements(animatingElementIds);
+ 
+      if (this.needsPaint) {
+        this.render();
+        this.needsPaint = false
       }
-
-      this.render(); 
       this.animationFrameId = requestAnimationFrame(renderLoop);
     };
 
@@ -292,12 +291,17 @@ export class Canvas {
         element.__renderY = newTop;
       }
 
+      const oldAABB = { ...element.aabb }
       this.calculateAABB(element, element.__renderX, element.__renderY);
-      element.isInViewport = !this.isNotInViewport(element)
+      if (oldAABB.x !== element.aabb!.x || oldAABB.y !== element.aabb?.y || oldAABB.width !== element.aabb?.width || oldAABB.height !== element.aabb?.height) {
+        element.isInViewport = !this.isNotInViewport(element)
+      }
 
       const animatingAncestors = this.getAnimatingAncestors(elementId);
       element.__hasAnimatingAncestor = animatingAncestors.size > 0;
     }
+
+    this.needsPaint = true
   }
 
   private collectDescendants(rootId: string, result: string[]): void {
@@ -337,7 +341,7 @@ export class Canvas {
   }
 
   private isNotInViewport(element: Element): boolean {
-    const aabb = element.aabb;  
+    const aabb = element.aabb;
     return aabb !== undefined && (
       aabb.x + aabb.width <= 0 ||
       aabb.x >= this._width ||
@@ -375,8 +379,11 @@ export class Canvas {
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
 
+      const oldAABB = { ...element.aabb }
       this.calculateAABB(element, absoluteLeft, absoluteTop);
-      element.isInViewport = !this.isNotInViewport(element)
+      if (oldAABB.x !== element.aabb!.x || oldAABB.y !== element.aabb?.y || oldAABB.width !== element.aabb?.width || oldAABB.height !== element.aabb?.height) {
+        element.isInViewport = !this.isNotInViewport(element)
+      }
 
       element.__hasAnimatingAncestor = hasAnimatingAncestor || element.__isAnimating || false;
 
@@ -398,6 +405,7 @@ export class Canvas {
     }
 
     this.renderableElementsCache = renderable;
+    this.needsPaint = true;
   }
 
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
@@ -484,12 +492,11 @@ export class Canvas {
       maxY = newMaxY;
     }
 
-    element.aabb = {
-      x: minX,
-      y: minY,
-      width: maxX - minX,
-      height: maxY - minY
-    };
+    element.aabb ||= { x: 0, y: 0, width: 0, height: 0 };
+    element.aabb.x = minX
+    element.aabb.y = minY
+    element.aabb.width = maxX - minX
+    element.aabb.height = maxY - minY
   }
 
   private performFlexLayout(element: AnyElement): void {
@@ -656,7 +663,6 @@ export class Canvas {
         } else if (!imageElement.width && imageElement.height) {
           imageElement.width = cachedImage.width * (imageElement.height / cachedImage.height);
         }
-        this.needsLayout = true;
         this.updateLayoutAndRenderables();
       } else {
         const img = new Image();
@@ -672,7 +678,6 @@ export class Canvas {
           } else if (!imageElement.width && imageElement.height) {
             imageElement.width = img.width * (imageElement.height / img.height);
           }
-          this.needsLayout = true;
           this.updateLayoutAndRenderables();
         };
       }
@@ -692,8 +697,6 @@ export class Canvas {
     }
 
     this.elements.set(element.id, element);
-
-    this.needsLayout = true;
     this.updateLayoutAndRenderables();
   }
 
@@ -724,8 +727,6 @@ export class Canvas {
         }
       }
     }
-
-    this.needsLayout = true;
     this.updateLayoutAndRenderables();
   }
 
@@ -737,7 +738,7 @@ export class Canvas {
     this.animations.clear();
     this.eventListeners.clear();
     this.renderableElementsCache = [];
-    this.needsLayout = true;
+    this.needsPaint = true;
     this.updateLayoutAndRenderables();
   }
 
@@ -750,7 +751,6 @@ export class Canvas {
     const updatedElement = { ...element, ...properties };
     this.elements.set(elementId, updatedElement as any);
 
-    this.needsLayout = true;
     this.updateLayoutAndRenderables();
   }
 

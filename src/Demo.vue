@@ -112,7 +112,7 @@ function createBasicDemo() {
     top: 260,
     text: 'Bold Text - 粗体文字',
     fill: '#000000',
-    fontSize: 16, 
+    fontSize: 16,
     fontWeight: 'bold'
   });
   canvas.addElement(boldText);
@@ -155,7 +155,7 @@ function createBasicDemo() {
     top: 360,
     text: 'Line-through Text - 删除线',
     fill: '#000000',
-    fontSize: 16, 
+    fontSize: 16,
     textDecoration: 'line-through',
     textDecorationColor: '#e74c3c',
     textDecorationWidth: 1
@@ -167,7 +167,7 @@ function createBasicDemo() {
     top: 385,
     text: 'Overline Text - 上划线',
     fill: '#000000',
-    fontSize: 16, 
+    fontSize: 16,
     textDecoration: 'overline',
     textDecorationColor: '#e74c3c',
     textDecorationWidth: 1
@@ -232,7 +232,7 @@ function createBasicDemo() {
     textAlign: 'left'
   });
   canvas.addElement(vaMiddleText);
- 
+
   const vaBottom = Elements.createRect({
     left: 900,
     top: 220,
@@ -242,7 +242,7 @@ function createBasicDemo() {
     stroke: '#27ae60',
     strokeWidth: 1
   });
-  canvas.addElement(vaBottom); 
+  canvas.addElement(vaBottom);
   const vaBottomText = Elements.createText({
     left: 900,
     top: 220,
@@ -614,7 +614,7 @@ function createBasicDemo() {
 
   const segments = Elements.parseRichText(richTextHtml);
   console.log('Parsed segments:', segments);
-  
+
   const richText = Elements.createRichText({
     left: 1100,
     top: 50,
@@ -1081,7 +1081,7 @@ function createStressTest() {
   const spacingX = 5;
   const spacingY = 5;
   const startX = -1500;
-  const startY =  10;
+  const startY = 10;
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -1152,8 +1152,8 @@ let nineSliceStressElementIds: string[] = [];
 function createNineSliceStressTest() {
   if (!canvas || demosCreated.value.has('nineSliceStress')) return;
 
-  const cols = 40;
-  const rows = 40;
+  const cols = 32;
+  const rows = 32;
   const rectWidth = 30;
   const rectHeight = 30;
   const spacingX = 5;
@@ -1224,7 +1224,7 @@ function stopNineSliceStressTest() {
 
 <template>
   <div class="demo">
-    <h1>Canvas Library Demo</h1> 
+    <h1>Canvas Library Demo</h1>
     <div class="renderer-display">Renderer: {{ rendererType }}</div>
 
     <div class="demo-buttons">
@@ -1293,7 +1293,7 @@ h1 {
   background-color: light-dark(#ccc, #333);
   color: light-dark(#000, #fff);
   padding: 10px 15px;
-  border-radius: 5px; 
+  border-radius: 5px;
 }
 
 .switch-button {
