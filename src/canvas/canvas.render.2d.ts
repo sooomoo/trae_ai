@@ -141,6 +141,10 @@ export class Renderer2D implements Renderer {
     this.clear();
 
     for (const element of elements) {
+      if (this.isNotInViewport(element)) {
+        continue;
+      }
+
       this.ctx.save();
 
       if (element.opacity && element.opacity !== 1) {
@@ -216,6 +220,16 @@ export class Renderer2D implements Renderer {
       this.ctx.scale(element.scale.x, element.scale.y);
       this.ctx.translate(-originX, -originY);
     }
+  }
+
+  private isNotInViewport(element: Element): boolean {
+    const aabb = element.aabb;  
+    return aabb !== undefined && (
+      aabb.x + aabb.width <= 0 ||
+      aabb.x >= this._width ||
+      aabb.y + aabb.height <= 0 ||
+      aabb.y >= this._height
+    );
   }
 
   /**

@@ -21,6 +21,8 @@ export interface Element {
   scale?: { x: number; y: number };
   rotate?: number;
   transformOrigin?: { x: number; y: number };
+  // AABB bounding box
+  aabb?: { x: number; y: number; width: number; height: number };
   __renderX?: number;
   __renderY?: number;
   __isAnimating?: boolean;

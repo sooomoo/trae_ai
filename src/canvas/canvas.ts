@@ -216,10 +216,10 @@ export class Canvas {
       if (element) {
         if (anim.property.includes('.')) {
           const [parentProp, childProp] = anim.property.split('.');
-          if (!(element as any)[parentProp]) {
-            (element as any)[parentProp] = {};
+          if (!(element as any)[parentProp!]) {
+            (element as any)[parentProp!] = {};
           }
-          (element as any)[parentProp][childProp] = currentValue;
+          (element as any)[parentProp!][childProp!] = currentValue;
         } else {
           (element as any)[anim.property] = currentValue;
         }
@@ -285,6 +285,8 @@ export class Canvas {
         element.__renderX = newLeft;
         element.__renderY = newTop;
       }
+
+      this.calculateAABB(element, element.__renderX, element.__renderY);
 
       const animatingAncestors = this.getAnimatingAncestors(elementId);
       element.__hasAnimatingAncestor = animatingAncestors.size > 0;
@@ -356,6 +358,8 @@ export class Canvas {
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
 
+      this.calculateAABB(element, absoluteLeft, absoluteTop);
+
       element.__hasAnimatingAncestor = hasAnimatingAncestor || element.__isAnimating || false;
 
       const currentClipStack = element.clip
@@ -376,6 +380,98 @@ export class Canvas {
     }
 
     this.renderableElementsCache = renderable;
+  }
+
+  private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
+    const width = element.width ?? 100;
+    const height = element.height ?? 100;
+
+    let minX = 0;
+    let minY = 0;
+    let maxX = width;
+    let maxY = height;
+
+    if (element.translate) {
+      minX += element.translate.x;
+      minY += element.translate.y;
+      maxX += element.translate.x;
+      maxY += element.translate.y;
+    }
+
+    if (element.scale) {
+      const originX = absoluteLeft + (element.transformOrigin?.x ?? 0);
+      const originY = absoluteTop + (element.transformOrigin?.y ?? 0);
+
+      const corners = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: minX, y: maxY },
+        { x: maxX, y: maxY }
+      ];
+
+      let newMinX = Infinity;
+      let newMinY = Infinity;
+      let newMaxX = -Infinity;
+      let newMaxY = -Infinity;
+
+      for (const corner of corners) {
+        const scaledX = originX + (corner.x - originX) * element.scale.x;
+        const scaledY = originY + (corner.y - originY) * element.scale.y;
+        newMinX = Math.min(newMinX, scaledX);
+        newMinY = Math.min(newMinY, scaledY);
+        newMaxX = Math.max(newMaxX, scaledX);
+        newMaxY = Math.max(newMaxY, scaledY);
+      }
+
+      minX = newMinX;
+      minY = newMinY;
+      maxX = newMaxX;
+      maxY = newMaxY;
+    }
+
+    if (element.rotate) {
+      const originX = absoluteLeft + (element.transformOrigin?.x ?? width / 2);
+      const originY = absoluteTop + (element.transformOrigin?.y ?? height / 2);
+
+      const corners = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: minX, y: maxY },
+        { x: maxX, y: maxY }
+      ];
+
+      const angle = (element.rotate * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      let newMinX = Infinity;
+      let newMinY = Infinity;
+      let newMaxX = -Infinity;
+      let newMaxY = -Infinity;
+
+      for (const corner of corners) {
+        const dx = corner.x - originX;
+        const dy = corner.y - originY;
+        const rotatedX = originX + dx * cos - dy * sin;
+        const rotatedY = originY + dx * sin + dy * cos;
+        newMinX = Math.min(newMinX, rotatedX);
+        newMinY = Math.min(newMinY, rotatedY);
+        newMaxX = Math.max(newMaxX, rotatedX);
+        newMaxY = Math.max(newMaxY, rotatedY);
+      }
+
+      minX = newMinX;
+      minY = newMinY;
+      maxX = newMaxX;
+      maxY = newMaxY;
+    }
+
+    element.aabb = {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY
+    };
   }
 
   private performFlexLayout(element: AnyElement): void {
