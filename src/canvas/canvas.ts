@@ -192,7 +192,7 @@ export class Canvas {
         this.updateRenders();
         this.needsPaint = true;
       }
- 
+
       if (this.needsPaint) {
         this.render();
         this.needsPaint = false
@@ -302,6 +302,7 @@ export class Canvas {
       const root = roots[i]!;
       root.__parent = undefined;
       stack.push(root);
+      // root.__isAABBChanged = true
     }
 
     while (stack.length > 0) {
@@ -344,15 +345,9 @@ export class Canvas {
 
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
-
-      const oldAABB = { ...element.aabb };
       this.calculateAABB(element, absoluteLeft, absoluteTop);
-      if (oldAABB.x !== element.aabb!.x || oldAABB.y !== element.aabb?.y || oldAABB.width !== element.aabb?.width || oldAABB.height !== element.aabb?.height) {
-        element.isInViewport = !this.isNotInViewport(element);
-      }
-
-      const parentHasAnimatingAncestor = parent?.__hasAnimatingAncestor ?? false;
-      element.__hasAnimatingAncestor = parentHasAnimatingAncestor || element.__isAnimating || false;
+      element.isInViewport = !this.isNotInViewport(element);
+      element.__hasAnimatingAncestor = element.__isAnimating || parent?.__hasAnimatingAncestor || parent?.__isAnimating || false;
 
       const parentClipStack = parent?.__clipStack ?? [];
       const currentClipStack = element.clip
@@ -363,8 +358,8 @@ export class Canvas {
   }
 
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
-    const width = element.width ?? 100;
-    const height = element.height ?? 100;
+    let width = element.width ?? 100;
+    let height = element.height ?? 100;
 
     let minX = 0;
     let minY = 0;
@@ -447,10 +442,14 @@ export class Canvas {
     }
 
     element.aabb ||= { x: 0, y: 0, width: 0, height: 0 };
+    minX = Math.round(minX);
+    minY = Math.round(minY);
+    width = Math.round(maxX - minX);
+    height = Math.round(maxY - minY);
     element.aabb.x = minX
     element.aabb.y = minY
-    element.aabb.width = maxX - minX
-    element.aabb.height = maxY - minY
+    element.aabb.width = width
+    element.aabb.height = height
   }
 
   private performFlexLayout(element: AnyElement): void {

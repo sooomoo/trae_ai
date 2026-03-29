@@ -1074,8 +1074,8 @@ function createStressTest() {
   canvas.addElement(stressContainer);
 
   // Create 2000 rectangles arranged in grid
-  const cols = 40;
-  const rows = 40;
+  const cols = 30;
+  const rows = 30;
   const rectWidth = 30;
   const rectHeight = 30;
   const spacingX = 5;
@@ -1152,8 +1152,8 @@ let nineSliceStressElementIds: string[] = [];
 function createNineSliceStressTest() {
   if (!canvas || demosCreated.value.has('nineSliceStress')) return;
 
-  const cols = 32;
-  const rows = 32;
+  const cols = 30;
+  const rows = 30;
   const rectWidth = 30;
   const rectHeight = 30;
   const spacingX = 5;
