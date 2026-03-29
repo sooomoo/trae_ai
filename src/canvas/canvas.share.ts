@@ -32,6 +32,8 @@ export interface Element {
   clip?: Clip;
   // Inherited clip stack from parent elements (with element reference)
   __clipStack?: ClipWithRef[];
+  // Parent element reference for fast lookup
+  __parent?: AnyElement;
 }
 
 // Element types

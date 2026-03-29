@@ -44,6 +44,8 @@ export class Canvas {
   private imageCache: Map<string, HTMLImageElement> = new Map();
 
   private animations: Map<string, Animation> = new Map();
+  private needsUpdateLayout: boolean = true;
+  private needsUpdateRenders: boolean = true;
   private needsPaint: boolean = true;
   private rootElements: string[] = [];
   private renderableElementsCache: AnyElement[] = [];
@@ -179,15 +181,16 @@ export class Canvas {
 
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
-      const animatingElementIds = this.updateAnimations(timestamp);
-      const animatingCount = animatingElementIds.size
-      if (animatingCount > 0) {
-        if (animatingCount > this.elements.size * 0.4) {
-          this.updateLayoutAndRenderables();
-        }
-        else {
-          this.updateAnimatingElements(animatingElementIds);
-        }
+      this.updateAnimations(timestamp);
+
+      if (this.needsUpdateLayout) {
+        this.updateLayouts();
+        this.updateRenders();
+        this.needsUpdateLayout = false;
+        this.needsPaint = true;
+      } else if (this.needsUpdateRenders) {
+        this.updateRenders();
+        this.needsPaint = true;
       }
  
       if (this.needsPaint) {
@@ -204,6 +207,7 @@ export class Canvas {
     const animationsToRemove: string[] = [];
     const animatingElementIds = new Set<string>();
 
+    let onlyColor = true
     for (const [animId, anim] of this.animations) {
       const elapsed = timestamp - anim.startTime;
       const progress = Math.min(elapsed / anim.duration, 1);
@@ -214,6 +218,7 @@ export class Canvas {
       if (anim.valueType === 'color') {
         currentValue = lerpColor(anim.from as string, anim.to as string, easedProgress);
       } else {
+        onlyColor = false;
         currentValue = (anim.from as number) + ((anim.to as number) - (anim.from as number)) * easedProgress;
       }
 
@@ -260,84 +265,15 @@ export class Canvas {
       this.animations.delete(animId);
     }
 
-    return animatingElementIds;
-  }
-
-  private updateAnimatingElements(animatingElementIds: Set<string>): void {
-    const allAffectedIds: string[] = [];
-
-    for (const elementId of animatingElementIds) {
-      this.collectDescendants(elementId, allAffectedIds);
-    }
-
-    for (const elementId of allAffectedIds) {
-      const element = this.elements.get(elementId);
-      if (!element) continue;
-
-      const newLeft = element.left ?? 0;
-      const newTop = element.top ?? 0;
-
-      if (element.parentId) {
-        const parent = this.elements.get(element.parentId);
-        if (parent) {
-          element.__renderX = (parent.__renderX ?? parent.left ?? 0) + newLeft;
-          element.__renderY = (parent.__renderY ?? parent.top ?? 0) + newTop;
-        } else {
-          element.__renderX = newLeft;
-          element.__renderY = newTop;
-        }
+    if (animatingElementIds.size > 0) {
+      if (onlyColor) {
+        this.needsPaint = true;
       } else {
-        element.__renderX = newLeft;
-        element.__renderY = newTop;
-      }
-
-      const oldAABB = { ...element.aabb }
-      this.calculateAABB(element, element.__renderX, element.__renderY);
-      if (oldAABB.x !== element.aabb!.x || oldAABB.y !== element.aabb?.y || oldAABB.width !== element.aabb?.width || oldAABB.height !== element.aabb?.height) {
-        element.isInViewport = !this.isNotInViewport(element)
-      }
-
-      const animatingAncestors = this.getAnimatingAncestors(elementId);
-      element.__hasAnimatingAncestor = animatingAncestors.size > 0;
-    }
-
-    this.needsPaint = true
-  }
-
-  private collectDescendants(rootId: string, result: string[]): void {
-    const stack: string[] = [rootId];
-
-    while (stack.length > 0) {
-      const elementId = stack.pop()!;
-
-      if (result.includes(elementId)) continue;
-      result.push(elementId);
-
-      const element = this.elements.get(elementId);
-      if (!element || !element.children) continue;
-
-      for (let i = element.children.length - 1; i >= 0; i--) {
-        stack.push(element.children[i]!);
+        this.needsUpdateRenders = true;
       }
     }
-  }
 
-  private getAnimatingAncestors(elementId: string): Set<string> {
-    const animatingAncestors = new Set<string>();
-    const element = this.elements.get(elementId);
-    if (!element) return animatingAncestors;
-
-    let current = element;
-    while (current.parentId) {
-      const parent = this.elements.get(current.parentId);
-      if (!parent) break;
-      if (parent.__isAnimating) {
-        animatingAncestors.add(parent.id);
-      }
-      current = parent;
-    }
-
-    return animatingAncestors;
+    return animatingElementIds;
   }
 
   private isNotInViewport(element: Element): boolean {
@@ -356,41 +292,25 @@ export class Canvas {
     this.renderer.render(this.renderableElementsCache);
   }
 
-  private updateLayoutAndRenderables(): void {
+  private updateLayouts(): void {
     const renderable: AnyElement[] = [];
-    const stack: Array<{ element: AnyElement; parentLeft: number; parentTop: number; clipStack: ClipWithRef[]; hasAnimatingAncestor: boolean }> = [];
+    const stack: AnyElement[] = [];
 
     const roots = this.rootElements.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
 
     for (let i = roots.length - 1; i >= 0; i--) {
-      stack.push({ element: roots[i]!, parentLeft: 0, parentTop: 0, clipStack: [], hasAnimatingAncestor: false });
+      const root = roots[i]!;
+      root.__parent = undefined;
+      stack.push(root);
     }
 
     while (stack.length > 0) {
-      const { element, parentLeft, parentTop, clipStack, hasAnimatingAncestor } = stack.pop()!;
+      const element = stack.pop()!;
 
       if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
       }
 
-      let absoluteLeft = parentLeft + (element.left || 0);
-      let absoluteTop = parentTop + (element.top || 0);
-
-      element.__renderX = absoluteLeft;
-      element.__renderY = absoluteTop;
-
-      const oldAABB = { ...element.aabb }
-      this.calculateAABB(element, absoluteLeft, absoluteTop);
-      if (oldAABB.x !== element.aabb!.x || oldAABB.y !== element.aabb?.y || oldAABB.width !== element.aabb?.width || oldAABB.height !== element.aabb?.height) {
-        element.isInViewport = !this.isNotInViewport(element)
-      }
-
-      element.__hasAnimatingAncestor = hasAnimatingAncestor || element.__isAnimating || false;
-
-      const currentClipStack = element.clip
-        ? [...clipStack, { clip: element.clip, element }]
-        : clipStack;
-      element.__clipStack = currentClipStack;
       renderable.push(element);
 
       if (element.children && element.children.length > 0) {
@@ -398,14 +318,48 @@ export class Canvas {
           const childId = element.children[j]!;
           const child = this.elements.get(childId);
           if (child) {
-            stack.push({ element: child, parentLeft: absoluteLeft, parentTop: absoluteTop, clipStack: currentClipStack, hasAnimatingAncestor: element.__hasAnimatingAncestor });
+            child.__parent = element;
+            stack.push(child);
           }
         }
       }
     }
 
     this.renderableElementsCache = renderable;
-    this.needsPaint = true;
+    console.log('updateLayouts', renderable);
+  }
+
+  private updateRenders(): void {
+    const cache = this.renderableElementsCache;
+
+    for (let i = 0; i < cache.length; i++) {
+      const element = cache[i]!;
+      const parent = element.__parent;
+
+      const parentRenderX = parent?.__renderX ?? parent?.left ?? 0;
+      const parentRenderY = parent?.__renderY ?? parent?.top ?? 0;
+
+      let absoluteLeft = parentRenderX + (element.left || 0);
+      let absoluteTop = parentRenderY + (element.top || 0);
+
+      element.__renderX = absoluteLeft;
+      element.__renderY = absoluteTop;
+
+      const oldAABB = { ...element.aabb };
+      this.calculateAABB(element, absoluteLeft, absoluteTop);
+      if (oldAABB.x !== element.aabb!.x || oldAABB.y !== element.aabb?.y || oldAABB.width !== element.aabb?.width || oldAABB.height !== element.aabb?.height) {
+        element.isInViewport = !this.isNotInViewport(element);
+      }
+
+      const parentHasAnimatingAncestor = parent?.__hasAnimatingAncestor ?? false;
+      element.__hasAnimatingAncestor = parentHasAnimatingAncestor || element.__isAnimating || false;
+
+      const parentClipStack = parent?.__clipStack ?? [];
+      const currentClipStack = element.clip
+        ? [...parentClipStack, { clip: element.clip, element }]
+        : parentClipStack;
+      element.__clipStack = currentClipStack;
+    }
   }
 
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
@@ -663,7 +617,7 @@ export class Canvas {
         } else if (!imageElement.width && imageElement.height) {
           imageElement.width = cachedImage.width * (imageElement.height / cachedImage.height);
         }
-        this.updateLayoutAndRenderables();
+        this.needsUpdateLayout = true;
       } else {
         const img = new Image();
         img.src = imageElement.src;
@@ -678,7 +632,7 @@ export class Canvas {
           } else if (!imageElement.width && imageElement.height) {
             imageElement.width = img.width * (imageElement.height / img.height);
           }
-          this.updateLayoutAndRenderables();
+          this.needsUpdateLayout = true;
         };
       }
     }
@@ -697,7 +651,7 @@ export class Canvas {
     }
 
     this.elements.set(element.id, element);
-    this.updateLayoutAndRenderables();
+    this.needsUpdateLayout = true;
   }
 
   removeElement(elementId: string): void {
@@ -727,7 +681,7 @@ export class Canvas {
         }
       }
     }
-    this.updateLayoutAndRenderables();
+    this.needsUpdateLayout = true;
   }
 
   clearAllElements(): void {
@@ -738,8 +692,16 @@ export class Canvas {
     this.animations.clear();
     this.eventListeners.clear();
     this.renderableElementsCache = [];
-    this.needsPaint = true;
-    this.updateLayoutAndRenderables();
+    this.needsUpdateRenders = true;
+    this.needsUpdateLayout = true;
+  }
+
+  private doesAffectLayout(key: string): boolean {
+    return key === 'left' || key === 'top' ||
+      key === 'width' || key === 'height' ||
+      key === 'layout' || key === 'layoutOptions' ||
+      key === 'children' || key === 'parentId' ||
+      key === 'borderRadius';
   }
 
   updateElement(elementId: string, properties: Partial<AnyElement>): void {
@@ -751,7 +713,14 @@ export class Canvas {
     const updatedElement = { ...element, ...properties };
     this.elements.set(elementId, updatedElement as any);
 
-    this.updateLayoutAndRenderables();
+    const keys = Object.keys(properties);
+    const needsLayoutUpdate = keys.some(key => this.doesAffectLayout(key));
+
+    if (needsLayoutUpdate) {
+      this.needsUpdateLayout = true;
+    } else {
+      this.needsPaint = true;
+    }
   }
 
   animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
