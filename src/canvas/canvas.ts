@@ -620,6 +620,7 @@ export class Canvas {
     const { width, height, borderRadius } = element;
     if (!width || !height) {
       element.__path2D = undefined;
+      element.__relativeAABB = undefined;
       return;
     }
 
@@ -647,6 +648,14 @@ export class Canvas {
     }
 
     element.__path2D = path;
+    element.__relativeAABB = {
+      minX: x,
+      minY: y,
+      maxX: x + w,
+      maxY: y + h,
+      width: w,
+      height: h
+    };
   }
 
   private buildRoundedRectPath(
@@ -689,6 +698,7 @@ export class Canvas {
     const { points } = element;
     if (!points || points.length < 2) {
       element.__path2D = undefined;
+      element.__relativeAABB = undefined;
       return;
     }
 
@@ -697,6 +707,11 @@ export class Canvas {
     const snappedFirstX = pixelSnap(firstX, this.dpr);
     const snappedFirstY = pixelSnap(firstY, this.dpr);
 
+    let minX = snappedFirstX;
+    let minY = snappedFirstY;
+    let maxX = snappedFirstX;
+    let maxY = snappedFirstY;
+
     path.moveTo(snappedFirstX, snappedFirstY);
 
     for (let i = 1; i < points.length; i++) {
@@ -704,19 +719,43 @@ export class Canvas {
       const snappedX = pixelSnap(px, this.dpr);
       const snappedY = pixelSnap(py, this.dpr);
       path.lineTo(snappedX, snappedY);
+      minX = Math.min(minX, snappedX);
+      minY = Math.min(minY, snappedY);
+      maxX = Math.max(maxX, snappedX);
+      maxY = Math.max(maxY, snappedY);
     }
 
     element.__path2D = path;
+    element.__relativeAABB = {
+      minX,
+      minY,
+      maxX,
+      maxY,
+      width: maxX - minX,
+      height: maxY - minY
+    };
   }
 
   private buildPathElementPath(element: PathElement): void {
     const { commands } = element;
     if (!commands || commands.length === 0) {
       element.__path2D = undefined;
+      element.__relativeAABB = undefined;
       return;
     }
 
     const path = new Path2D();
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    const updateBounds = (x: number, y: number) => {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    };
 
     for (const cmd of commands) {
       const params = cmd.params.map(p => pixelSnap(p, this.dpr));
@@ -724,21 +763,28 @@ export class Canvas {
       switch (cmd.type) {
         case 'moveTo':
           path.moveTo(params[0]!, params[1]!);
+          updateBounds(params[0]!, params[1]!);
           break;
         case 'lineTo':
           path.lineTo(params[0]!, params[1]!);
+          updateBounds(params[0]!, params[1]!);
           break;
         case 'quadraticCurveTo':
           path.quadraticCurveTo(params[0]!, params[1]!, params[2]!, params[3]!);
+          this.updateQuadraticBounds(params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
           break;
         case 'bezierCurveTo':
           path.bezierCurveTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!);
+          this.updateCubicBounds(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
           break;
         case 'arc':
           path.arc(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]! > 0);
+          this.updateArcBounds(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, updateBounds);
           break;
         case 'arcTo':
           path.arcTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!);
+          updateBounds(params[0]!, params[1]!);
+          updateBounds(params[2]!, params[3]!);
           break;
       }
     }
@@ -748,6 +794,143 @@ export class Canvas {
     }
 
     element.__path2D = path;
+
+    if (minX === Infinity || minY === Infinity) {
+      element.__relativeAABB = undefined;
+    } else {
+      element.__relativeAABB = {
+        minX,
+        minY,
+        maxX,
+        maxY,
+        width: maxX - minX,
+        height: maxY - minY
+      };
+    }
+  }
+
+  private updateQuadraticBounds(
+    cpX: number,
+    cpY: number,
+    endX: number,
+    endY: number,
+    updateBounds: (x: number, y: number) => void
+  ): void {
+    updateBounds(cpX, cpY);
+    updateBounds(endX, endY);
+    const t = cpX / (cpX - endX);
+    if (t > 0 && t < 1) {
+      const x = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * cpX + t * t * endX;
+      const y = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * cpY + t * t * endY;
+      updateBounds(x, y);
+    }
+  }
+
+  private updateCubicBounds(
+    cp1X: number,
+    cp1Y: number,
+    cp2X: number,
+    cp2Y: number,
+    endX: number,
+    endY: number,
+    updateBounds: (x: number, y: number) => void
+  ): void {
+    updateBounds(cp1X, cp1Y);
+    updateBounds(cp2X, cp2Y);
+    updateBounds(endX, endY);
+
+    const solveCubic = (a: number, b: number, c: number, d: number): number[] => {
+      if (a === 0) return solveQuadratic(b, c, d);
+      const p = (3 * b * a - b * b) / (9 * a * a);
+      const q = (2 * b * b * b - 9 * a * b * c + 27 * a * a * d) / (27 * a * a * a);
+      const discriminant = p * p * p + q * q;
+      if (discriminant > 0) {
+        const u = Math.cbrt(-q + Math.sqrt(discriminant));
+        const v = Math.cbrt(-q - Math.sqrt(discriminant));
+        return [u + v - b / (3 * a)];
+      } else if (discriminant === 0) {
+        if (p === 0 && q === 0) {
+          return [-b / (3 * a)];
+        }
+        return [2 * Math.cbrt(-q) - b / (3 * a), -Math.cbrt(-q) - b / (3 * a)];
+      } else {
+        const angle = Math.acos(-q / Math.sqrt(-p * p * p));
+        const r = 2 * Math.sqrt(-p);
+        return [
+          r * Math.cos(angle / 3) - b / (3 * a),
+          r * Math.cos((angle + 2 * Math.PI) / 3) - b / (3 * a),
+          r * Math.cos((angle + 4 * Math.PI) / 3) - b / (3 * a)
+        ];
+      }
+    };
+
+    const solveQuadratic = (a: number, b: number, c: number): number[] => {
+      const discriminant = b * b - 4 * a * c;
+      if (discriminant < 0) return [];
+      if (discriminant === 0) return [-b / (2 * a)];
+      return [(-b + Math.sqrt(discriminant)) / (2 * a), (-b - Math.sqrt(discriminant)) / (2 * a)];
+    };
+
+    const bezierX = (t: number) => Math.pow(1 - t, 3) * 0 + 3 * Math.pow(1 - t, 2) * t * cp1X + 3 * (1 - t) * Math.pow(t, 2) * cp2X + Math.pow(t, 3) * endX;
+    const bezierY = (t: number) => Math.pow(1 - t, 3) * 0 + 3 * Math.pow(1 - t, 2) * t * cp1Y + 3 * (1 - t) * Math.pow(t, 2) * cp2Y + Math.pow(t, 3) * endY;
+
+    const rootsX = solveCubic(3 * (cp2X - 2 * cp1X + 0), 6 * (cp1X - 0), 3 * (0 - cp1X), 0);
+    const rootsY = solveCubic(3 * (cp2Y - 2 * cp1Y + 0), 6 * (cp1Y - 0), 3 * (0 - cp1Y), 0);
+
+    for (const t of rootsX) {
+      if (t > 0 && t < 1) {
+        updateBounds(bezierX(t), bezierY(t));
+      }
+    }
+    for (const t of rootsY) {
+      if (t > 0 && t < 1) {
+        updateBounds(bezierX(t), bezierY(t));
+      }
+    }
+  }
+
+  private updateArcBounds(
+    centerX: number,
+    centerY: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number,
+    updateBounds: (x: number, y: number) => void
+  ): void {
+    let start = startAngle;
+    let end = endAngle;
+
+    while (start < 0) {
+      start += 2 * Math.PI;
+      end += 2 * Math.PI;
+    }
+
+    if (end - start >= 2 * Math.PI) {
+      updateBounds(centerX - radius, centerY - radius);
+      updateBounds(centerX + radius, centerY + radius);
+      return;
+    }
+
+    const checkAngle = (angle: number) => {
+      while (angle < 0) angle += 2 * Math.PI;
+      while (angle > 2 * Math.PI) angle -= 2 * Math.PI;
+      return angle;
+    };
+
+    const angles = [start, end];
+    for (let i = 0; i < 4; i++) {
+      const quadrantAngle = i * Math.PI / 2;
+      if (checkAngle(start) <= quadrantAngle && checkAngle(end) > quadrantAngle) {
+        angles.push(quadrantAngle);
+      }
+    }
+
+    for (const angle of angles) {
+      const normalizedAngle = checkAngle(angle);
+      const x = centerX + radius * Math.cos(normalizedAngle);
+      const y = centerY + radius * Math.sin(normalizedAngle);
+      updateBounds(x, y);
+    }
   }
 
   private updateRenders(): void {
@@ -803,20 +986,34 @@ export class Canvas {
       minY = element.__renderY ?? 0;
       maxX = minX + width;
       maxY = minY + height;
-    } else if (element.type === ElementType.LINE) {
-      const lineBounds = this.calculateLineAABB(element as LineElement);
-      minX = (element.__renderX ?? 0) + lineBounds.minX;
-      minY = (element.__renderY ?? 0) + lineBounds.minY;
-      maxX = minX + lineBounds.width;
-      maxY = minY + lineBounds.height;
+    } else if (element.type === ElementType.RECT && element.__relativeAABB) {
+      const rectBounds = element.__relativeAABB;
+      const offsetX = element.__renderX ?? 0;
+      const offsetY = element.__renderY ?? 0;
+      minX = offsetX + rectBounds.minX;
+      minY = offsetY + rectBounds.minY;
+      maxX = offsetX + rectBounds.maxX;
+      maxY = offsetY + rectBounds.maxY;
+      width = rectBounds.width;
+      height = rectBounds.height;
+    } else if (element.type === ElementType.LINE && element.__relativeAABB) {
+      const lineBounds = element.__relativeAABB;
+      const offsetX = element.__renderX ?? 0;
+      const offsetY = element.__renderY ?? 0;
+      minX = offsetX + lineBounds.minX;
+      minY = offsetY + lineBounds.minY;
+      maxX = offsetX + lineBounds.maxX;
+      maxY = offsetY + lineBounds.maxY;
       width = lineBounds.width;
       height = lineBounds.height;
-    } else if (element.type === ElementType.PATH) {
-      const pathBounds = this.calculatePathAABB(element);
-      minX = (element.__renderX ?? 0) + pathBounds.minX;
-      minY = (element.__renderY ?? 0) + pathBounds.minY;
-      maxX = minX + pathBounds.width;
-      maxY = minY + pathBounds.height;
+    } else if (element.type === ElementType.PATH && element.__relativeAABB) {
+      const pathBounds = element.__relativeAABB;
+      const offsetX = element.__renderX ?? 0;
+      const offsetY = element.__renderY ?? 0;
+      minX = offsetX + pathBounds.minX;
+      minY = offsetY + pathBounds.minY;
+      maxX = offsetX + pathBounds.maxX;
+      maxY = offsetY + pathBounds.maxY;
       width = pathBounds.width;
       height = pathBounds.height;
     } else {

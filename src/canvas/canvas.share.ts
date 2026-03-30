@@ -73,6 +73,7 @@ export interface RectElement extends Element {
   height: number;
   borderRadius?: number | number[];
   __path2D?: Path2D;
+  __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
 }
 
 // Text element
@@ -109,6 +110,7 @@ export interface LineElement extends Element {
   lineCap?: 'butt' | 'round' | 'square';
   lineJoin?: 'miter' | 'round' | 'bevel';
   __path2D?: Path2D;
+  __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
 }
 
 // Path element
@@ -117,6 +119,7 @@ export interface PathElement extends Element {
   commands: PathCommand[];
   closed?: boolean;
   __path2D?: Path2D;
+  __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
 }
 
 // Path commands
