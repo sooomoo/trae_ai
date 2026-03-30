@@ -164,7 +164,7 @@ export class Canvas {
 
   private handleClick(event: MouseEvent): void {
     const pos = this.getMousePosition(event);
-    const element = this.findElementAtPoint(pos.x, pos.y); 
+    const element = this.findElementAtPoint(pos.x, pos.y);
 
     if (element) {
       this.triggerEvent('click', { element, x: pos.x, y: pos.y });
@@ -189,7 +189,7 @@ export class Canvas {
   }
 
   private triggerEvent(event: string, data: any): void {
-    const listeners = this.eventListeners.get(event) || []; 
+    const listeners = this.eventListeners.get(event) || [];
     for (const listener of listeners) {
       listener(data);
     }
@@ -323,8 +323,6 @@ export class Canvas {
         this.measureTextElement(element as TextElement);
       } else if (element.type === ElementType.RICH_TEXT) {
         this.measureRichTextElement(element as RichTextElement);
-      } else if (element.type === ElementType.PATH) {
-        this.measurePathElement(element as PathElement);
       }
 
       if (element.layout === LayoutType.FLEX) {
@@ -567,78 +565,45 @@ export class Canvas {
     return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
   }
 
-  private measurePathElement(element: PathElement): void {
-    if (element.__measurements) {
-      return;
-    }
-
-    const bounds = this.calculatePathAABB(element);
-    element.__measurements = bounds;
-  }
-
   private calculatePathAABB(element: PathElement): { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } {
     const { commands } = element;
     if (!commands || commands.length === 0) {
       return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
     }
+    let minX = Infinity, minY = Infinity;
+    let maxX = -Infinity, maxY = -Infinity;
 
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
+    function update(x: number, y: number) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
 
     let currentX = 0;
     let currentY = 0;
-
     for (const cmd of commands) {
       switch (cmd.type) {
         case 'moveTo':
         case 'lineTo':
-          currentX = cmd.params[0];
-          currentY = cmd.params[1];
-          minX = Math.min(minX, currentX);
-          minY = Math.min(minY, currentY);
-          maxX = Math.max(maxX, currentX);
-          maxY = Math.max(maxY, currentY);
+          update(cmd.params[0]!, cmd.params[1]!);
           break;
         case 'quadraticCurveTo':
-          currentX = cmd.params[2];
-          currentY = cmd.params[3];
-          minX = Math.min(minX, currentX);
-          minY = Math.min(minY, currentY);
-          maxX = Math.max(maxX, currentX);
-          maxY = Math.max(maxY, currentY);
+          // 包含控制点和终点
+          update(cmd.params[0]!, cmd.params[1]!);
+          update(cmd.params[2]!, cmd.params[3]!);
+          currentX = cmd.params[0]!; currentY = cmd.params[1]!;
           break;
         case 'bezierCurveTo':
-          const cp1x = cmd.params[0];
-          const cp1y = cmd.params[1];
-          const cp2x = cmd.params[2];
-          const cp2y = cmd.params[3];
-          currentX = cmd.params[4];
-          currentY = cmd.params[5];
-          minX = Math.min(minX, cp1x, cp2x, currentX);
-          minY = Math.min(minY, cp1y, cp2y, currentY);
-          maxX = Math.max(maxX, cp1x, cp2x, currentX);
-          maxY = Math.max(maxY, cp1y, cp2y, currentY);
+          // 包含两个控制点和终点
+          update(cmd.params[0]!, cmd.params[1]!);
+          update(cmd.params[2]!, cmd.params[3]!);
+          update(cmd.params[4]!, cmd.params[5]!);
           break;
         case 'arc':
-          const arcX = cmd.params[0];
-          const arcY = cmd.params[1];
-          const radius = cmd.params[2];
-          minX = Math.min(minX, arcX - radius);
-          minY = Math.min(minY, arcY - radius);
-          maxX = Math.max(maxX, arcX + radius);
-          maxY = Math.max(maxY, arcY + radius);
-          break;
         case 'arcTo':
-          const arcToX1 = cmd.params[0];
-          const arcToY1 = cmd.params[1];
-          currentX = cmd.params[2];
-          currentY = cmd.params[3];
-          minX = Math.min(minX, arcToX1, currentX);
-          minY = Math.min(minY, arcToY1, currentY);
-          maxX = Math.max(maxX, arcToX1, currentX);
-          maxY = Math.max(maxY, arcToY1, currentY);
+          update(cmd.params[0]! - cmd.params[2]!, cmd.params[1]! - cmd.params[2]!);
+          update(cmd.params[0]! + cmd.params[2]!, cmd.params[1]! + cmd.params[2]!);
           break;
       }
     }
@@ -708,22 +673,13 @@ export class Canvas {
       width = lineBounds.width;
       height = lineBounds.height;
     } else if (element.type === ElementType.PATH) {
-      const pathBounds = (element as PathElement).__measurements;
-      if (pathBounds) {
-        minX = (element.__renderX ?? 0) + pathBounds.minX;
-        minY = (element.__renderY ?? 0) + pathBounds.minY;
-        maxX = minX + pathBounds.width;
-        maxY = minY + pathBounds.height;
-        width = pathBounds.width;
-        height = pathBounds.height;
-      } else {
-        width = element.width ?? 10;
-        height = element.height ?? 10;
-        minX = element.__renderX ?? 0;
-        minY = element.__renderY ?? 0;
-        maxX = minX + width;
-        maxY = minY + height;
-      }
+      const pathBounds = this.calculatePathAABB(element);
+      minX = (element.__renderX ?? 0) + pathBounds.minX;
+      minY = (element.__renderY ?? 0) + pathBounds.minY;
+      maxX = minX + pathBounds.width;
+      maxY = minY + pathBounds.height;
+      width = pathBounds.width;
+      height = pathBounds.height;
     } else {
       width = element.width ?? 10;
       height = element.height ?? 10;
