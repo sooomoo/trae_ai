@@ -168,6 +168,17 @@ export interface RichTextElement extends Element {
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
   fill?: string;
+  __measurements?: {
+    width: number;
+    height: number;
+    lineHeight: number;
+    segments: {
+      width: number;
+      height: number;
+      metrics: TextMetrics;
+    }[];
+  };
+  __renderSize?: { width: number; height: number };
 }
 
 // Clip types

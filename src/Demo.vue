@@ -631,7 +631,7 @@ function createBasicDemo() {
     width: 400,
     segments: segments,
     lineHeight: 24,
-    fill: '#fff'
+    fill: '#000'
   });
   canvas.addElement(richText);
 

@@ -188,6 +188,7 @@ export class Renderer2D implements Renderer {
 
       this.ctx.restore();
     }
+    return
     this.ctx.save();
     // 绘制AABB
     this.ctx.strokeStyle = 'red';

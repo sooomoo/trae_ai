@@ -321,6 +321,8 @@ export class Canvas {
 
       if (element.type === ElementType.TEXT) {
         this.measureTextElement(element as TextElement);
+      } else if (element.type === ElementType.RICH_TEXT) {
+        this.measureRichTextElement(element as RichTextElement);
       } else if (element.type === ElementType.PATH) {
         this.measurePathElement(element as PathElement);
       }
@@ -402,6 +404,66 @@ export class Canvas {
     } else {
       renderHeight = measurement.height;
     }
+
+    element.__renderSize = { width: renderWidth, height: renderHeight };
+  }
+
+  private measureRichTextElement(element: RichTextElement): void {
+    const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = element;
+
+    if (!segments || segments.length === 0) {
+      element.__measurements = { width: 0, height: 0, lineHeight: elementLineHeight || 16.8, segments: [] };
+      element.__renderSize = { width: 0, height: 0 };
+      return;
+    }
+
+    const resolvedLineHeight = elementLineHeight || 16.8;
+    const maxWidth = specifiedWidth || Infinity;
+    const measuredSegments: { width: number; height: number; metrics: TextMetrics }[] = [];
+    let totalWidth = 0;
+    let totalHeight = 0;
+
+    for (const segment of segments) {
+      const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
+      const parsedFont = this.parseFont(font);
+      const resolvedFontSize = fontSize ?? parsedFont.fontSize;
+      const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
+      const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
+      const resolvedSegmentLineHeight = lineHeight ?? resolvedLineHeight;
+
+      const measurement = this.textMeasurer.measure({
+        text,
+        fontSize: resolvedFontSize,
+        fontFamily: resolvedFontFamily,
+        fontWeight: resolvedFontWeight,
+        lineHeight: resolvedSegmentLineHeight,
+        maxWidth: maxWidth
+      });
+
+      if (measurement.lines.length > 0) {
+        measuredSegments.push({
+          width: measurement.width,
+          height: measurement.height,
+          metrics: measurement.lines[0]!.metrics
+        });
+        totalWidth = Math.max(totalWidth, measurement.width);
+        totalHeight += measurement.height;
+      }
+    }
+
+    if (measuredSegments.length > 0 && totalHeight === 0) {
+      totalHeight = resolvedLineHeight;
+    }
+
+    element.__measurements = {
+      width: totalWidth,
+      height: totalHeight,
+      lineHeight: resolvedLineHeight,
+      segments: measuredSegments
+    };
+
+    const renderWidth = specifiedWidth ?? totalWidth;
+    const renderHeight = element.height ?? totalHeight;
 
     element.__renderSize = { width: renderWidth, height: renderHeight };
   }
@@ -624,6 +686,13 @@ export class Canvas {
     let maxY: number;
 
     if (element.type === ElementType.TEXT && element.__renderSize) {
+      width = element.__renderSize.width;
+      height = element.__renderSize.height;
+      minX = element.__renderX ?? 0;
+      minY = element.__renderY ?? 0;
+      maxX = minX + width;
+      maxY = minY + height;
+    } else if (element.type === ElementType.RICH_TEXT && element.__renderSize) {
       width = element.__renderSize.width;
       height = element.__renderSize.height;
       minX = element.__renderX ?? 0;
