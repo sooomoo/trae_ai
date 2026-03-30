@@ -227,7 +227,7 @@ export class TextMeasurer {
       mid = Math.floor((low + high + 1) / 2);
       const testText = text.slice(0, mid);
       const testMetrics = this.ctx.measureText(testText);
-      const testWidth = testMetrics.actualBoundingBoxLeft + testMetrics.actualBoundingBoxRight;
+      const testWidth = testMetrics.actualBoundingBoxRight - testMetrics.actualBoundingBoxLeft;
 
       if (testWidth <= maxWidth) {
         low = mid;
