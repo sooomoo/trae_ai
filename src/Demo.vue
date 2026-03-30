@@ -187,7 +187,7 @@ function createBasicDemo() {
   // Vertical align demo
   const vaTitle = Elements.createText({
     left: 900,
-    top: 50,
+    top: 650,
     text: 'Vertical Align Demo',
     fill: '#2c3e50',
     fontSize: 18,
@@ -195,8 +195,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaTitle);
   const vaTop = Elements.createRect({
-    left: 900,
-    top: 80,
+    left: 700,
+    top: 700,
     width: 120,
     height: 60,
     fill: '#e74c3c',
@@ -205,8 +205,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaTop);
   const vaTopText = Elements.createText({
-    left: 900,
-    top: 80,
+    left: 700,
+    top: 700,
     text: 'Top',
     fill: '#000',
     fontSize: 14,
@@ -220,8 +220,8 @@ function createBasicDemo() {
 
 
   const vaMiddle = Elements.createRect({
-    left: 900,
-    top: 150,
+    left: 850,
+    top: 700,
     width: 120,
     height: 60,
     fill: '#3498db',
@@ -230,8 +230,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaMiddle);
   const vaMiddleText = Elements.createText({
-    left: 900,
-    top: 150,
+    left: 850,
+    top: 700,
     text: 'Middle',
     fill: '#000',
     fontSize: 14,
@@ -244,8 +244,8 @@ function createBasicDemo() {
   canvas.addElement(vaMiddleText);
 
   const vaBottom = Elements.createRect({
-    left: 900,
-    top: 220,
+    left: 1000,
+    top: 700,
     width: 120,
     height: 60,
     fill: '#2ecc71',
@@ -254,8 +254,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaBottom);
   const vaBottomText = Elements.createText({
-    left: 900,
-    top: 220,
+    left: 1000,
+    top: 700,
     text: 'Bottom',
     fill: '#000',
     fontSize: 14,
@@ -271,7 +271,7 @@ function createBasicDemo() {
   const line = Elements.createLine({
     left: 0,
     top: 0,
-    points: [[400, 30], [600, 180], [700, 80], [500, 280]],
+    points: [[400, 30], [600, 150], [700, 80], [500, 250]],
     stroke: '#e74c3c',
     strokeWidth: 3,
     lineCap: 'round',
@@ -281,8 +281,8 @@ function createBasicDemo() {
 
   // Create path element
   const path = Elements.createPath({
-    left: 50,
-    top: 280,
+    left: 750,
+    top: 100,
     commands: [
       { type: 'moveTo', params: [0, 0] },
       { type: 'quadraticCurveTo', params: [50, -50, 100, 0] },
