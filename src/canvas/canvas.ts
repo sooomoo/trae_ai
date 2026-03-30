@@ -396,6 +396,92 @@ export class Canvas {
     element.__renderSize = { width: renderWidth, height: renderHeight };
   }
 
+  private calculateLineAABB(element: LineElement): { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } {
+    const { points } = element;
+    if (!points || points.length < 2) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const point of points) {
+      const [x, y] = point;
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+
+    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+  }
+
+  private calculatePathAABB(element: PathElement): { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } {
+    const { commands } = element;
+    if (!commands || commands.length === 0) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    let currentX = 0;
+    let currentY = 0;
+
+    for (const cmd of commands) {
+      switch (cmd.type) {
+        case 'moveTo':
+        case 'lineTo':
+          currentX = cmd.params[0];
+          currentY = cmd.params[1];
+          minX = Math.min(minX, currentX);
+          minY = Math.min(minY, currentY);
+          maxX = Math.max(maxX, currentX);
+          maxY = Math.max(maxY, currentY);
+          break;
+        case 'quadraticCurveTo':
+          currentX = cmd.params[2];
+          currentY = cmd.params[3];
+          minX = Math.min(minX, currentX);
+          minY = Math.min(minY, currentY);
+          maxX = Math.max(maxX, currentX);
+          maxY = Math.max(maxY, currentY);
+          break;
+        case 'bezierCurveTo':
+          currentX = cmd.params[4];
+          currentY = cmd.params[5];
+          minX = Math.min(minX, currentX);
+          minY = Math.min(minY, currentY);
+          maxX = Math.max(maxX, currentX);
+          maxY = Math.max(maxY, currentY);
+          break;
+        case 'arc':
+          const arcX = cmd.params[0];
+          const arcY = cmd.params[1];
+          const radius = cmd.params[2];
+          minX = Math.min(minX, arcX - radius);
+          minY = Math.min(minY, arcY - radius);
+          maxX = Math.max(maxX, arcX + radius);
+          maxY = Math.max(maxY, arcY + radius);
+          break;
+        case 'arcTo':
+          currentX = cmd.params[2];
+          currentY = cmd.params[3];
+          minX = Math.min(minX, currentX);
+          minY = Math.min(minY, currentY);
+          maxX = Math.max(maxX, currentX);
+          maxY = Math.max(maxY, currentY);
+          break;
+      }
+    }
+
+    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+  }
+
   private updateRenders(): void {
     const cache = this.renderableElementsCache;
     this.viewportElementsCache = [];
@@ -430,19 +516,42 @@ export class Canvas {
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
     let width: number;
     let height: number;
+    let minX: number;
+    let minY: number;
+    let maxX: number;
+    let maxY: number;
 
     if (element.type === ElementType.TEXT && element.__renderSize) {
       width = element.__renderSize.width;
       height = element.__renderSize.height;
+      minX = element.__renderX ?? 0;
+      minY = element.__renderY ?? 0;
+      maxX = minX + width;
+      maxY = minY + height;
+    } else if (element.type === ElementType.LINE) {
+      const lineBounds = this.calculateLineAABB(element as LineElement);
+      minX = (element.__renderX ?? 0) + lineBounds.minX;
+      minY = (element.__renderY ?? 0) + lineBounds.minY;
+      maxX = minX + lineBounds.width;
+      maxY = minY + lineBounds.height;
+      width = lineBounds.width;
+      height = lineBounds.height;
+    } else if (element.type === ElementType.PATH) {
+      const pathBounds = this.calculatePathAABB(element as PathElement);
+      minX = (element.__renderX ?? 0) + pathBounds.minX;
+      minY = (element.__renderY ?? 0) + pathBounds.minY;
+      maxX = minX + pathBounds.width;
+      maxY = minY + pathBounds.height;
+      width = pathBounds.width;
+      height = pathBounds.height;
     } else {
       width = element.width ?? 10;
       height = element.height ?? 10;
+      minX = element.__renderX ?? 0;
+      minY = element.__renderY ?? 0;
+      maxX = minX + width;
+      maxY = minY + height;
     }
-
-    let minX = element.__renderX ?? 0;
-    let minY = element.__renderY ?? 0;
-    let maxX = minX + width;
-    let maxY = minY + height;
 
     if (element.translate) {
       minX += element.translate.x;
@@ -520,8 +629,6 @@ export class Canvas {
     }
 
     element.aabb ||= { x: 0, y: 0, right: 0, bottom: 0, width: 0, height: 0 };
-    // minX = Math.round(minX);
-    // minY = Math.round(minY);
     width = maxX - minX;
     height = maxY - minY;
     element.aabb.x = minX

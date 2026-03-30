@@ -188,6 +188,7 @@ export class Renderer2D implements Renderer {
 
       this.ctx.restore();
     }
+    this.ctx.save();
     // 绘制AABB
     this.ctx.strokeStyle = 'red';
     this.ctx.lineWidth = 1;
@@ -197,6 +198,7 @@ export class Renderer2D implements Renderer {
         this.ctx.strokeRect(element.aabb.x, element.aabb.y, element.aabb.width, element.aabb.height);
       }
     }
+    this.ctx.restore();
   }
 
   /**
