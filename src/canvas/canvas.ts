@@ -49,6 +49,7 @@ export class Canvas {
   private needsPaint: boolean = true;
   private rootElements: string[] = [];
   private renderableElementsCache: AnyElement[] = [];
+  private viewportElementsCache: AnyElement[] = [];
   private animationFrameId: number | null = null;
   private hoveredElement: AnyElement | null = null;
   private _width: number = 0;
@@ -59,6 +60,18 @@ export class Canvas {
   private latestFont: string = "";
   private dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
+
+  private layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
+    'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
+    'src', 'image', 'segments', 'parentId'
+  ]);
+  private renderProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
+    'left', 'top', 'points', 'commands', 'objectFit', 'slice']);
+  private paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'clip', 'textAlign', 'verticalAlign',
+    'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
+    'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
+  ]);
+
 
   get width(): number {
     return this._width;
@@ -126,8 +139,8 @@ export class Canvas {
   }
 
   private findElementAtPoint(x: number, y: number): AnyElement | null {
-    for (let i = this.renderableElementsCache.length - 1; i >= 0; i--) {
-      const element = this.renderableElementsCache[i]!;
+    for (let i = this.viewportElementsCache.length - 1; i >= 0; i--) {
+      const element = this.viewportElementsCache[i]!;
       if (this.isPointInElement(x, y, element)) {
         return element;
       }
@@ -136,17 +149,17 @@ export class Canvas {
   }
 
   private isPointInElement(x: number, y: number, element: AnyElement): boolean {
-    const left = element.__renderX || element.left || 0;
-    const top = element.__renderY || element.top || 0;
-    const width = element.width || 0;
-    const height = element.height || 0;
+    const left = element.aabb?.x || element.left || 0;
+    const top = element.aabb?.y || element.top || 0;
+    const right = element.aabb?.right || 0;
+    const bottom = element.aabb?.bottom || 0;
 
-    return x >= left && x <= left + width && y >= top && y <= top + height;
+    return x >= left && x <= right && y >= top && y <= bottom;
   }
 
   private handleClick(event: MouseEvent): void {
     const pos = this.getMousePosition(event);
-    const element = this.findElementAtPoint(pos.x, pos.y);
+    const element = this.findElementAtPoint(pos.x, pos.y); 
 
     if (element) {
       this.triggerEvent('click', { element, x: pos.x, y: pos.y });
@@ -171,11 +184,9 @@ export class Canvas {
   }
 
   private triggerEvent(event: string, data: any): void {
-    if (this.eventListeners.has(event)) {
-      const listeners = this.eventListeners.get(event)!;
-      for (const listener of listeners) {
-        listener(data);
-      }
+    const listeners = this.eventListeners.get(event) || []; 
+    for (const listener of listeners) {
+      listener(data);
     }
   }
 
@@ -190,11 +201,12 @@ export class Canvas {
         this.needsPaint = true;
       } else if (this.needsUpdateRenders) {
         this.updateRenders();
+        this.needsUpdateRenders = false;
         this.needsPaint = true;
       }
 
       if (this.needsPaint) {
-        this.render();
+        this.renderer?.render(this.viewportElementsCache);
         this.needsPaint = false
       }
       this.animationFrameId = requestAnimationFrame(renderLoop);
@@ -203,38 +215,49 @@ export class Canvas {
     this.animationFrameId = requestAnimationFrame(renderLoop);
   }
 
-  private updateAnimations(timestamp: number): Set<string> {
+  private updateAnimations(timestamp: number) {
     const animationsToRemove: string[] = [];
-    const animatingElementIds = new Set<string>();
 
-    let onlyColor = true
+    let checkProp = ''
     for (const [animId, anim] of this.animations) {
+      const element = this.elements.get(anim.elementId);
+      if (!element) {
+        animationsToRemove.push(animId);
+        continue
+      }
+
       const elapsed = timestamp - anim.startTime;
       const progress = Math.min(elapsed / anim.duration, 1);
-
       const easedProgress = getEasing(anim.ease).getValue(progress);
 
       let currentValue: number | string;
       if (anim.valueType === 'color') {
         currentValue = lerpColor(anim.from as string, anim.to as string, easedProgress);
       } else {
-        onlyColor = false;
         currentValue = (anim.from as number) + ((anim.to as number) - (anim.from as number)) * easedProgress;
       }
 
-      const element = this.elements.get(anim.elementId);
-      if (element) {
-        if (anim.property.includes('.')) {
-          const [parentProp, childProp] = anim.property.split('.');
-          if (!(element as any)[parentProp!]) {
-            (element as any)[parentProp!] = {};
-          }
-          (element as any)[parentProp!][childProp!] = currentValue;
-        } else {
-          (element as any)[anim.property] = currentValue;
+      checkProp = anim.property
+      if (anim.property.includes('.')) {
+        const [parentProp, childProp] = anim.property.split('.');
+        checkProp = parentProp!
+        if (!element[checkProp]) {
+          element[checkProp] = {};
         }
-        element.__isAnimating = true;
-        animatingElementIds.add(anim.elementId);
+        element[checkProp][childProp!] = currentValue;
+      } else {
+        element[checkProp] = currentValue;
+      }
+      element.__isAnimating = true;
+
+      if (!this.needsUpdateLayout && this.layoutProps.has(checkProp)) {
+        this.needsUpdateLayout = true;
+      }
+      if (!this.needsUpdateRenders && this.renderProps.has(checkProp)) {
+        this.needsUpdateRenders = true;
+      }
+      if (!this.needsPaint && this.paintProps.has(checkProp)) {
+        this.needsPaint = true;
       }
 
       if (progress >= 1) {
@@ -264,16 +287,6 @@ export class Canvas {
     for (const animId of animationsToRemove) {
       this.animations.delete(animId);
     }
-
-    if (animatingElementIds.size > 0) {
-      if (onlyColor) {
-        this.needsPaint = true;
-      } else {
-        this.needsUpdateRenders = true;
-      }
-    }
-
-    return animatingElementIds;
   }
 
   private isNotInViewport(element: Element): boolean {
@@ -286,12 +299,6 @@ export class Canvas {
     );
   }
 
-  private render(): void {
-    if (!this.renderer) return;
-
-    this.renderer.render(this.renderableElementsCache);
-  }
-
   private updateLayouts(): void {
     const renderable: AnyElement[] = [];
     const stack: AnyElement[] = [];
@@ -302,7 +309,6 @@ export class Canvas {
       const root = roots[i]!;
       root.__parent = undefined;
       stack.push(root);
-      // root.__isAABBChanged = true
     }
 
     while (stack.length > 0) {
@@ -327,11 +333,11 @@ export class Canvas {
     }
 
     this.renderableElementsCache = renderable;
-    console.log('updateLayouts', renderable);
   }
 
   private updateRenders(): void {
     const cache = this.renderableElementsCache;
+    this.viewportElementsCache = [];
 
     for (let i = 0; i < cache.length; i++) {
       const element = cache[i]!;
@@ -347,6 +353,9 @@ export class Canvas {
       element.__renderY = absoluteTop;
       this.calculateAABB(element, absoluteLeft, absoluteTop);
       element.isInViewport = !this.isNotInViewport(element);
+      if (element.isInViewport) {
+        this.viewportElementsCache.push(element);
+      }
       element.__hasAnimatingAncestor = element.__isAnimating || parent?.__hasAnimatingAncestor || parent?.__isAnimating || false;
 
       const parentClipStack = parent?.__clipStack ?? [];
@@ -358,13 +367,13 @@ export class Canvas {
   }
 
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
-    let width = element.width ?? 100;
-    let height = element.height ?? 100;
+    let width = element.width ?? 10;
+    let height = element.height ?? 10;
 
-    let minX = 0;
-    let minY = 0;
-    let maxX = width;
-    let maxY = height;
+    let minX = element.__renderX ?? 0;
+    let minY = element.__renderY ?? 0;
+    let maxX = minX + width;
+    let maxY = minY + height;
 
     if (element.translate) {
       minX += element.translate.x;
@@ -441,13 +450,15 @@ export class Canvas {
       maxY = newMaxY;
     }
 
-    element.aabb ||= { x: 0, y: 0, width: 0, height: 0 };
-    minX = Math.round(minX);
-    minY = Math.round(minY);
-    width = Math.round(maxX - minX);
-    height = Math.round(maxY - minY);
+    element.aabb ||= { x: 0, y: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    // minX = Math.round(minX);
+    // minY = Math.round(minY);
+    width = maxX - minX;
+    height = maxY - minY;
     element.aabb.x = minX
     element.aabb.y = minY
+    element.aabb.right = maxX
+    element.aabb.bottom = maxY
     element.aabb.width = width
     element.aabb.height = height
   }
@@ -689,18 +700,10 @@ export class Canvas {
     this.elements.clear();
     this.rootElements = [];
     this.animations.clear();
-    this.eventListeners.clear();
     this.renderableElementsCache = [];
     this.needsUpdateRenders = true;
     this.needsUpdateLayout = true;
-  }
-
-  private doesAffectLayout(key: string): boolean {
-    return key === 'left' || key === 'top' ||
-      key === 'width' || key === 'height' ||
-      key === 'layout' || key === 'layoutOptions' ||
-      key === 'children' || key === 'parentId' ||
-      key === 'borderRadius';
+    this.needsPaint = true;
   }
 
   updateElement(elementId: string, properties: Partial<AnyElement>): void {
@@ -713,10 +716,10 @@ export class Canvas {
     this.elements.set(elementId, updatedElement as any);
 
     const keys = Object.keys(properties);
-    const needsLayoutUpdate = keys.some(key => this.doesAffectLayout(key));
-
-    if (needsLayoutUpdate) {
+    if (keys.some(key => this.layoutProps.has(key))) {
       this.needsUpdateLayout = true;
+    } else if (keys.some(key => this.renderProps.has(key))) {
+      this.needsUpdateRenders = true;
     } else {
       this.needsPaint = true;
     }
@@ -769,12 +772,10 @@ export class Canvas {
   }
 
   removeEventListener(event: string, listener: (event: any) => void): void {
-    if (this.eventListeners.has(event)) {
-      const listeners = this.eventListeners.get(event)!;
-      const index = listeners.indexOf(listener);
-      if (index > -1) {
-        listeners.splice(index, 1);
-      }
+    const listeners = this.eventListeners.get(event) || [];
+    const index = listeners.indexOf(listener);
+    if (index > -1) {
+      listeners.splice(index, 1);
     }
   }
 

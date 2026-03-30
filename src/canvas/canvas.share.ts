@@ -22,7 +22,7 @@ export interface Element {
   rotate?: number;
   transformOrigin?: { x: number; y: number };
   // AABB bounding box
-  aabb?: { x: number; y: number; width: number; height: number };
+  aabb?: { x: number; y: number;right: number; bottom: number; width: number; height: number };
   isInViewport?: boolean 
   __renderX?: number;
   __renderY?: number;
@@ -34,6 +34,7 @@ export interface Element {
   __clipStack?: ClipWithRef[];
   // Parent element reference for fast lookup
   __parent?: AnyElement;
+  [key: string]: any;
 }
 
 // Element types
@@ -86,7 +87,7 @@ export interface TextElement extends Element {
   textDecorationColor?: string;
   textDecorationWidth?: number;
   textAlign?: 'left' | 'center' | 'right';
-  textBaseline?: 'top' | 'middle' | 'bottom';
+  // textBaseline?: 'top' | 'middle' | 'bottom';
   verticalAlign?: 'top' | 'middle' | 'bottom';
   maxWidth?: number;
   lineHeight?: number;

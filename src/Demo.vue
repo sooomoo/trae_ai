@@ -24,6 +24,18 @@ onMounted(() => {
 
   // Create canvas instance based on container size
   canvas = canvasContainer.canvas;
+  
+  canvas.addEventListener('click', (event) => {
+    console.log('click', event); 
+  });
+
+  canvas.addEventListener('mouseenter', (event) => {
+    console.log('mouseenter', event);
+  });
+
+  canvas.addEventListener('mouseleave', (event) => {
+    console.log('mouseleave', event);
+  });
 });
 
 onUnmounted(() => {
@@ -899,6 +911,8 @@ function createEventDemo() {
   canvas.addElement(eventText, 'eventRect');
 
   canvas.addEventListener('click', (event) => {
+    console.log(event);
+
     if (event.element.id === 'eventRect') {
       canvas?.updateElement('eventRect', { fill: '#e74c3c' });
       canvas?.updateElement(eventText.id, { text: 'Clicked!' });

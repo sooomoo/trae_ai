@@ -141,10 +141,6 @@ export class Renderer2D implements Renderer {
     this.clear();
 
     for (const element of elements) {
-      if (!element.isInViewport) {
-        continue;
-      }
-
       this.ctx.save();
 
       if (element.opacity && element.opacity !== 1) {
@@ -187,6 +183,13 @@ export class Renderer2D implements Renderer {
         case ElementType.RICH_TEXT:
           this.renderRichText(element as any, isAnimating, hasAnimatingAncestor);
           break;
+      }
+
+      if (element.aabb) {
+        this.ctx.strokeStyle = 'red';
+        this.ctx.lineWidth = 1;
+        this.ctx.setLineDash([4,4]);
+        this.ctx.strokeRect(element.aabb.x, element.aabb.y, element.aabb.width, element.aabb.height);
       }
 
       this.ctx.restore();
