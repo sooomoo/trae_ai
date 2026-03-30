@@ -16,7 +16,7 @@ import {
   type RichTextSegment
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
-import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
+import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 import { TextMeasurer } from './text-measurer';
@@ -323,6 +323,12 @@ export class Canvas {
         this.measureTextElement(element as TextElement);
       } else if (element.type === ElementType.RICH_TEXT) {
         this.measureRichTextElement(element as RichTextElement);
+      } else if (element.type === ElementType.RECT) {
+        this.buildRectPath(element as RectElement);
+      } else if (element.type === ElementType.LINE) {
+        this.buildLinePath(element as LineElement);
+      } else if (element.type === ElementType.PATH) {
+        this.buildPathElementPath(element as PathElement);
       }
 
       if (element.layout === LayoutType.FLEX) {
@@ -353,7 +359,6 @@ export class Canvas {
       fontSize,
       fontFamily,
       fontWeight,
-      fontStyle,
       lineHeight,
       maxWidth,
       maxLines,
@@ -609,6 +614,140 @@ export class Canvas {
     }
 
     return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+  }
+
+  private buildRectPath(element: RectElement): void {
+    const { width, height, borderRadius } = element;
+    if (!width || !height) {
+      element.__path2D = undefined;
+      return;
+    }
+
+    const x = pixelSnap(0, this.dpr);
+    const y = pixelSnap(0, this.dpr);
+    const w = pixelSnap(width, this.dpr);
+    const h = pixelSnap(height, this.dpr);
+
+    const path = new Path2D();
+
+    if (!borderRadius || borderRadius === 0) {
+      path.rect(x, y, w, h);
+    } else if (typeof borderRadius === 'number') {
+      const r = pixelSnap(borderRadius, this.dpr);
+      this.buildRoundedRectPath(path, x, y, w, h, r);
+    } else if (Array.isArray(borderRadius)) {
+      const radii = borderRadius.map(r => pixelSnap(r, this.dpr));
+      if (radii.length === 1) {
+        this.buildRoundedRectPath(path, x, y, w, h, radii[0]!);
+      } else if (radii.length === 2) {
+        this.buildRoundedRectPath(path, x, y, w, h, radii[0]!, radii[1]!);
+      } else if (radii.length === 4) {
+        this.buildRoundedRectPath(path, x, y, w, h, radii[0]!, radii[1]!, radii[2]!, radii[3]!);
+      }
+    }
+
+    element.__path2D = path;
+  }
+
+  private buildRoundedRectPath(
+    path: Path2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    radiusTopLeft?: number,
+    radiusTopRight?: number,
+    radiusBottomRight?: number,
+    radiusBottomLeft?: number
+  ): void {
+    const rtl = radiusTopLeft ?? 0;
+    const rtr = radiusTopRight ?? rtl;
+    const rbr = radiusBottomRight ?? rtl;
+    const rbl = radiusBottomLeft ?? rtr;
+
+    path.moveTo(x + rtl, y);
+    path.lineTo(x + width - rtr, y);
+    if (rtr > 0) {
+      path.arcTo(x + width, y, x + width, y + rtr, rtr);
+    }
+    path.lineTo(x + width, y + height - rbr);
+    if (rbr > 0) {
+      path.arcTo(x + width, y + height, x + width - rbr, y + height, rbr);
+    }
+    path.lineTo(x + rbl, y + height);
+    if (rbl > 0) {
+      path.arcTo(x, y + height, x, y + height - rbl, rbl);
+    }
+    path.lineTo(x, y + rtl);
+    if (rtl > 0) {
+      path.arcTo(x, y, x + rtl, y, rtl);
+    }
+    path.closePath();
+  }
+
+  private buildLinePath(element: LineElement): void {
+    const { points } = element;
+    if (!points || points.length < 2) {
+      element.__path2D = undefined;
+      return;
+    }
+
+    const path = new Path2D();
+    const [firstX, firstY] = points[0]!;
+    const snappedFirstX = pixelSnap(firstX, this.dpr);
+    const snappedFirstY = pixelSnap(firstY, this.dpr);
+
+    path.moveTo(snappedFirstX, snappedFirstY);
+
+    for (let i = 1; i < points.length; i++) {
+      const [px, py] = points[i]!;
+      const snappedX = pixelSnap(px, this.dpr);
+      const snappedY = pixelSnap(py, this.dpr);
+      path.lineTo(snappedX, snappedY);
+    }
+
+    element.__path2D = path;
+  }
+
+  private buildPathElementPath(element: PathElement): void {
+    const { commands } = element;
+    if (!commands || commands.length === 0) {
+      element.__path2D = undefined;
+      return;
+    }
+
+    const path = new Path2D();
+
+    for (const cmd of commands) {
+      const params = cmd.params.map(p => pixelSnap(p, this.dpr));
+
+      switch (cmd.type) {
+        case 'moveTo':
+          path.moveTo(params[0]!, params[1]!);
+          break;
+        case 'lineTo':
+          path.lineTo(params[0]!, params[1]!);
+          break;
+        case 'quadraticCurveTo':
+          path.quadraticCurveTo(params[0]!, params[1]!, params[2]!, params[3]!);
+          break;
+        case 'bezierCurveTo':
+          path.bezierCurveTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!);
+          break;
+        case 'arc':
+          path.arc(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]! > 0);
+          break;
+        case 'arcTo':
+          path.arcTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!);
+          break;
+      }
+    }
+
+    if (element.closed) {
+      path.closePath();
+    }
+
+    element.__path2D = path;
   }
 
   private updateRenders(): void {

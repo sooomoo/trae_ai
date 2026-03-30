@@ -319,49 +319,35 @@ export class Renderer2D implements Renderer {
   private renderRect(element: RectElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    let { borderRadius, fill, stroke, strokeWidth = 0 } = element;
+    let { fill, stroke, strokeWidth = 0 } = element;
     if (!fill && !stroke) return;
+
+    const path = element.__path2D;
+    if (!path) {
+      console.warn(`Rect element "${element.id}" has no Path2D.`);
+      return;
+    }
 
     let left = element.__renderX ?? element.left ?? 0;
     let top = element.__renderY ?? element.top ?? 0;
-    let width = element.width ?? 0;
-    let height = element.height ?? 0;
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
     if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
-      width = this.pixelSnap(width);
-      height = this.pixelSnap(height);
       strokeWidth = this.pixelSnap(strokeWidth);
     }
 
-    if (borderRadius && (fill || stroke)) {
-      this.ctx.beginPath();
-      this.ctx.roundRect(left, top, width, height, borderRadius);
-      if (fill) {
-        this.ctx.fillStyle = fill;
-        this.ctx.fill();
-      }
+    this.ctx.translate(left, top);
 
-      if (stroke) {
-        this.ctx.strokeStyle = stroke;
-        this.ctx.lineWidth = strokeWidth;
-        this.ctx.stroke();
-      }
-    } else {
-      this.ctx.beginPath();
-      this.ctx.rect(left, top, width, height);
+    if (fill) {
+      this.ctx.fillStyle = fill;
+      this.ctx.fill(path);
+    }
 
-      if (fill) {
-        this.ctx.fillStyle = fill;
-        this.ctx.fill();
-      }
-
-      if (stroke) {
-        this.ctx.strokeStyle = stroke;
-        this.ctx.lineWidth = strokeWidth;
-        this.ctx.stroke();
-      }
+    if (stroke) {
+      this.ctx.strokeStyle = stroke;
+      this.ctx.lineWidth = strokeWidth;
+      this.ctx.stroke(path);
     }
   }
 
@@ -570,35 +556,30 @@ export class Renderer2D implements Renderer {
   private renderLine(element: LineElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
+    const path = element.__path2D;
+    if (!path) {
+      console.warn(`Line element "${element.id}" has no Path2D.`);
+      return;
+    }
+
     let left = element.__renderX ?? element.left ?? 0;
     let top = element.__renderY ?? element.top ?? 0;
 
     const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    if (shouldSnap) {
+      left = this.pixelSnap(left);
+      top = this.pixelSnap(top);
+    }
 
     this.ctx.strokeStyle = stroke;
     this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
     this.ctx.lineCap = lineCap;
     this.ctx.lineJoin = lineJoin;
 
-    this.ctx.beginPath();
-    const p = new Path2D();
-
-    const [start, ...rest] = element.points;
-    if (shouldSnap) {
-      p.moveTo(this.pixelSnap(left + start![0]), this.pixelSnap(top + start![1]));
-      for (const point of rest) {
-        p.lineTo(this.pixelSnap(left + point[0]), this.pixelSnap(top + point[1]!));
-      }
-    } else {
-      p.moveTo(left + start![0], top + start![1]);
-      for (const point of rest) {
-        p.lineTo(left + point[0]!, top + point[1]!);
-      }
-    }
-
-    this.ctx.stroke(p);
+    this.ctx.translate(left, top);
+    this.ctx.stroke(path);
   }
 
   /**
@@ -607,60 +588,34 @@ export class Renderer2D implements Renderer {
   private renderPath(element: PathElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
+    const path = element.__path2D;
+    if (!path) {
+      console.warn(`Path element "${element.id}" has no Path2D.`);
+      return;
+    }
+
     let left = element.__renderX ?? element.left ?? 0;
     let top = element.__renderY ?? element.top ?? 0;
 
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
-
     if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
     }
 
-    const { commands, fill, stroke, strokeWidth = 1, closed = false } = element;
+    const { fill, stroke, strokeWidth = 1 } = element;
 
-    this.ctx.beginPath();
     this.ctx.translate(left, top);
-    const p = new Path2D();
-
-    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
-
-    for (const cmd of commands) {
-      switch (cmd.type) {
-        case 'moveTo':
-          p.moveTo(snap(cmd.params[0]!), snap(cmd.params[1]!));
-          break;
-        case 'lineTo':
-          p.lineTo(snap(cmd.params[0]!), snap(cmd.params[1]!));
-          break;
-        case 'quadraticCurveTo':
-          p.quadraticCurveTo(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!));
-          break;
-        case 'bezierCurveTo':
-          p.bezierCurveTo(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!), snap(cmd.params[5]!));
-          break;
-        case 'arc':
-          p.arc(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!));
-          break;
-        case 'arcTo':
-          p.arcTo(snap(cmd.params[0]!), snap(cmd.params[1]!), snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!));
-          break;
-      }
-    }
-
-    if (closed) {
-      p.closePath();
-    }
 
     if (fill && fill !== 'none') {
       this.ctx.fillStyle = fill;
-      this.ctx.fill(p);
+      this.ctx.fill(path);
     }
 
     if (stroke) {
       this.ctx.strokeStyle = stroke;
       this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
-      this.ctx.stroke(p);
+      this.ctx.stroke(path);
     }
   }
 

@@ -72,6 +72,7 @@ export interface RectElement extends Element {
   width: number;
   height: number;
   borderRadius?: number | number[];
+  __path2D?: Path2D;
 }
 
 // Text element
@@ -107,6 +108,7 @@ export interface LineElement extends Element {
   points: [number, number][];
   lineCap?: 'butt' | 'round' | 'square';
   lineJoin?: 'miter' | 'round' | 'bevel';
+  __path2D?: Path2D;
 }
 
 // Path element
@@ -114,6 +116,7 @@ export interface PathElement extends Element {
   type: ElementType.PATH;
   commands: PathCommand[];
   closed?: boolean;
+  __path2D?: Path2D;
 }
 
 // Path commands
