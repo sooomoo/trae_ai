@@ -368,6 +368,11 @@ export class Renderer2D implements Renderer {
   private renderText(element: TextElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
+    if (!element.__measurements) {
+      console.warn(`Text element "${element.id}" has no measurements. Please run updateLayouts first.`);
+      return;
+    }
+
     let left = element.__renderX ?? element.left ?? 0;
     let top = element.__renderY ?? element.top ?? 0;
 
@@ -436,8 +441,18 @@ export class Renderer2D implements Renderer {
     this.ctx.textAlign = textAlign;
     this.ctx.textBaseline = textBaseline;
 
-    const { measurements: processedMeasurements } = this.wrapText(this.ctx.font, text, maxWidth, maxLines);
-    const actualLineHeight = finalLineHeight || (finalFontSize || 14);
+    let actualLineHeight: number;
+    const processedMeasurements = element.__measurements.lines.map(line => ({
+      text: line.text,
+      width: line.width,
+      metrics: {
+        width: line.width,
+        actualBoundingBoxAscent: line.height,
+        actualBoundingBoxDescent: 0
+      } as TextMetrics
+    }));
+    actualLineHeight = element.__measurements.lineHeight;
+
     const totalTextHeight = processedMeasurements.length * actualLineHeight;
 
     let x = left;
@@ -544,83 +559,6 @@ export class Renderer2D implements Renderer {
       }
       this.ctx!.stroke();
     }
-  }
-
-  /**
-   * Wrap text to fit max width using binary search for better performance
-   */
-  private wrapText(font: string, text: string, maxWidth?: number, maxLines?: number): CachedTextResult {
-    const cacheKey = `${font}-${text}-${maxWidth}-${maxLines}`;
-    const cached = this.textWrapCache.get(cacheKey);
-    if (cached) return cached;
-
-    if (!maxWidth || !this.ctx) {
-      const metrics = this.ctx ? this.ctx.measureText(text) : { width: 0 } as TextMetrics;
-      const measurements = [{ text, width: metrics.width, metrics }];
-      const result: CachedTextResult = { measurements, maxLines: undefined };
-      this.textWrapCache.set(cacheKey, result);
-      return result;
-    }
-
-    this.ctx.font = font;
-    const measurements: TextMeasurement[] = [];
-    let remainingText = text;
-    while (remainingText.length > 0) {
-      const fullMetrics = this.ctx.measureText(remainingText);
-      if (fullMetrics.width <= maxWidth) {
-        measurements.push({ text: remainingText, width: fullMetrics.width, metrics: fullMetrics });
-        break;
-      }
-
-      const splitIndex = this.binarySearchSplit(remainingText, maxWidth);
-      const lineText = remainingText.slice(0, splitIndex);
-      const metrics = this.ctx.measureText(lineText);
-      measurements.push({ text: lineText, width: metrics.width, metrics });
-      if (maxLines && measurements.length >= maxLines) break; // 超过最大行数，就没有必要继续测量了
-      remainingText = remainingText.slice(splitIndex);
-    }
-
-    if (maxLines && measurements.length >= maxLines) {
-      const lastLineIndex = maxLines - 1;
-      const lastMeasurement = measurements[lastLineIndex];
-      const availableWidth = maxWidth - this.ellipsisWidth;
-      if (lastMeasurement && lastMeasurement.width > availableWidth) {
-        const lastLine = lastMeasurement.text;
-        for (let j = lastLine.length - 1; j >= 0; j--) {
-          const clipText = lastLine.slice(0, j);
-          const clipWidth = this.ctx.measureText(clipText).width;
-          if (clipWidth <= availableWidth) {
-            const tmpTxt = clipText + '...';
-            measurements[lastLineIndex] = { ...lastMeasurement, text: tmpTxt, };
-            break;
-          }
-        }
-      }
-    }
-
-    const result: CachedTextResult = { measurements: measurements, maxLines };
-    this.textWrapCache.set(cacheKey, result);
-    return result;
-  }
-
-  private binarySearchSplit(text: string, maxWidth: number): number {
-    let low = 0;
-    let high = text.length;
-    let mid = 0;
-
-    while (low < high) {
-      mid = Math.floor((low + high + 1) / 2);
-      const testText = text.slice(0, mid);
-      const testWidth = this.ctx!.measureText(testText).width;
-
-      if (testWidth <= maxWidth) {
-        low = mid;
-      } else {
-        high = mid - 1;
-      }
-    }
-
-    return low > 0 ? low : 1;
   }
 
   /**
