@@ -114,6 +114,14 @@ export interface PathElement extends Element {
   type: ElementType.PATH;
   commands: PathCommand[];
   closed?: boolean;
+  __measurements?: {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+    width: number;
+    height: number;
+  };
 }
 
 // Path commands

@@ -321,6 +321,8 @@ export class Canvas {
 
       if (element.type === ElementType.TEXT) {
         this.measureTextElement(element as TextElement);
+      } else if (element.type === ElementType.PATH) {
+        this.measurePathElement(element as PathElement);
       }
 
       if (element.layout === LayoutType.FLEX) {
@@ -418,6 +420,15 @@ export class Canvas {
     return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
   }
 
+  private measurePathElement(element: PathElement): void {
+    if (element.__measurements) {
+      return;
+    }
+
+    const bounds = this.calculatePathAABB(element);
+    element.__measurements = bounds;
+  }
+
   private calculatePathAABB(element: PathElement): { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } {
     const { commands } = element;
     if (!commands || commands.length === 0) {
@@ -452,12 +463,16 @@ export class Canvas {
           maxY = Math.max(maxY, currentY);
           break;
         case 'bezierCurveTo':
+          const cp1x = cmd.params[0];
+          const cp1y = cmd.params[1];
+          const cp2x = cmd.params[2];
+          const cp2y = cmd.params[3];
           currentX = cmd.params[4];
           currentY = cmd.params[5];
-          minX = Math.min(minX, currentX);
-          minY = Math.min(minY, currentY);
-          maxX = Math.max(maxX, currentX);
-          maxY = Math.max(maxY, currentY);
+          minX = Math.min(minX, cp1x, cp2x, currentX);
+          minY = Math.min(minY, cp1y, cp2y, currentY);
+          maxX = Math.max(maxX, cp1x, cp2x, currentX);
+          maxY = Math.max(maxY, cp1y, cp2y, currentY);
           break;
         case 'arc':
           const arcX = cmd.params[0];
@@ -469,12 +484,14 @@ export class Canvas {
           maxY = Math.max(maxY, arcY + radius);
           break;
         case 'arcTo':
+          const arcToX1 = cmd.params[0];
+          const arcToY1 = cmd.params[1];
           currentX = cmd.params[2];
           currentY = cmd.params[3];
-          minX = Math.min(minX, currentX);
-          minY = Math.min(minY, currentY);
-          maxX = Math.max(maxX, currentX);
-          maxY = Math.max(maxY, currentY);
+          minX = Math.min(minX, arcToX1, currentX);
+          minY = Math.min(minY, arcToY1, currentY);
+          maxX = Math.max(maxX, arcToX1, currentX);
+          maxY = Math.max(maxY, arcToY1, currentY);
           break;
       }
     }
@@ -537,13 +554,22 @@ export class Canvas {
       width = lineBounds.width;
       height = lineBounds.height;
     } else if (element.type === ElementType.PATH) {
-      const pathBounds = this.calculatePathAABB(element as PathElement);
-      minX = (element.__renderX ?? 0) + pathBounds.minX;
-      minY = (element.__renderY ?? 0) + pathBounds.minY;
-      maxX = minX + pathBounds.width;
-      maxY = minY + pathBounds.height;
-      width = pathBounds.width;
-      height = pathBounds.height;
+      const pathBounds = (element as PathElement).__measurements;
+      if (pathBounds) {
+        minX = (element.__renderX ?? 0) + pathBounds.minX;
+        minY = (element.__renderY ?? 0) + pathBounds.minY;
+        maxX = minX + pathBounds.width;
+        maxY = minY + pathBounds.height;
+        width = pathBounds.width;
+        height = pathBounds.height;
+      } else {
+        width = element.width ?? 10;
+        height = element.height ?? 10;
+        minX = element.__renderX ?? 0;
+        minY = element.__renderY ?? 0;
+        maxX = minX + width;
+        maxY = minY + height;
+      }
     } else {
       width = element.width ?? 10;
       height = element.height ?? 10;
