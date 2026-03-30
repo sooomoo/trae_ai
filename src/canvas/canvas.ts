@@ -19,6 +19,7 @@ import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
+import { TextMeasurer } from './text-measurer';
 
 interface Animation {
   elementId: string;
@@ -60,6 +61,7 @@ export class Canvas {
   private latestFont: string = "";
   private dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
+  private textMeasurer: TextMeasurer;
 
   private layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
     'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
@@ -83,6 +85,7 @@ export class Canvas {
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
+    this.textMeasurer = new TextMeasurer();
 
     this.listenFontChange();
     this.listenDprChange();
@@ -90,6 +93,7 @@ export class Canvas {
     console.log('Using font:', this.latestFont);
     this.renderer = new Renderer2D();
     this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: this.latestFont, width: width, height: height });
+    this.textMeasurer.setDefaultFont(this.latestFont);
     this.initialized = true;
 
     this.setupEventListeners();
@@ -104,6 +108,7 @@ export class Canvas {
       if (font !== this.latestFont) {
         this.latestFont = font;
         this.renderer?.changeDefaultFont(font);
+        this.textMeasurer.setDefaultFont(font);
       }
     }
 
@@ -314,6 +319,10 @@ export class Canvas {
     while (stack.length > 0) {
       const element = stack.pop()!;
 
+      if (element.type === ElementType.TEXT) {
+        this.measureTextElement(element as TextElement);
+      }
+
       if (element.layout === LayoutType.FLEX) {
         this.performFlexLayout(element);
       }
@@ -333,6 +342,58 @@ export class Canvas {
     }
 
     this.renderableElementsCache = renderable;
+  }
+
+  private measureTextElement(element: TextElement): void {
+    const {
+      text = '',
+      fontSize,
+      fontFamily,
+      fontWeight,
+      lineHeight,
+      maxWidth,
+      maxLines,
+      width: specifiedWidth,
+      height: specifiedHeight
+    } = element;
+
+    const measurement = this.textMeasurer.measure({
+      text,
+      fontSize,
+      fontFamily,
+      fontWeight,
+      lineHeight,
+      maxWidth,
+      maxLines
+    });
+
+    element.__measurements = {
+      width: measurement.width,
+      height: measurement.height,
+      lines: measurement.lines,
+      lineHeight: measurement.lineHeight
+    };
+
+    let renderWidth: number;
+    let renderHeight: number;
+
+    if (specifiedWidth !== undefined) {
+      renderWidth = specifiedWidth;
+    } else if (maxWidth !== undefined) {
+      renderWidth = Math.min(measurement.width, maxWidth);
+    } else {
+      renderWidth = measurement.width;
+    }
+
+    if (specifiedHeight !== undefined) {
+      renderHeight = specifiedHeight;
+    } else if (maxLines !== undefined && lineHeight !== undefined) {
+      renderHeight = Math.min(measurement.height, maxLines * lineHeight);
+    } else {
+      renderHeight = measurement.height;
+    }
+
+    element.__renderSize = { width: renderWidth, height: renderHeight };
   }
 
   private updateRenders(): void {
@@ -367,8 +428,16 @@ export class Canvas {
   }
 
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
-    let width = element.width ?? 10;
-    let height = element.height ?? 10;
+    let width: number;
+    let height: number;
+
+    if (element.type === ElementType.TEXT && element.__renderSize) {
+      width = element.__renderSize.width;
+      height = element.__renderSize.height;
+    } else {
+      width = element.width ?? 10;
+      height = element.height ?? 10;
+    }
 
     let minX = element.__renderX ?? 0;
     let minY = element.__renderY ?? 0;
@@ -584,6 +653,11 @@ export class Canvas {
     if (this.renderer) {
       this.renderer.destroy();
       this.renderer = null;
+    }
+
+    if (this.textMeasurer) {
+      this.textMeasurer.destroy();
+      this.textMeasurer = null as any;
     }
 
     if (this.detectFontTimer) clearInterval(this.detectFontTimer);

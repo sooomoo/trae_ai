@@ -92,6 +92,13 @@ export interface TextElement extends Element {
   maxWidth?: number;
   lineHeight?: number;
   maxLines?: number;
+  __measurements?: {
+    width: number;
+    height: number;
+    lines: { text: string; width: number; height: number; baseline: number }[];
+    lineHeight: number;
+  };
+  __renderSize?: { width: number; height: number };
 }
 
 // Line element
