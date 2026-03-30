@@ -4,6 +4,7 @@ export interface TextMeasurement {
   text: string;
   width: number;
   height: number;
+  metrics: TextMetrics
   baseline: number;
 }
 
@@ -42,7 +43,7 @@ export class TextMeasurer {
     this.offscreenCanvas = new OffscreenCanvas(1, 1);
     this.ctx = this.offscreenCanvas.getContext('2d');
     this.cache = new Cache<TextMeasureResult>({ defaultTTL: 60000, cleanupInterval: 30000 });
-    
+
     if (this.ctx) {
       this.ctx.font = this.defaultFont;
       this.ellipsisWidth = this.ctx.measureText(this.ellipsis).width;
@@ -77,9 +78,9 @@ export class TextMeasurer {
     } = options;
 
     const resolvedLineHeight = lineHeight || fontSize * 1.2;
-    
+
     const fontString = this.buildFontString(fontSize, fontFamily, fontWeight);
-    
+
     const cacheKey: TextMeasureCacheKey = {
       text,
       font: fontString,
@@ -105,6 +106,9 @@ export class TextMeasurer {
       maxWidth,
       maxLines
     });
+    if (text === 'Color Animation Demo') {
+      console.log('doMeasure', result)
+    }
 
     this.cache.set(cacheKeyStr, result);
     return result;
@@ -123,7 +127,7 @@ export class TextMeasurer {
     maxLines?: number;
   }): TextMeasureResult {
     const { text, font, lineHeight, maxWidth, maxLines } = options;
-    
+
     if (!this.ctx) {
       return { width: 0, height: 0, lines: [], lineHeight };
     }
@@ -133,12 +137,12 @@ export class TextMeasurer {
 
     if (!maxWidth) {
       const metrics = this.ctx.measureText(text);
-      const width = metrics.width;
+      const width = metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft;
       const height = lineHeight;
       return {
         width,
         height,
-        lines: [{ text, width, height, baseline: 0 }],
+        lines: [{ text, width, height, metrics, baseline: 0 }],
         lineHeight
       };
     }
@@ -149,30 +153,34 @@ export class TextMeasurer {
 
     while (remainingText.length > 0) {
       const fullMetrics = this.ctx.measureText(remainingText);
-      
-      if (fullMetrics.width <= maxWidth) {
+      const fullWidth = fullMetrics.actualBoundingBoxRight - fullMetrics.actualBoundingBoxLeft;
+
+      if (fullWidth <= maxWidth) {
         lines.push({
           text: remainingText,
-          width: fullMetrics.width,
+          width: fullWidth,
           height: lineHeight,
+          metrics: fullMetrics,
           baseline: 0
         });
-        totalWidth = Math.max(totalWidth, fullMetrics.width);
+        totalWidth = Math.max(totalWidth, fullWidth);
         break;
       }
 
       const splitIndex = this.binarySearchSplit(remainingText, maxWidth);
       const lineText = remainingText.slice(0, splitIndex);
       const lineMetrics = this.ctx.measureText(lineText);
-      
+      const lineWidth = lineMetrics.actualBoundingBoxRight - lineMetrics.actualBoundingBoxLeft;
+
       lines.push({
         text: lineText,
-        width: lineMetrics.width,
+        width: lineWidth,
         height: lineHeight,
+        metrics: lineMetrics,
         baseline: 0
       });
-      
-      totalWidth = Math.max(totalWidth, lineMetrics.width);
+
+      totalWidth = Math.max(totalWidth, lineWidth);
 
       if (maxLines && lines.length >= maxLines) {
         const lastLine = lines[lines.length - 1];
@@ -181,10 +189,12 @@ export class TextMeasurer {
           if (lastLine.width > availableWidth) {
             for (let j = lastLine.text.length - 1; j >= 0; j--) {
               const clipText = lastLine.text.slice(0, j);
-              const clipWidth = this.ctx.measureText(clipText).width;
+              const clipMetrics = this.ctx.measureText(clipText);
+              const clipWidth = clipMetrics.actualBoundingBoxRight - clipMetrics.actualBoundingBoxLeft;
               if (clipWidth <= availableWidth) {
                 lastLine.text = clipText + this.ellipsis;
-                lastLine.width = this.ctx.measureText(lastLine.text).width;
+                const ellipsisMetrics = this.ctx.measureText(lastLine.text);
+                lastLine.width = ellipsisMetrics.actualBoundingBoxRight - ellipsisMetrics.actualBoundingBoxLeft;
                 break;
               }
             }
@@ -208,7 +218,7 @@ export class TextMeasurer {
 
   private binarySearchSplit(text: string, maxWidth: number): number {
     if (!this.ctx) return text.length;
-    
+
     let low = 0;
     let high = text.length;
     let mid = 0;
@@ -216,7 +226,8 @@ export class TextMeasurer {
     while (low < high) {
       mid = Math.floor((low + high + 1) / 2);
       const testText = text.slice(0, mid);
-      const testWidth = this.ctx.measureText(testText).width;
+      const testMetrics = this.ctx.measureText(testText);
+      const testWidth = testMetrics.actualBoundingBoxLeft + testMetrics.actualBoundingBoxRight;
 
       if (testWidth <= maxWidth) {
         low = mid;

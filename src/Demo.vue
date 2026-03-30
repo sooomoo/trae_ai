@@ -29,12 +29,10 @@ onMounted(() => {
     console.log('click', event); 
   });
 
-  canvas.addEventListener('mouseenter', (event) => {
-    console.log('mouseenter', event);
+  canvas.addEventListener('mouseenter', (event) => { 
   });
 
-  canvas.addEventListener('mouseleave', (event) => {
-    console.log('mouseleave', event);
+  canvas.addEventListener('mouseleave', (event) => { 
   });
 });
 
@@ -87,8 +85,8 @@ function createBasicDemo() {
 
   // Create text element
   const text3 = Elements.createText({
-    left: 126,
-    top: 286,
+    left: 60,
+    top: 320,
     text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其“镶嵌演化”模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
     fill: '#000',
     maxLines: 3,
@@ -610,8 +608,8 @@ function createBasicDemo() {
 
   // RichText Demo
   const richTextTitle = Elements.createText({
-    left: 100,
-    top: 320,
+    left: 1100,
+    top:  0,
     text: 'RichText Demo',
     fill: '#000',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
@@ -1287,6 +1285,7 @@ h1 {
 .canvas-container {
   width: 100%;
   height: 1000px;
+  background-color: #f0f0f0;
 }
 
 .fps-display {
