@@ -1140,7 +1140,7 @@ function createStressTest() {
     setTimeout(startNineSliceStressAnimation, 2500);
   }
 
-  // setTimeout(startNineSliceStressAnimation, 500);
+  setTimeout(startNineSliceStressAnimation, 500);
 
   demosCreated.value.add('stress');
 }

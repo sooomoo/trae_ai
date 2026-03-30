@@ -757,34 +757,49 @@ export class Canvas {
       maxY = Math.max(maxY, y);
     };
 
+    let currentX = 0;
+    let currentY = 0;
+
     for (const cmd of commands) {
       const params = cmd.params.map(p => pixelSnap(p, this.dpr));
 
       switch (cmd.type) {
         case 'moveTo':
-          path.moveTo(params[0]!, params[1]!);
-          updateBounds(params[0]!, params[1]!);
+          currentX = params[0]!;
+          currentY = params[1]!;
+          path.moveTo(currentX, currentY);
+          updateBounds(currentX, currentY);
           break;
         case 'lineTo':
-          path.lineTo(params[0]!, params[1]!);
-          updateBounds(params[0]!, params[1]!);
+          currentX = params[0]!;
+          currentY = params[1]!;
+          path.lineTo(currentX, currentY);
+          updateBounds(currentX, currentY);
           break;
         case 'quadraticCurveTo':
           path.quadraticCurveTo(params[0]!, params[1]!, params[2]!, params[3]!);
-          this.updateQuadraticBounds(params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          this.updateQuadraticBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          currentX = params[2]!;
+          currentY = params[3]!;
           break;
         case 'bezierCurveTo':
           path.bezierCurveTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!);
-          this.updateCubicBounds(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
+          this.updateCubicBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
+          currentX = params[4]!;
+          currentY = params[5]!;
           break;
         case 'arc':
           path.arc(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]! > 0);
           this.updateArcBounds(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, updateBounds);
+          currentX = params[0]! + params[2]! * Math.cos(params[4]!);
+          currentY = params[1]! + params[2]! * Math.sin(params[4]!);
           break;
         case 'arcTo':
           path.arcTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!);
           updateBounds(params[0]!, params[1]!);
           updateBounds(params[2]!, params[3]!);
+          currentX = params[2]!;
+          currentY = params[3]!;
           break;
       }
     }
@@ -810,23 +825,41 @@ export class Canvas {
   }
 
   private updateQuadraticBounds(
+    startX: number,
+    startY: number,
     cpX: number,
     cpY: number,
     endX: number,
     endY: number,
     updateBounds: (x: number, y: number) => void
   ): void {
-    updateBounds(cpX, cpY);
+    updateBounds(startX, startY);
     updateBounds(endX, endY);
-    const t = cpX / (cpX - endX);
-    if (t > 0 && t < 1) {
-      const x = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * cpX + t * t * endX;
-      const y = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * cpY + t * t * endY;
-      updateBounds(x, y);
+
+    const denominatorX = startX - 2 * cpX + endX;
+    if (denominatorX !== 0) {
+      const tX = (startX - cpX) / denominatorX;
+      if (tX > 0 && tX < 1) {
+        const x = Math.pow(1 - tX, 2) * startX + 2 * (1 - tX) * tX * cpX + Math.pow(tX, 2) * endX;
+        const y = Math.pow(1 - tX, 2) * startY + 2 * (1 - tX) * tX * cpY + Math.pow(tX, 2) * endY;
+        updateBounds(x, y);
+      }
+    }
+
+    const denominatorY = startY - 2 * cpY + endY;
+    if (denominatorY !== 0) {
+      const tY = (startY - cpY) / denominatorY;
+      if (tY > 0 && tY < 1) {
+        const x = Math.pow(1 - tY, 2) * startX + 2 * (1 - tY) * tY * cpX + Math.pow(tY, 2) * endX;
+        const y = Math.pow(1 - tY, 2) * startY + 2 * (1 - tY) * tY * cpY + Math.pow(tY, 2) * endY;
+        updateBounds(x, y);
+      }
     }
   }
 
   private updateCubicBounds(
+    startX: number,
+    startY: number,
     cp1X: number,
     cp1Y: number,
     cp2X: number,
@@ -835,8 +868,7 @@ export class Canvas {
     endY: number,
     updateBounds: (x: number, y: number) => void
   ): void {
-    updateBounds(cp1X, cp1Y);
-    updateBounds(cp2X, cp2Y);
+    updateBounds(startX, startY);
     updateBounds(endX, endY);
 
     const solveCubic = (a: number, b: number, c: number, d: number): number[] => {
@@ -871,11 +903,11 @@ export class Canvas {
       return [(-b + Math.sqrt(discriminant)) / (2 * a), (-b - Math.sqrt(discriminant)) / (2 * a)];
     };
 
-    const bezierX = (t: number) => Math.pow(1 - t, 3) * 0 + 3 * Math.pow(1 - t, 2) * t * cp1X + 3 * (1 - t) * Math.pow(t, 2) * cp2X + Math.pow(t, 3) * endX;
-    const bezierY = (t: number) => Math.pow(1 - t, 3) * 0 + 3 * Math.pow(1 - t, 2) * t * cp1Y + 3 * (1 - t) * Math.pow(t, 2) * cp2Y + Math.pow(t, 3) * endY;
+    const bezierX = (t: number) => Math.pow(1 - t, 3) * startX + 3 * Math.pow(1 - t, 2) * t * cp1X + 3 * (1 - t) * Math.pow(t, 2) * cp2X + Math.pow(t, 3) * endX;
+    const bezierY = (t: number) => Math.pow(1 - t, 3) * startY + 3 * Math.pow(1 - t, 2) * t * cp1Y + 3 * (1 - t) * Math.pow(t, 2) * cp2Y + Math.pow(t, 3) * endY;
 
-    const rootsX = solveCubic(3 * (cp2X - 2 * cp1X + 0), 6 * (cp1X - 0), 3 * (0 - cp1X), 0);
-    const rootsY = solveCubic(3 * (cp2Y - 2 * cp1Y + 0), 6 * (cp1Y - 0), 3 * (0 - cp1Y), 0);
+    const rootsX = solveCubic(3 * (endX - 3 * cp2X + 3 * cp1X - startX), 6 * (cp2X - 2 * cp1X + startX), 3 * (cp1X - startX), startX - cp1X);
+    const rootsY = solveCubic(3 * (endY - 3 * cp2Y + 3 * cp1Y - startY), 6 * (cp2Y - 2 * cp1Y + startY), 3 * (cp1Y - startY), startY - cp1Y);
 
     for (const t of rootsX) {
       if (t > 0 && t < 1) {
