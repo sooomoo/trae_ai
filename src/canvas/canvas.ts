@@ -898,9 +898,9 @@ export class Canvas {
       minY = element.__renderY ?? 0;
       maxX = minX + width;
       maxY = minY + height;
-    } else if (element.type === ElementType.RECT && element.__relativeAABB) {
+    } else if (element.type === ElementType.RECT) {
       this.buildRectPath(element as RectElement);
-      const rectBounds = element.__relativeAABB;
+      const rectBounds = element.__relativeAABB!;
       const offsetX = element.__renderX ?? 0;
       const offsetY = element.__renderY ?? 0;
       minX = offsetX + rectBounds.minX;
@@ -909,9 +909,9 @@ export class Canvas {
       maxY = offsetY + rectBounds.maxY;
       width = rectBounds.width;
       height = rectBounds.height;
-    } else if (element.type === ElementType.LINE && element.__relativeAABB) {
+    } else if (element.type === ElementType.LINE) {
       this.buildLinePath(element as LineElement);
-      const lineBounds = element.__relativeAABB;
+      const lineBounds = element.__relativeAABB!;
       const offsetX = element.__renderX ?? 0;
       const offsetY = element.__renderY ?? 0;
       minX = offsetX + lineBounds.minX;
@@ -920,9 +920,9 @@ export class Canvas {
       maxY = offsetY + lineBounds.maxY;
       width = lineBounds.width;
       height = lineBounds.height;
-    } else if (element.type === ElementType.PATH && element.__relativeAABB) {
+    } else if (element.type === ElementType.PATH) {
       this.buildPathElementPath(element as PathElement);
-      const pathBounds = element.__relativeAABB;
+      const pathBounds = element.__relativeAABB!;
       const offsetX = element.__renderX ?? 0;
       const offsetY = element.__renderY ?? 0;
       minX = offsetX + pathBounds.minX;
