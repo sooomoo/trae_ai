@@ -16,7 +16,7 @@ export class FontParser {
   }
 
   parse(font?: string): ParsedFont {
-    const key = font ?? '';
+    const key = font === undefined ? 'undefined' : (font === '' ? 'empty' : font);
 
     const cached = this.cache.get(key);
     if (cached) {
@@ -105,3 +105,5 @@ export class FontParser {
     };
   }
 }
+
+export const fontParser = new FontParser();

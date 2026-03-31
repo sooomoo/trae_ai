@@ -249,3 +249,5 @@ export class TextMeasurer {
     this.ctx = null;
   }
 }
+
+export const textMeasurer = new TextMeasurer();

@@ -18,8 +18,8 @@ import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
-import { FontParser } from '../core/font-parser';
-import { TextMeasurer } from './text-measurer';
+import { fontParser } from '../core/font-parser';
+import { textMeasurer } from './text-measurer';
 
 interface Animation {
   elementId: string;
@@ -61,8 +61,6 @@ export class Canvas {
   private latestFont: string = "";
   private dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
-  private textMeasurer: TextMeasurer;
-  private fontParser: FontParser;
 
   private layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
     'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
@@ -86,16 +84,15 @@ export class Canvas {
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
-    this.textMeasurer = new TextMeasurer();
-    this.fontParser = new FontParser();
 
     this.listenFontChange();
     this.listenDprChange();
 
-    console.log('Using font:', this.latestFont);
+    console.log('Using font:', this.latestFont);   
+    textMeasurer.setDefaultFont(this.latestFont);
     this.renderer = new Renderer2D();
     this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: this.latestFont, width: width, height: height });
-    this.textMeasurer.setDefaultFont(this.latestFont);
+ 
     this.initialized = true;
 
     this.setupEventListeners();
@@ -109,8 +106,8 @@ export class Canvas {
       const font = getComputedStyle(this.canvas).font;
       if (font !== this.latestFont) {
         this.latestFont = font;
+        textMeasurer.setDefaultFont(font);
         this.renderer?.changeDefaultFont(font);
-        this.textMeasurer.setDefaultFont(font);
       }
     }
 
@@ -362,13 +359,13 @@ export class Canvas {
       height: specifiedHeight
     } = element;
 
-    const parsedFont = this.fontParser.parse(font);
+    const parsedFont = fontParser.parse(font);
     const resolvedFontSize = fontSize ?? parsedFont.fontSize;
     const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
     const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
     const resolvedLineHeight = lineHeight ?? parsedFont.lineHeight;
 
-    const measurement = this.textMeasurer.measure({
+    const measurement = textMeasurer.measure({
       text,
       fontSize: resolvedFontSize,
       fontFamily: resolvedFontFamily,
@@ -424,13 +421,13 @@ export class Canvas {
 
     for (const segment of segments) {
       const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
-      const parsedFont = this.fontParser.parse(font);
+      const parsedFont = fontParser.parse(font);
       const resolvedFontSize = fontSize ?? parsedFont.fontSize;
       const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
       const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
       const resolvedSegmentLineHeight = lineHeight ?? resolvedLineHeight;
 
-      const measurement = this.textMeasurer.measure({
+      const measurement = textMeasurer.measure({
         text,
         fontSize: resolvedFontSize,
         fontFamily: resolvedFontFamily,
@@ -1073,11 +1070,6 @@ export class Canvas {
     if (this.renderer) {
       this.renderer.destroy();
       this.renderer = null;
-    }
-
-    if (this.textMeasurer) {
-      this.textMeasurer.destroy();
-      this.textMeasurer = null as any;
     }
 
     if (this.detectFontTimer) clearInterval(this.detectFontTimer);
