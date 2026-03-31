@@ -19,7 +19,7 @@ import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.rende
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 import { fontParser } from '../core/font-parser';
-import { textMeasurer } from './text-measurer';
+import { textMeasurer } from '../core/text-measurer';
 
 interface Animation {
   elementId: string;
@@ -72,7 +72,6 @@ export class Canvas {
     'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
     'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
   ]);
-
 
   get width(): number {
     return this._width;
