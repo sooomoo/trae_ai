@@ -19,6 +19,7 @@ import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.rende
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
 import { fontParser } from '../core/font-parser';
+import { pathParser } from '../core/path-parser';
 import { textMeasurer } from '../core/text-measurer';
 
 interface Animation {
@@ -539,90 +540,20 @@ export class Canvas {
   }
 
   private buildPathElementPath(element: PathElement): void {
-    const { commands } = element;
-    if (!commands || commands.length === 0) {
+    const { data } = element;
+    if (!data) {
       element.__path2D = undefined;
       element.__relativeAABB = undefined;
       return;
     }
 
-    const path = new Path2D();
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
+    const { path2D, aabb } = pathParser.parse(data, this.dpr);
 
-    const updateBounds = (x: number, y: number) => {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    };
-
-    let currentX = 0;
-    let currentY = 0;
-
-    for (const cmd of commands) {
-      const params = cmd.params.map(p => pixelSnap(p, this.dpr));
-
-      switch (cmd.type) {
-        case 'moveTo':
-          currentX = params[0]!;
-          currentY = params[1]!;
-          path.moveTo(currentX, currentY);
-          updateBounds(currentX, currentY);
-          break;
-        case 'lineTo':
-          currentX = params[0]!;
-          currentY = params[1]!;
-          path.lineTo(currentX, currentY);
-          updateBounds(currentX, currentY);
-          break;
-        case 'quadraticCurveTo':
-          path.quadraticCurveTo(params[0]!, params[1]!, params[2]!, params[3]!);
-          this.updateQuadraticBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
-          currentX = params[2]!;
-          currentY = params[3]!;
-          break;
-        case 'bezierCurveTo':
-          path.bezierCurveTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!);
-          this.updateCubicBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
-          currentX = params[4]!;
-          currentY = params[5]!;
-          break;
-        case 'arc':
-          path.arc(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]! > 0);
-          this.updateArcBounds(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, updateBounds);
-          currentX = params[0]! + params[2]! * Math.cos(params[4]!);
-          currentY = params[1]! + params[2]! * Math.sin(params[4]!);
-          break;
-        case 'arcTo':
-          path.arcTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!);
-          updateBounds(params[0]!, params[1]!);
-          updateBounds(params[2]!, params[3]!);
-          currentX = params[2]!;
-          currentY = params[3]!;
-          break;
-      }
-    }
-
-    if (element.closed) {
-      path.closePath();
-    }
-
-    element.__path2D = path;
-
-    if (minX === Infinity || minY === Infinity) {
-      element.__relativeAABB = undefined;
+    element.__path2D = path2D;
+    if (aabb) {
+      element.__relativeAABB = aabb;
     } else {
-      element.__relativeAABB = {
-        minX,
-        minY,
-        maxX,
-        maxY,
-        width: maxX - minX,
-        height: maxY - minY
-      };
+      element.__relativeAABB = undefined;
     }
   }
 
@@ -1425,12 +1356,11 @@ export namespace Elements {
     id?: string;
     left: number;
     top: number;
-    commands: { type: 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'bezierCurveTo' | 'arc' | 'arcTo'; params: number[] }[];
+    data: string;
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
     opacity?: number;
-    closed?: boolean;
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
@@ -1445,12 +1375,11 @@ export namespace Elements {
       type: ElementType.PATH,
       left: options.left,
       top: options.top,
-      commands: options.commands,
+      data: options.data,
       fill: options.fill,
       stroke: options.stroke,
       strokeWidth: options.strokeWidth,
       opacity: options.opacity,
-      closed: options.closed,
       translate: options.translate,
       scale: options.scale,
       rotate: options.rotate,

@@ -116,16 +116,9 @@ export interface LineElement extends Element {
 // Path element
 export interface PathElement extends Element {
   type: ElementType.PATH;
-  commands: PathCommand[];
-  closed?: boolean;
+  data: string;
   __path2D?: Path2D;
   __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
-}
-
-// Path commands
-export interface PathCommand {
-  type: 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'bezierCurveTo' | 'arc' | 'arcTo';
-  params: number[];
 }
 
 // Image element

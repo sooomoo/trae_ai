@@ -283,15 +283,9 @@ function createBasicDemo() {
   const path = Elements.createPath({
     left: 750,
     top: 100,
-    commands: [
-      { type: 'moveTo', params: [0, 0] },
-      { type: 'quadraticCurveTo', params: [50, -50, 100, 0] },
-      { type: 'quadraticCurveTo', params: [150, 50, 200, 0] }
-    ],
-    // fill: 'none',
+    data: 'M 0 0 Q 50 -50 100 0 Q 150 50 200 0',
     stroke: '#9b59b6',
-    strokeWidth: 2,
-    closed: false
+    strokeWidth: 2
   });
   canvas.addElement(path);
 
