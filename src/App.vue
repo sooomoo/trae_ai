@@ -11,9 +11,6 @@ const tab = ref<'demo' | 'demo2' | 'demoTransform'>('demo')
 </script>
 
 <template>
-  <Demo v-if="tab === 'demo'" />
-  <Demo2 v-else-if="tab === 'demo2'" />
-  <DemoTransform v-else-if="tab === 'demoTransform'" />
   <div class="tabs">
     <div @click="tab = 'demo'" class="button">Demo</div>
     <div @click="tab = 'demo2'" class="button">Demo2</div>
@@ -23,6 +20,9 @@ const tab = ref<'demo' | 'demo2' | 'demoTransform'>('demo')
       <div>FPS: {{ fps }}</div>
     </div>
   </div>
+  <Demo v-if="tab === 'demo'" />
+  <Demo2 v-else-if="tab === 'demo2'" />
+  <DemoTransform v-else-if="tab === 'demoTransform'" />
 </template>
 
 <style>
@@ -31,11 +31,13 @@ const tab = ref<'demo' | 'demo2' | 'demoTransform'>('demo')
   left: 0;
   top: 20px;
   right: 0;
-  margin: 0 auto;
-  display: flex;
+  margin: 0 auto; 
+  display: inline-flex;
   justify-content: center;
   align-items: center;
+  width: 550px;
   gap: 16px;
+  z-index: 1000;
 
   .button {
     padding: 10px 20px;

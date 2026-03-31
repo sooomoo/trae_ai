@@ -576,7 +576,7 @@ function createBasicDemo() {
     fill: '#9b59b6',
     clip: {
       type: 'path',
-      data: 'M 60 60 A 45 45 0 1 1 Z'
+      data: 'M 20 60 A 40 30 0 1 1 100 60 A 40 30 0 1 1 20 60 Z'
     }
   });
   canvas.addElement(clipCircleContent);

@@ -157,29 +157,36 @@ export class PathParser {
           const rotation = params[2]!;
           const largeArcFlag = params[3]!;
           const sweepFlag = params[4]!;
-          const endX = params[5]!;
-          const endY = params[6]!;
+          const endX = params.length >= 7 ? params[5]! : currentX;
+          const endY = params.length >= 7 ? params[6]! : currentY;
 
-          const counterClockwise = sweepFlag === 0;
-          const startAngle = Math.atan2(currentY - 0, currentX - 0);
-          const endAngle = Math.atan2(endY - 0, endX - 0);
-          const deltaAngle = this.normalizeAngle(endAngle - startAngle);
-          const useLargeArc = largeArcFlag === 1;
+          const arcStartX = currentX;
+          const arcStartY = currentY;
 
-          let actualEndAngle: number;
-          if (useLargeArc) {
-            actualEndAngle = counterClockwise ? startAngle - Math.PI * 2 + deltaAngle : startAngle + Math.PI * 2 - deltaAngle;
+          const center = this.calculateArcCenter(
+            arcStartX, arcStartY, endX, endY, rx, ry, rotation, largeArcFlag === 1, sweepFlag === 1
+          );
+
+          if (!center) {
+            path.lineTo(endX, endY);
           } else {
-            actualEndAngle = counterClockwise ? startAngle - deltaAngle : startAngle + deltaAngle;
+            const startAngle = Math.atan2(arcStartY - center.y, arcStartX - center.x);
+            const endAngle = Math.atan2(endY - center.y, endX - center.x);
+            const counterClockwise = sweepFlag === 0;
+
+            path.ellipse(
+              center.x, center.y, rx, ry,
+              rotation * Math.PI / 180,
+              startAngle, endAngle, counterClockwise
+            );
+
+            if (isApproximate) {
+              this.updateArcBoundsApprox(center.x, center.y, rx, ry, updateBounds);
+            } else {
+              this.updateArcBounds(center.x, center.y, rx, ry, startAngle, endAngle, counterClockwise, updateBounds);
+            }
           }
 
-          path.ellipse(currentX, currentY, rx, ry, rotation * Math.PI / 180, startAngle, actualEndAngle, counterClockwise);
-
-          if (isApproximate) {
-            this.updateArcBoundsApprox(currentX, currentY, rx, ry, updateBounds);
-          } else {
-            this.updateArcBounds(currentX, currentY, rx, ry, startAngle, actualEndAngle, counterClockwise, updateBounds);
-          }
           currentX = endX;
           currentY = endY;
           break;
@@ -415,6 +422,49 @@ export class PathParser {
       angle -= 2 * Math.PI;
     }
     return angle;
+  }
+
+  private calculateArcCenter(
+    x1: number, y1: number,
+    x2: number, y2: number,
+    rx: number, ry: number,
+    angle: number,
+    largeArc: boolean,
+    sweep: boolean
+  ): { x: number, y: number } | null {
+    const rad = angle * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const dx = (x1 - x2) / 2;
+    const dy = (y1 - y2) / 2;
+
+    const x1p = cos * dx + sin * dy;
+    const y1p = -sin * dx + cos * dy;
+
+    let r = rx * ry;
+    let r2 = rx * rx - ry * ry;
+    let xp = x1p * x1p;
+    let yp = y1p * y1p;
+
+    let radicand = r * (xp + yp) - r2 * xp - r2 * yp;
+    if (radicand < 0) {
+      radicand = 0;
+    } else {
+      radicand = Math.sqrt(radicand / (r2 * r2));
+    }
+
+    if (largeArc === sweep) {
+      radicand = -radicand;
+    }
+
+    const cxp = (r2 * x1p + rx * ry * y1p) / (r2 * xp + r2 * yp);
+    const cyp = (-rx * ry * x1p + r2 * y1p) / (r2 * xp + r2 * yp);
+
+    const cx = cos * cxp - sin * cyp + (x1 + x2) / 2;
+    const cy = sin * cxp + cos * cyp + (y1 + y2) / 2;
+
+    return { x: cx, y: cy };
   }
 }
 
