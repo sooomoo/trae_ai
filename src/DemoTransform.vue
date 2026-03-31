@@ -109,7 +109,10 @@ function createTransformDemo() {
     height: 80,
     fill: '#0059b6',
     stroke: '#8e44ad',
-    strokeWidth: 2
+    strokeWidth: 2,
+    translate: { x: 50, y: 30},
+    scale: { x: 1.5, y: 1.5 },
+    rotate: 50,
   });
   canvas.addElement(comboRect);
 
@@ -132,10 +135,10 @@ function animateRotate() {
 }
 
 function animateCombo() {
-  if (!canvas) return;
-  canvas.animateTransform('comboRect', 'translate', { x: 0, y: 0 }, { x: 50, y: 30 }, 1000, 'easeInOutCubic', true, true);
-  canvas.animateTransform('comboRect', 'scale', { x: 1, y: 1 }, { x: 1.5, y: 1.5 }, 1000, 'easeInOutCubic', true, true);
-  canvas.animateTransform('comboRect', 'rotate', 0, 180, 1500, 'easeInOutCubic', true, true);
+  // if (!canvas) return;
+  // canvas.animateTransform('comboRect', 'translate', { x: 0, y: 0 }, { x: 50, y: 30 }, 1000, 'easeInOutCubic', true, true);
+  // canvas.animateTransform('comboRect', 'scale', { x: 1, y: 1 }, { x: 1.5, y: 1.5 }, 1000, 'easeInOutCubic', true, true);
+  // canvas.animateTransform('comboRect', 'rotate', 0, 180, 1500, 'easeInOutCubic', true, true);
 }
 </script>
 

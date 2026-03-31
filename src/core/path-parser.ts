@@ -29,6 +29,7 @@ export class PathParser {
   }
 
   parse(d: string, dpr: number = 1, isApproximate: boolean = true): ParsedPath {
+    d = d.toUpperCase();
     const key = `${d}_${dpr}_${isApproximate}`;
 
     const cached = this.cache.get(key);

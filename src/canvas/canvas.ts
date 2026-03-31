@@ -88,11 +88,11 @@ export class Canvas {
     this.listenFontChange();
     this.listenDprChange();
 
-    console.log('Using font:', this.latestFont);   
+    console.log('Using font:', this.latestFont);
     textMeasurer.setDefaultFont(this.latestFont);
     this.renderer = new Renderer2D();
     this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: this.latestFont, width: width, height: height });
- 
+
     this.initialized = true;
 
     this.setupEventListeners();
@@ -557,150 +557,9 @@ export class Canvas {
     }
   }
 
-  private updateQuadraticBounds(
-    startX: number,
-    startY: number,
-    cpX: number,
-    cpY: number,
-    endX: number,
-    endY: number,
-    updateBounds: (x: number, y: number) => void
-  ): void {
-    updateBounds(startX, startY);
-    updateBounds(endX, endY);
-
-    const denominatorX = startX - 2 * cpX + endX;
-    if (denominatorX !== 0) {
-      const tX = (startX - cpX) / denominatorX;
-      if (tX > 0 && tX < 1) {
-        const x = Math.pow(1 - tX, 2) * startX + 2 * (1 - tX) * tX * cpX + Math.pow(tX, 2) * endX;
-        const y = Math.pow(1 - tX, 2) * startY + 2 * (1 - tX) * tX * cpY + Math.pow(tX, 2) * endY;
-        updateBounds(x, y);
-      }
-    }
-
-    const denominatorY = startY - 2 * cpY + endY;
-    if (denominatorY !== 0) {
-      const tY = (startY - cpY) / denominatorY;
-      if (tY > 0 && tY < 1) {
-        const x = Math.pow(1 - tY, 2) * startX + 2 * (1 - tY) * tY * cpX + Math.pow(tY, 2) * endX;
-        const y = Math.pow(1 - tY, 2) * startY + 2 * (1 - tY) * tY * cpY + Math.pow(tY, 2) * endY;
-        updateBounds(x, y);
-      }
-    }
-  }
-
-  private updateCubicBounds(
-    startX: number,
-    startY: number,
-    cp1X: number,
-    cp1Y: number,
-    cp2X: number,
-    cp2Y: number,
-    endX: number,
-    endY: number,
-    updateBounds: (x: number, y: number) => void
-  ): void {
-    updateBounds(startX, startY);
-    updateBounds(endX, endY);
-
-    const solveCubic = (a: number, b: number, c: number, d: number): number[] => {
-      if (a === 0) return solveQuadratic(b, c, d);
-      const p = (3 * b * a - b * b) / (9 * a * a);
-      const q = (2 * b * b * b - 9 * a * b * c + 27 * a * a * d) / (27 * a * a * a);
-      const discriminant = p * p * p + q * q;
-      if (discriminant > 0) {
-        const u = Math.cbrt(-q + Math.sqrt(discriminant));
-        const v = Math.cbrt(-q - Math.sqrt(discriminant));
-        return [u + v - b / (3 * a)];
-      } else if (discriminant === 0) {
-        if (p === 0 && q === 0) {
-          return [-b / (3 * a)];
-        }
-        return [2 * Math.cbrt(-q) - b / (3 * a), -Math.cbrt(-q) - b / (3 * a)];
-      } else {
-        const angle = Math.acos(-q / Math.sqrt(-p * p * p));
-        const r = 2 * Math.sqrt(-p);
-        return [
-          r * Math.cos(angle / 3) - b / (3 * a),
-          r * Math.cos((angle + 2 * Math.PI) / 3) - b / (3 * a),
-          r * Math.cos((angle + 4 * Math.PI) / 3) - b / (3 * a)
-        ];
-      }
-    };
-
-    const solveQuadratic = (a: number, b: number, c: number): number[] => {
-      const discriminant = b * b - 4 * a * c;
-      if (discriminant < 0) return [];
-      if (discriminant === 0) return [-b / (2 * a)];
-      return [(-b + Math.sqrt(discriminant)) / (2 * a), (-b - Math.sqrt(discriminant)) / (2 * a)];
-    };
-
-    const bezierX = (t: number) => Math.pow(1 - t, 3) * startX + 3 * Math.pow(1 - t, 2) * t * cp1X + 3 * (1 - t) * Math.pow(t, 2) * cp2X + Math.pow(t, 3) * endX;
-    const bezierY = (t: number) => Math.pow(1 - t, 3) * startY + 3 * Math.pow(1 - t, 2) * t * cp1Y + 3 * (1 - t) * Math.pow(t, 2) * cp2Y + Math.pow(t, 3) * endY;
-
-    const rootsX = solveCubic(3 * (endX - 3 * cp2X + 3 * cp1X - startX), 6 * (cp2X - 2 * cp1X + startX), 3 * (cp1X - startX), startX - cp1X);
-    const rootsY = solveCubic(3 * (endY - 3 * cp2Y + 3 * cp1Y - startY), 6 * (cp2Y - 2 * cp1Y + startY), 3 * (cp1Y - startY), startY - cp1Y);
-
-    for (const t of rootsX) {
-      if (t > 0 && t < 1) {
-        updateBounds(bezierX(t), bezierY(t));
-      }
-    }
-    for (const t of rootsY) {
-      if (t > 0 && t < 1) {
-        updateBounds(bezierX(t), bezierY(t));
-      }
-    }
-  }
-
-  private updateArcBounds(
-    centerX: number,
-    centerY: number,
-    radius: number,
-    startAngle: number,
-    endAngle: number,
-    updateBounds: (x: number, y: number) => void
-  ): void {
-    let start = startAngle;
-    let end = endAngle;
-
-    while (start < 0) {
-      start += 2 * Math.PI;
-      end += 2 * Math.PI;
-    }
-
-    if (end - start >= 2 * Math.PI) {
-      updateBounds(centerX - radius, centerY - radius);
-      updateBounds(centerX + radius, centerY + radius);
-      return;
-    }
-
-    const checkAngle = (angle: number) => {
-      while (angle < 0) angle += 2 * Math.PI;
-      while (angle > 2 * Math.PI) angle -= 2 * Math.PI;
-      return angle;
-    };
-
-    const angles = [start, end];
-    for (let i = 0; i < 4; i++) {
-      const quadrantAngle = i * Math.PI / 2;
-      if (checkAngle(start) <= quadrantAngle && checkAngle(end) > quadrantAngle) {
-        angles.push(quadrantAngle);
-      }
-    }
-
-    for (const angle of angles) {
-      const normalizedAngle = checkAngle(angle);
-      const x = centerX + radius * Math.cos(normalizedAngle);
-      const y = centerY + radius * Math.sin(normalizedAngle);
-      updateBounds(x, y);
-    }
-  }
-
   private updateRenders(): void {
     const cache = this.renderableElementsCache;
-    this.viewportElementsCache = [];
+    const viewportElements = [];
 
     for (let i = 0; i < cache.length; i++) {
       const element = cache[i]!;
@@ -717,7 +576,7 @@ export class Canvas {
       this.calculateAABB(element, absoluteLeft, absoluteTop);
       element.isInViewport = !this.isNotInViewport(element);
       if (element.isInViewport) {
-        this.viewportElementsCache.push(element);
+        viewportElements.push(element);
       }
       element.__hasAnimatingAncestor = element.__isAnimating || parent?.__hasAnimatingAncestor || parent?.__isAnimating || false;
 
@@ -727,6 +586,7 @@ export class Canvas {
         : parentClipStack;
       element.__clipStack = currentClipStack;
     }
+    this.viewportElementsCache = viewportElements;
   }
 
   private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
@@ -801,8 +661,8 @@ export class Canvas {
     }
 
     if (element.scale) {
-      const originX = absoluteLeft + (element.transformOrigin?.x ?? 0);
-      const originY = absoluteTop + (element.transformOrigin?.y ?? 0);
+      const originX = minX + (element.transformOrigin?.x ?? 0);
+      const originY = minY + (element.transformOrigin?.y ?? 0);
 
       const corners = [
         { x: minX, y: minY },
@@ -832,8 +692,8 @@ export class Canvas {
     }
 
     if (element.rotate) {
-      const originX = absoluteLeft + (element.transformOrigin?.x ?? width / 2);
-      const originY = absoluteTop + (element.transformOrigin?.y ?? height / 2);
+      const originX = minX + (element.transformOrigin?.x ?? 0);
+      const originY = minY + (element.transformOrigin?.y ?? 0);
 
       const corners = [
         { x: minX, y: minY },
