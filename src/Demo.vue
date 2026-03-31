@@ -1074,7 +1074,7 @@ function createStressTest() {
 
   const stressContainer = Elements.createRect({
     id: 'stressContainer',
-    left: 0,
+    left: -1500,
     top: 0,
     width: 1100,
     height: 800,
@@ -1092,7 +1092,7 @@ function createStressTest() {
   const rectHeight = 30;
   const spacingX = 5;
   const spacingY = 5;
-  const startX = -1500;
+  const startX = 10;
   const startY = 10;
 
   for (let row = 0; row < rows; row++) {
