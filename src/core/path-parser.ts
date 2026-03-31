@@ -28,20 +28,20 @@ export class PathParser {
     this.cache = new Cache<ParsedPath>({ defaultTTL: 300000 });
   }
 
-  parse(d: string, dpr: number = 1): ParsedPath {
-    const key = `${d}_${dpr}`;
+  parse(d: string, dpr: number = 1, isApproximate: boolean = true): ParsedPath {
+    const key = `${d}_${dpr}_${isApproximate}`;
 
     const cached = this.cache.get(key);
     if (cached) {
       return cached;
     }
 
-    const result = this.doParse(d, dpr);
+    const result = this.doParse(d, dpr, isApproximate);
     this.cache.set(key, result);
     return result;
   }
 
-  private doParse(d: string, dpr: number): ParsedPath {
+  private doParse(d: string, dpr: number, isApproximate: boolean): ParsedPath {
     const commands = this.tokenize(d);
     if (commands.length === 0) {
       return { path2D: new Path2D(), aabb: undefined };
@@ -106,7 +106,11 @@ export class PathParser {
           break;
         case 'C':
           path.bezierCurveTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!);
-          this.updateCubicBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
+          if (isApproximate) {
+            this.updateCubicBoundsApprox(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
+          } else {
+            this.updateCubicBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!, updateBounds);
+          }
           lastControlX = params[2]!;
           lastControlY = params[3]!;
           currentX = params[4]!;
@@ -117,7 +121,11 @@ export class PathParser {
           cp1x = currentX + (currentX - lastControlX);
           cp1y = currentY + (currentY - lastControlY);
           path.bezierCurveTo(cp1x, cp1y, params[0]!, params[1]!, params[2]!, params[3]!);
-          this.updateCubicBounds(currentX, currentY, cp1x, cp1y, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          if (isApproximate) {
+            this.updateCubicBoundsApprox(currentX, currentY, cp1x, cp1y, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          } else {
+            this.updateCubicBounds(currentX, currentY, cp1x, cp1y, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          }
           lastControlX = params[0]!;
           lastControlY = params[1]!;
           currentX = params[2]!;
@@ -126,7 +134,11 @@ export class PathParser {
           break;
         case 'Q':
           path.quadraticCurveTo(params[0]!, params[1]!, params[2]!, params[3]!);
-          this.updateQuadraticBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          if (isApproximate) {
+            this.updateQuadraticBoundsApprox(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          } else {
+            this.updateQuadraticBounds(currentX, currentY, params[0]!, params[1]!, params[2]!, params[3]!, updateBounds);
+          }
           lastControlX = params[0]!;
           lastControlY = params[1]!;
           currentX = params[2]!;
@@ -137,7 +149,11 @@ export class PathParser {
           tp1x = currentX + (currentX - lastControlX);
           tp1y = currentY + (currentY - lastControlY);
           path.quadraticCurveTo(tp1x, tp1y, params[0]!, params[1]!);
-          this.updateQuadraticBounds(currentX, currentY, tp1x, tp1y, params[0]!, params[1]!, updateBounds);
+          if (isApproximate) {
+            this.updateQuadraticBoundsApprox(currentX, currentY, tp1x, tp1y, params[0]!, params[1]!, updateBounds);
+          } else {
+            this.updateQuadraticBounds(currentX, currentY, tp1x, tp1y, params[0]!, params[1]!, updateBounds);
+          }
           lastControlX = tp1x;
           lastControlY = tp1y;
           currentX = params[0]!;
@@ -157,7 +173,11 @@ export class PathParser {
           } else {
             path.arc(currentX, currentY, rx, rotation, rotation + Math.PI * 2, sweep === 0);
           }
-          this.updateArcBounds(currentX, currentY, rx, ry, 0, Math.PI * 2, sweep === 0, updateBounds);
+          if (isApproximate) {
+            this.updateArcBoundsApprox(currentX, currentY, rx, ry, updateBounds);
+          } else {
+            this.updateArcBounds(currentX, currentY, rx, ry, 0, Math.PI * 2, sweep === 0, updateBounds);
+          }
           currentX = endX;
           currentY = endY;
           lastCommand = 'A';
@@ -341,6 +361,50 @@ export class PathParser {
       const y = cy + ry * Math.sin(normalizedAngle);
       updateBounds(x, y);
     }
+  }
+
+  private updateCubicBoundsApprox(
+    startX: number,
+    startY: number,
+    cp1x: number,
+    cp1y: number,
+    cp2x: number,
+    cp2y: number,
+    endX: number,
+    endY: number,
+    updateBounds: (x: number, y: number) => void
+  ): void {
+    updateBounds(startX, startY);
+    updateBounds(endX, endY);
+    updateBounds(cp1x, cp1y);
+    updateBounds(cp2x, cp2y);
+  }
+
+  private updateQuadraticBoundsApprox(
+    startX: number,
+    startY: number,
+    cpX: number,
+    cpY: number,
+    endX: number,
+    endY: number,
+    updateBounds: (x: number, y: number) => void
+  ): void {
+    updateBounds(startX, startY);
+    updateBounds(endX, endY);
+    updateBounds(cpX, cpY);
+  }
+
+  private updateArcBoundsApprox(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    updateBounds: (x: number, y: number) => void
+  ): void {
+    updateBounds(cx - rx, cy - ry);
+    updateBounds(cx + rx, cy + ry);
+    updateBounds(cx, cy - ry);
+    updateBounds(cx, cy + ry);
   }
 }
 
