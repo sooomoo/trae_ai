@@ -660,10 +660,9 @@ export class Canvas {
       maxY += element.translate.y;
     }
 
+    const originX = minX + (element.transformOrigin?.x ?? 0);
+    const originY = minY + (element.transformOrigin?.y ?? 0);
     if (element.scale) {
-      const originX = minX + (element.transformOrigin?.x ?? 0);
-      const originY = minY + (element.transformOrigin?.y ?? 0);
-
       const corners = [
         { x: minX, y: minY },
         { x: maxX, y: minY },
@@ -692,9 +691,6 @@ export class Canvas {
     }
 
     if (element.rotate) {
-      const originX = minX + (element.transformOrigin?.x ?? 0);
-      const originY = minY + (element.transformOrigin?.y ?? 0);
-
       const corners = [
         { x: minX, y: minY },
         { x: maxX, y: minY },

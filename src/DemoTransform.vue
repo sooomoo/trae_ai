@@ -104,15 +104,16 @@ function createTransformDemo() {
   const comboRect = Elements.createRect({
     id: 'comboRect',
     left: 300,
-    top: 80,
+    top: 180,
     width: 80,
     height: 80,
     fill: '#0059b6',
     stroke: '#8e44ad',
     strokeWidth: 2,
-    translate: { x: 50, y: 30},
-    scale: { x: 1.5, y: 1.5 },
-    rotate: 50,
+    // translate: { x: 50, y: 30},
+    // scale: { x: 1.5, y: 1.5 },
+    // rotate: 50,
+    transformOrigin: { x: 40, y: 40 }
   });
   canvas.addElement(comboRect);
 
@@ -135,10 +136,10 @@ function animateRotate() {
 }
 
 function animateCombo() {
-  // if (!canvas) return;
+  if (!canvas) return;
   // canvas.animateTransform('comboRect', 'translate', { x: 0, y: 0 }, { x: 50, y: 30 }, 1000, 'easeInOutCubic', true, true);
-  // canvas.animateTransform('comboRect', 'scale', { x: 1, y: 1 }, { x: 1.5, y: 1.5 }, 1000, 'easeInOutCubic', true, true);
-  // canvas.animateTransform('comboRect', 'rotate', 0, 180, 1500, 'easeInOutCubic', true, true);
+  canvas.animateTransform('comboRect', 'scale', { x: 1, y: 1 }, { x: 1.5, y: 1.5 }, 1000, 'easeInOutCubic', true, true);
+  canvas.animateTransform('comboRect', 'rotate', 0, 180, 1500, 'easeInOutCubic', true, true);
 }
 </script>
 
