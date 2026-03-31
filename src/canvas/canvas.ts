@@ -12,7 +12,10 @@ import {
   type PathElement,
   type RectElement,
   type RichTextElement,
-  type RichTextSegment
+  type RichTextSegment,
+  type Viewport,
+  type ViewportOptions,
+  scaleAABBByViewport
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
@@ -62,6 +65,7 @@ export class Canvas {
   private latestFont: string = "";
   private dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
+  private viewport: Viewport = { left: 0, top: 0, right: 0, bottom: 0, zoomFactor: 1.1, prevScale: 1, prevAnchor: { x: 0, y: 0 } };
 
   private layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
     'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
@@ -132,6 +136,7 @@ export class Canvas {
     this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
     this.canvas.addEventListener('click', this.boundClickHandler);
     this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
+    this.canvas.addEventListener('wheel', this.handleWheel.bind(this), { passive: false });
   }
 
   private getMousePosition(event: MouseEvent): { x: number; y: number } {
@@ -185,6 +190,13 @@ export class Canvas {
         this.triggerEvent('mouseenter', { element, x: pos.x, y: pos.y });
       }
     }
+  }
+
+  private handleWheel(event: WheelEvent): void {
+    event.preventDefault();
+    const pos = this.getMousePosition(event);
+    const delta = event.deltaY > 0 ? 1 / this.viewport.zoomFactor : this.viewport.zoomFactor;
+    this.zoom(delta, pos.x, pos.y);
   }
 
   private triggerEvent(event: string, data: any): void {
@@ -733,6 +745,8 @@ export class Canvas {
     element.aabb.bottom = maxY
     element.aabb.width = width
     element.aabb.height = height
+    // 对 AABB 进行缩放 
+    element.aabb  = scaleAABBByViewport(element.aabb, this.viewport);
   }
 
   private performFlexLayout(element: AnyElement): void {
@@ -880,6 +894,61 @@ export class Canvas {
     this.canvas.style.width = `${this._width}px`;
     this.canvas.style.height = `${this._height}px`;
     this.renderer.resize(this._width, this._height, this.dpr);
+    this.viewport.right = this._width;
+    this.viewport.bottom = this._height;
+  }
+
+  getViewport(): Viewport {
+    return { ...this.viewport };
+  }
+
+  resetViewport(): void {
+    this.viewport.left = 0;
+    this.viewport.top = 0;
+    this.viewport.right = this._width;
+    this.viewport.bottom = this._height;
+    this.viewport.prevScale = 1;
+    this.viewport.zoomFactor = 1.1;
+
+    this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
+    this.renderer?.setScale(this.viewport.prevScale, this.viewport.prevScale);
+    this.needsUpdateRenders = true;
+    this.needsPaint = true;
+  }
+
+  zoom(scale: number, anchorX?: number, anchorY?: number): void {
+    const ax = anchorX ?? 0;
+    const ay = anchorY ?? 0;
+
+    this.viewport.left = ax + scale * (this.viewport.left - ax);
+    this.viewport.top = ay + scale * (this.viewport.top - ay);
+    this.viewport.right = ax + scale * (this.viewport.right - ax);
+    this.viewport.bottom = ay + scale * (this.viewport.bottom - ay);
+    this.viewport.prevAnchor = { x: ax, y: ay };
+    this.viewport.prevScale *= scale 
+    this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
+    this.renderer?.setScale(this.viewport.prevScale, this.viewport.prevScale);
+
+    this.needsUpdateRenders = true;
+    this.needsPaint = true;
+  }
+
+  zoomIn(anchorX?: number, anchorY?: number): void {
+    this.zoom(this.viewport.zoomFactor, anchorX, anchorY);
+  }
+
+  zoomOut(anchorX?: number, anchorY?: number): void {
+    this.zoom(1 / this.viewport.zoomFactor, anchorX, anchorY);
+  }
+
+  pan(deltaX: number, deltaY: number): void {
+    this.viewport.left += deltaX;
+    this.viewport.top += deltaY;
+    this.viewport.right += deltaX;
+    this.viewport.bottom += deltaY;
+    this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
+    this.needsUpdateRenders = true;
+    this.needsPaint = true;
   }
 
   addElement(element: AnyElement, parentId?: string): void {

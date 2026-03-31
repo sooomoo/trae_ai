@@ -22,7 +22,7 @@ export interface Element {
   rotate?: number;
   transformOrigin?: { x: number; y: number };
   // AABB bounding box
-  aabb?: { x: number; y: number;right: number; bottom: number; width: number; height: number };
+  aabb?: AABB;
   isInViewport?: boolean 
   __renderX?: number;
   __renderY?: number;
@@ -209,3 +209,47 @@ export interface ClipWithRef {
 
 // Union type for all element types
 export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement | RichTextElement;
+
+// Viewport interface for pan and zoom
+export interface Viewport {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  zoomFactor: number;
+  prevScale: number;
+  prevAnchor: { x: number; y: number };
+}
+
+export interface AABB {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  right: number;
+  bottom: number;
+}
+
+export const scaleAABBByViewport = (aabb: AABB, viewport: Viewport) => {
+  const x =  viewport.prevAnchor.x + viewport.prevScale * (aabb.x - viewport.prevAnchor.x);
+  const y = viewport.prevAnchor.y + viewport.prevScale * (aabb.y - viewport.prevAnchor.y);
+  const right = viewport.prevAnchor.x + viewport.prevScale * (aabb.right - viewport.prevAnchor.x);
+  const bottom = viewport.prevAnchor.y + viewport.prevScale * (aabb.bottom - viewport.prevAnchor.y);
+
+  return {
+    x,
+    y,
+    right,
+    bottom,
+    width: right - x,
+    height: bottom - y, 
+  };
+}
+
+export interface ViewportOptions {
+  left?: number;
+  top?: number;
+  right?: number;
+  bottom?: number;
+  zoomFactor?: number;
+}

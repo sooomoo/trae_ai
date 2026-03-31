@@ -47,6 +47,22 @@ export interface Renderer {
   changeDefaultFont(font: string): void;
 
   /**
+   * Translate the canvas context
+   * @param x X translation
+   * @param y Y translation
+   * @returns The renderer instance for chaining chaining
+   */
+  setTranslate(x: number, y: number): void;
+
+  /**
+   * Scale the canvas context
+   * @param scaleX X scale factor
+   * @param scaleY Y scale factor
+   * @returns The renderer instance for chaining chaining
+   */
+  setScale(scaleX: number, scaleY: number): void;
+
+  /**
    * Clear the canvas
    */
   clear(): void;

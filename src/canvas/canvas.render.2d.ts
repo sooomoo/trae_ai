@@ -32,9 +32,10 @@ export class Renderer2D implements Renderer {
   public get width(): number { return this._width; }
   public get height(): number { return this._height; }
   private textWrapCache: Cache<CachedTextResult>;
-  private ellipsisWidth: number = 0;
   private elementCache: Cache<OffscreenCanvas>;
   private _lastRenderElements: Element[] = [];
+  private _translate: { x: number; y: number } = { x: 0, y: 0 };
+  private _scale: { x: number; y: number } = { x: 1, y: 1 };
 
   constructor() {
     this.textWrapCache = new Cache<CachedTextResult>({ defaultTTL: 30000, cleanupInterval: 15000 });
@@ -57,11 +58,32 @@ export class Renderer2D implements Renderer {
 
     this.ctx.textBaseline = 'top';
     this.ctx.font = this.defaultFont;
-    this.ellipsisWidth = this.ctx.measureText('...').width;
 
     this.resize(options.width, options.height, options.dpr);
 
     return Promise.resolve();
+  }
+
+  /**
+   * Translate the canvas context
+   * @param x X translation
+   * @param y Y translation
+   * @returns The renderer instance for chaining chaining
+   */
+  setTranslate(x: number, y: number): void {
+    this._translate.x = x;
+    this._translate.y = y;
+  }
+
+  /**
+   * Scale the canvas context
+   * @param scaleX X scale factor
+   * @param scaleY Y scale factor
+   * @returns The renderer instance for chaining chaining
+   */
+  setScale(scaleX: number, scaleY: number): void {
+    this._scale.x = scaleX;
+    this._scale.y = scaleY;
   }
 
   /**
@@ -88,7 +110,7 @@ export class Renderer2D implements Renderer {
   clear(): void {
     if (!this.ctx || !this.canvas) return;
 
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.resetTransform();
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
@@ -140,6 +162,7 @@ export class Renderer2D implements Renderer {
     this._lastRenderElements = elements;
     if (!this.ctx) return;
     this.clear();
+    this.ctx.transform(this._scale.x * this.dpr, 0, 0, this._scale.y * this.dpr, this._translate.x * this.dpr, this._translate.y * this.dpr);
 
     for (const element of elements) {
       this.ctx.save();
@@ -185,12 +208,12 @@ export class Renderer2D implements Renderer {
           this.renderRichText(element as any, isAnimating, hasAnimatingAncestor);
           break;
       }
-
-
       this.ctx.restore();
     }
-    // return
+
+    this.ctx.resetTransform();
     this.ctx.save();
+    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
     // 绘制AABB
     this.ctx.strokeStyle = 'red';
     this.ctx.lineWidth = 1;
@@ -269,10 +292,10 @@ export class Renderer2D implements Renderer {
       case 'path':
         const { path2D } = pathParser.parse(clip.data, this.dpr);
         if (path2D) {
-          const p = new Path2D(); 
+          const p = new Path2D();
           const mx = snap(left);
           const my = snap(top);
-          p.addPath(path2D, { e: mx, f: my }); 
+          p.addPath(path2D, { e: mx, f: my });
           this.ctx.clip(p);
         }
         return;

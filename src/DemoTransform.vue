@@ -7,17 +7,29 @@ const canvasContainerRef = ref<HTMLDivElement | null>(null);
 let canvas: Canvas | null = null;
 let canvasContainer: CanvasContainer | null = null;
 const demosCreated = ref<Set<string>>(new Set());
+const viewportInfo = ref({ left: 0, top: 0, right: 0, bottom: 0, zoomFactor: 1.1, prevScale: 1 });
+let viewportUpdateInterval: number | null = null;
 
 onMounted(() => {
   if (!canvasContainerRef.value) return;
 
   canvasContainer = new CanvasContainer(canvasContainerRef.value);
   canvas = canvasContainer.canvas;
+
+  viewportUpdateInterval = setInterval(() => {
+    if (canvas) {
+      const vp = canvas.getViewport();
+      viewportInfo.value = { ...vp };
+    }
+  }, 100);
 });
 
 onUnmounted(() => {
   if (canvasContainer) {
     canvasContainer.destroy();
+  }
+  if (viewportUpdateInterval) {
+    clearInterval(viewportUpdateInterval);
   }
 });
 
@@ -137,10 +149,59 @@ function animateRotate() {
 
 function animateCombo() {
   if (!canvas) return;
-  // canvas.animateTransform('comboRect', 'translate', { x: 0, y: 0 }, { x: 50, y: 30 }, 1000, 'easeInOutCubic', true, true);
   canvas.animateTransform('comboRect', 'scale', { x: 1, y: 1 }, { x: 1.5, y: 1.5 }, 1000, 'easeInOutCubic', true, true);
   canvas.animateTransform('comboRect', 'rotate', 0, 180, 1500, 'easeInOutCubic', true, true);
 }
+
+function zoomInAtCenter() {
+  if (!canvas) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  canvas.zoomIn(w / 2, h / 2);
+}
+
+function zoomOutAtCenter() {
+  if (!canvas) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  canvas.zoomOut(w / 2, h / 2);
+}
+
+function zoomInAtMouse() {
+  if (!canvas) return;
+  canvas.zoomIn(200, 200);
+}
+
+function zoomInAtTopLeft() {
+  if (!canvas) return;
+  canvas.zoomIn(0, 0);
+}
+ 
+function panUp() {
+  if (!canvas) return;
+  canvas.pan(0, -50);
+}
+
+function panDown() {
+  if (!canvas) return;
+  canvas.pan(0, 50);
+}
+
+function panLeft() {
+  if (!canvas) return;
+  canvas.pan(-50, 0);
+}
+
+function panRight() {
+  if (!canvas) return;
+  canvas.pan(50, 0);
+}
+
+function resetViewport() {
+  if (!canvas) return;
+  canvas.resetViewport();
+}
+ 
 </script>
 
 <template>
@@ -152,6 +213,28 @@ function animateCombo() {
       <button class="demo-button" @click="animateScale">Scale 动画</button>
       <button class="demo-button" @click="animateRotate">Rotate 动画</button>
       <button class="demo-button" @click="animateCombo">组合动画</button>
+    </div>
+    <div class="viewport-toolbar">
+      <div class="toolbar-title">视口缩放/平移</div>
+      <button class="demo-button" @click="zoomInAtCenter">中心放大</button>
+      <button class="demo-button" @click="zoomOutAtCenter">中心缩小</button>
+      <button class="demo-button" @click="zoomInAtMouse">鼠标位置放大</button>
+      <button class="demo-button" @click="zoomInAtTopLeft">左上角放大</button>
+      <button class="demo-button" @click="panUp">上移</button>
+      <button class="demo-button" @click="panDown">下移</button>
+      <button class="demo-button" @click="panLeft">左移</button>
+      <button class="demo-button" @click="panRight">右移</button>
+      <button class="demo-button" @click="resetViewport">重置视口</button> 
+    </div>
+    <div class="viewport-info">
+      <div class="info-title">当前视口状态:</div>
+      <div>left: {{ viewportInfo.left.toFixed(0) }}</div>
+      <div>top: {{ viewportInfo.top.toFixed(0) }}</div>
+      <div>right: {{ viewportInfo.right.toFixed(0) }}</div>
+      <div>bottom: {{ viewportInfo.bottom.toFixed(0) }}</div>
+      <div>zoomFactor: {{ viewportInfo.zoomFactor }}</div>
+      <div>prevScale: {{ viewportInfo.prevScale }}</div>
+      <div class="info-hint">提示: 鼠标滚轮可在鼠标位置连续缩放</div>
     </div>
   </div>
 </template>
@@ -189,5 +272,50 @@ function animateCombo() {
 
 .demo-button:hover {
   background: #2980b9;
+}
+
+.viewport-toolbar {
+  position: fixed;
+  top: 120px;
+  left: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  z-index: 100;
+  max-width: 400px;
+}
+
+.toolbar-title {
+  width: 100%;
+  font-size: 14px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 5px;
+}
+
+.viewport-info {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: monospace;
+  z-index: 100;
+}
+
+.info-title {
+  font-weight: bold;
+  margin-bottom: 8px;
+  color: #3498db;
+}
+
+.info-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #aaa;
+  font-style: italic;
 }
 </style>
