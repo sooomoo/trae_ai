@@ -573,7 +573,7 @@ export class Canvas {
 
       element.__renderX = absoluteLeft;
       element.__renderY = absoluteTop;
-      this.calculateAABB(element, absoluteLeft, absoluteTop);
+      this.calculateAABB(element);
       element.isInViewport = !this.isNotInViewport(element);
       if (element.isInViewport) {
         viewportElements.push(element);
@@ -589,7 +589,7 @@ export class Canvas {
     this.viewportElementsCache = viewportElements;
   }
 
-  private calculateAABB(element: AnyElement, absoluteLeft: number, absoluteTop: number): void {
+  private calculateAABB(element: AnyElement): void {
     let width: number;
     let height: number;
     let minX: number;
