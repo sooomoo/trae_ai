@@ -68,7 +68,6 @@ export class PathParser {
     let startY = 0;
     let lastControlX = 0;
     let lastControlY = 0;
-    let lastCommand = '';
     let cp1x = 0, cp1y = 0;
     let tp1x = 0, tp1y = 0;
 
@@ -83,26 +82,22 @@ export class PathParser {
           startY = currentY;
           path.moveTo(currentX, currentY);
           updateBounds(currentX, currentY);
-          lastCommand = 'M';
           break;
         case 'L':
           currentX = params[0]!;
           currentY = params[1]!;
           path.lineTo(currentX, currentY);
           updateBounds(currentX, currentY);
-          lastCommand = 'L';
           break;
         case 'H':
           currentX = params[0]!;
           path.lineTo(currentX, currentY);
           updateBounds(currentX, currentY);
-          lastCommand = 'H';
           break;
         case 'V':
           currentY = params[0]!;
           path.lineTo(currentX, currentY);
           updateBounds(currentX, currentY);
-          lastCommand = 'V';
           break;
         case 'C':
           path.bezierCurveTo(params[0]!, params[1]!, params[2]!, params[3]!, params[4]!, params[5]!);
@@ -115,7 +110,6 @@ export class PathParser {
           lastControlY = params[3]!;
           currentX = params[4]!;
           currentY = params[5]!;
-          lastCommand = 'C';
           break;
         case 'S':
           cp1x = currentX + (currentX - lastControlX);
@@ -130,7 +124,6 @@ export class PathParser {
           lastControlY = params[1]!;
           currentX = params[2]!;
           currentY = params[3]!;
-          lastCommand = 'S';
           break;
         case 'Q':
           path.quadraticCurveTo(params[0]!, params[1]!, params[2]!, params[3]!);
@@ -143,7 +136,6 @@ export class PathParser {
           lastControlY = params[1]!;
           currentX = params[2]!;
           currentY = params[3]!;
-          lastCommand = 'Q';
           break;
         case 'T':
           tp1x = currentX + (currentX - lastControlX);
@@ -158,35 +150,43 @@ export class PathParser {
           lastControlY = tp1y;
           currentX = params[0]!;
           currentY = params[1]!;
-          lastCommand = 'T';
           break;
         case 'A':
           const rx = params[0]!;
           const ry = params[1]!;
           const rotation = params[2]!;
-          const largeArc = params[3]!;
-          const sweep = params[4]!;
+          const largeArcFlag = params[3]!;
+          const sweepFlag = params[4]!;
           const endX = params[5]!;
           const endY = params[6]!;
-          if ((path as any).ellipse) {
-            (path as any).ellipse(currentX, currentY, rx, ry, rotation, 0, Math.PI * 2, sweep === 0);
+
+          const counterClockwise = sweepFlag === 0;
+          const startAngle = Math.atan2(currentY - 0, currentX - 0);
+          const endAngle = Math.atan2(endY - 0, endX - 0);
+          const deltaAngle = this.normalizeAngle(endAngle - startAngle);
+          const useLargeArc = largeArcFlag === 1;
+
+          let actualEndAngle: number;
+          if (useLargeArc) {
+            actualEndAngle = counterClockwise ? startAngle - Math.PI * 2 + deltaAngle : startAngle + Math.PI * 2 - deltaAngle;
           } else {
-            path.arc(currentX, currentY, rx, rotation, rotation + Math.PI * 2, sweep === 0);
+            actualEndAngle = counterClockwise ? startAngle - deltaAngle : startAngle + deltaAngle;
           }
+
+          path.ellipse(currentX, currentY, rx, ry, rotation * Math.PI / 180, startAngle, actualEndAngle, counterClockwise);
+
           if (isApproximate) {
             this.updateArcBoundsApprox(currentX, currentY, rx, ry, updateBounds);
           } else {
-            this.updateArcBounds(currentX, currentY, rx, ry, 0, Math.PI * 2, sweep === 0, updateBounds);
+            this.updateArcBounds(currentX, currentY, rx, ry, startAngle, actualEndAngle, counterClockwise, updateBounds);
           }
           currentX = endX;
           currentY = endY;
-          lastCommand = 'A';
           break;
         case 'Z':
           path.closePath();
           currentX = startX;
           currentY = startY;
-          lastCommand = 'Z';
           break;
       }
     }
@@ -405,6 +405,16 @@ export class PathParser {
     updateBounds(cx + rx, cy + ry);
     updateBounds(cx, cy - ry);
     updateBounds(cx, cy + ry);
+  }
+
+  private normalizeAngle(angle: number): number {
+    while (angle < -Math.PI) {
+      angle += 2 * Math.PI;
+    }
+    while (angle > Math.PI) {
+      angle -= 2 * Math.PI;
+    }
+    return angle;
   }
 }
 
