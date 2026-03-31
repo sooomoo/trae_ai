@@ -2,6 +2,7 @@ import { type Renderer, type RendererInitOptions } from './canvas.render';
 import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, RichTextElement, RichTextSegment } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
+import { pathParser } from '../core/path-parser';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
 type ContextType = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -266,47 +267,14 @@ export class Renderer2D implements Renderer {
         break;
 
       case 'path':
-        const p = new Path2D();
-        for (const cmd of clip.commands) {
-          switch (cmd.type) {
-            case 'moveTo':
-              p.moveTo(snap(left + cmd.params[0]), snap(top + cmd.params[1]));
-              break;
-            case 'lineTo':
-              p.lineTo(snap(left + cmd.params[0]), snap(top + cmd.params[1]));
-              break;
-            case 'quadraticCurveTo':
-              p.quadraticCurveTo(
-                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
-                snap(left + cmd.params[2]), snap(top + cmd.params[3])
-              );
-              break;
-            case 'bezierCurveTo':
-              p.bezierCurveTo(
-                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
-                snap(left + cmd.params[2]), snap(top + cmd.params[3]),
-                snap(left + cmd.params[4]), snap(top + cmd.params[5])
-              );
-              break;
-            case 'arc':
-              p.arc(
-                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
-                snap(cmd.params[2]!), snap(cmd.params[3]!), snap(cmd.params[4]!)
-              );
-              break;
-            case 'arcTo':
-              p.arcTo(
-                snap(left + cmd.params[0]), snap(top + cmd.params[1]),
-                snap(left + cmd.params[2])!, snap(top + cmd.params[3]),
-                snap(cmd.params[4]!)
-              );
-              break;
-          }
+        const { path2D } = pathParser.parse(clip.data, this.dpr);
+        if (path2D) {
+          const p = new Path2D(); 
+          const mx = snap(left);
+          const my = snap(top);
+          p.addPath(path2D, { e: mx, f: my }); 
+          this.ctx.clip(p);
         }
-        if (clip.closed) {
-          p.closePath();
-        }
-        this.ctx.clip(p);
         return;
     }
 

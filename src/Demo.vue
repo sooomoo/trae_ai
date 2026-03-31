@@ -542,14 +542,7 @@ function createBasicDemo() {
     fill: '#2ecc71',
     clip: {
       type: 'path',
-      commands: [
-        { type: 'moveTo', params: [60, 10] },
-        { type: 'lineTo', params: [110, 50] },
-        { type: 'lineTo', params: [90, 110] },
-        { type: 'lineTo', params: [30, 110] },
-        { type: 'lineTo', params: [10, 50] }
-      ],
-      closed: true
+      data: 'M 60 10 L 110 50 L 90 110 L 30 110 L 10 50 Z'
     }
   });
   canvas.addElement(clipPathContent);
@@ -583,10 +576,7 @@ function createBasicDemo() {
     fill: '#9b59b6',
     clip: {
       type: 'path',
-      commands: [
-        { type: 'arc', params: [60, 60, 45, 0, Math.PI * 2] }
-      ],
-      closed: true
+      data: 'M 60 60 A 45 45 0 1 1 Z'
     }
   });
   canvas.addElement(clipCircleContent);

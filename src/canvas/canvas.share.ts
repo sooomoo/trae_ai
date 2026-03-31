@@ -196,8 +196,7 @@ export interface ClipRoundedRect {
 
 export interface ClipPath {
   type: 'path';
-  commands: PathCommand[];
-  closed?: boolean;
+  data: string;
   elementId?: string;
 }
 
