@@ -11,7 +11,6 @@ import {
   type LineElement,
   type PathElement,
   type RectElement,
-  type ClipWithRef,
   type RichTextElement,
   type RichTextSegment
 } from './canvas.share';
@@ -323,12 +322,6 @@ export class Canvas {
         this.measureTextElement(element as TextElement);
       } else if (element.type === ElementType.RICH_TEXT) {
         this.measureRichTextElement(element as RichTextElement);
-      } else if (element.type === ElementType.RECT) {
-        this.buildRectPath(element as RectElement);
-      } else if (element.type === ElementType.LINE) {
-        this.buildLinePath(element as LineElement);
-      } else if (element.type === ElementType.PATH) {
-        this.buildPathElementPath(element as PathElement);
       }
 
       if (element.layout === LayoutType.FLEX) {
@@ -548,74 +541,6 @@ export class Canvas {
     };
   }
 
-  private calculateLineAABB(element: LineElement): { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } {
-    const { points } = element;
-    if (!points || points.length < 2) {
-      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
-    }
-
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-
-    for (const point of points) {
-      const [x, y] = point;
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-
-    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
-  }
-
-  private calculatePathAABB(element: PathElement): { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } {
-    const { commands } = element;
-    if (!commands || commands.length === 0) {
-      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
-    }
-    let minX = Infinity, minY = Infinity;
-    let maxX = -Infinity, maxY = -Infinity;
-
-    function update(x: number, y: number) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-
-    let currentX = 0;
-    let currentY = 0;
-    for (const cmd of commands) {
-      switch (cmd.type) {
-        case 'moveTo':
-        case 'lineTo':
-          update(cmd.params[0]!, cmd.params[1]!);
-          break;
-        case 'quadraticCurveTo':
-          // 包含控制点和终点
-          update(cmd.params[0]!, cmd.params[1]!);
-          update(cmd.params[2]!, cmd.params[3]!);
-          currentX = cmd.params[0]!; currentY = cmd.params[1]!;
-          break;
-        case 'bezierCurveTo':
-          // 包含两个控制点和终点
-          update(cmd.params[0]!, cmd.params[1]!);
-          update(cmd.params[2]!, cmd.params[3]!);
-          update(cmd.params[4]!, cmd.params[5]!);
-          break;
-        case 'arc':
-        case 'arcTo':
-          update(cmd.params[0]! - cmd.params[2]!, cmd.params[1]! - cmd.params[2]!);
-          update(cmd.params[0]! + cmd.params[2]!, cmd.params[1]! + cmd.params[2]!);
-          break;
-      }
-    }
-
-    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
-  }
-
   private buildRectPath(element: RectElement): void {
     const { width, height, borderRadius } = element;
     if (!width || !height) {
@@ -624,8 +549,8 @@ export class Canvas {
       return;
     }
 
-    const x = pixelSnap(0, this.dpr);
-    const y = pixelSnap(0, this.dpr);
+    const x = 0;
+    const y = 0;
     const w = pixelSnap(width, this.dpr);
     const h = pixelSnap(height, this.dpr);
 
@@ -633,18 +558,9 @@ export class Canvas {
 
     if (!borderRadius || borderRadius === 0) {
       path.rect(x, y, w, h);
-    } else if (typeof borderRadius === 'number') {
-      const r = pixelSnap(borderRadius, this.dpr);
-      this.buildRoundedRectPath(path, x, y, w, h, r);
-    } else if (Array.isArray(borderRadius)) {
-      const radii = borderRadius.map(r => pixelSnap(r, this.dpr));
-      if (radii.length === 1) {
-        this.buildRoundedRectPath(path, x, y, w, h, radii[0]!);
-      } else if (radii.length === 2) {
-        this.buildRoundedRectPath(path, x, y, w, h, radii[0]!, radii[1]!);
-      } else if (radii.length === 4) {
-        this.buildRoundedRectPath(path, x, y, w, h, radii[0]!, radii[1]!, radii[2]!, radii[3]!);
-      }
+    } else {
+      const radii = Array.isArray(borderRadius) ? borderRadius.map(r => pixelSnap(r, this.dpr)) : pixelSnap(borderRadius, this.dpr);
+      path.roundRect(x, y, w, h, radii);
     }
 
     element.__path2D = path;
@@ -656,42 +572,6 @@ export class Canvas {
       width: w,
       height: h
     };
-  }
-
-  private buildRoundedRectPath(
-    path: Path2D,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    radiusTopLeft?: number,
-    radiusTopRight?: number,
-    radiusBottomRight?: number,
-    radiusBottomLeft?: number
-  ): void {
-    const rtl = radiusTopLeft ?? 0;
-    const rtr = radiusTopRight ?? rtl;
-    const rbr = radiusBottomRight ?? rtl;
-    const rbl = radiusBottomLeft ?? rtr;
-
-    path.moveTo(x + rtl, y);
-    path.lineTo(x + width - rtr, y);
-    if (rtr > 0) {
-      path.arcTo(x + width, y, x + width, y + rtr, rtr);
-    }
-    path.lineTo(x + width, y + height - rbr);
-    if (rbr > 0) {
-      path.arcTo(x + width, y + height, x + width - rbr, y + height, rbr);
-    }
-    path.lineTo(x + rbl, y + height);
-    if (rbl > 0) {
-      path.arcTo(x, y + height, x, y + height - rbl, rbl);
-    }
-    path.lineTo(x, y + rtl);
-    if (rtl > 0) {
-      path.arcTo(x, y, x + rtl, y, rtl);
-    }
-    path.closePath();
   }
 
   private buildLinePath(element: LineElement): void {
@@ -1019,6 +899,7 @@ export class Canvas {
       maxX = minX + width;
       maxY = minY + height;
     } else if (element.type === ElementType.RECT && element.__relativeAABB) {
+      this.buildRectPath(element as RectElement);
       const rectBounds = element.__relativeAABB;
       const offsetX = element.__renderX ?? 0;
       const offsetY = element.__renderY ?? 0;
@@ -1029,6 +910,7 @@ export class Canvas {
       width = rectBounds.width;
       height = rectBounds.height;
     } else if (element.type === ElementType.LINE && element.__relativeAABB) {
+      this.buildLinePath(element as LineElement);
       const lineBounds = element.__relativeAABB;
       const offsetX = element.__renderX ?? 0;
       const offsetY = element.__renderY ?? 0;
@@ -1039,6 +921,7 @@ export class Canvas {
       width = lineBounds.width;
       height = lineBounds.height;
     } else if (element.type === ElementType.PATH && element.__relativeAABB) {
+      this.buildPathElementPath(element as PathElement);
       const pathBounds = element.__relativeAABB;
       const offsetX = element.__renderX ?? 0;
       const offsetY = element.__renderY ?? 0;
