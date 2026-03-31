@@ -18,6 +18,7 @@ import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
 import { lerpColor, isColorValue } from '../core/color';
+import { FontParser } from '../core/font-parser';
 import { TextMeasurer } from './text-measurer';
 
 interface Animation {
@@ -61,6 +62,7 @@ export class Canvas {
   private dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
   private textMeasurer: TextMeasurer;
+  private fontParser: FontParser;
 
   private layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
     'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
@@ -85,6 +87,7 @@ export class Canvas {
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
     this.textMeasurer = new TextMeasurer();
+    this.fontParser = new FontParser();
 
     this.listenFontChange();
     this.listenDprChange();
@@ -359,7 +362,7 @@ export class Canvas {
       height: specifiedHeight
     } = element;
 
-    const parsedFont = this.parseFont(font);
+    const parsedFont = this.fontParser.parse(font);
     const resolvedFontSize = fontSize ?? parsedFont.fontSize;
     const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
     const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
@@ -421,7 +424,7 @@ export class Canvas {
 
     for (const segment of segments) {
       const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
-      const parsedFont = this.parseFont(font);
+      const parsedFont = this.fontParser.parse(font);
       const resolvedFontSize = fontSize ?? parsedFont.fontSize;
       const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
       const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
@@ -462,83 +465,6 @@ export class Canvas {
     const renderHeight = element.height ?? totalHeight;
 
     element.__renderSize = { width: renderWidth, height: renderHeight };
-  }
-
-  private parseFont(font?: string): { fontSize: number; fontFamily: string; fontWeight: string; fontStyle: string; lineHeight: number } {
-    const defaultResult = {
-      fontSize: 14,
-      fontFamily: 'sans-serif',
-      fontWeight: 'normal',
-      fontStyle: 'normal',
-      lineHeight: 16.8
-    };
-
-    if (!font) {
-      return defaultResult;
-    }
-
-    let parsedFontSize = defaultResult.fontSize;
-    let parsedFontFamily = defaultResult.fontFamily;
-    let parsedFontWeight = defaultResult.fontWeight;
-    let parsedFontStyle = defaultResult.fontStyle;
-    let parsedLineHeight = defaultResult.lineHeight;
-
-    const slashIndex = font.indexOf('/');
-    let sizeAndFamily: string;
-    let sizeLineHeightParts: string[] = [];
-
-    if (slashIndex !== -1) {
-      sizeAndFamily = font.substring(0, slashIndex).trim();
-      const afterSlash = font.substring(slashIndex + 1).trim();
-      const remainingParts = afterSlash.split(/\s+/);
-      let lineHeightPart = remainingParts[0] || '';
-      if (lineHeightPart.endsWith('px')) {
-        parsedLineHeight = parseFloat(lineHeightPart);
-        parsedFontFamily = remainingParts.slice(1).join(' ');
-      } else {
-        parsedFontFamily = afterSlash;
-      }
-      sizeLineHeightParts = sizeAndFamily.split(/\s+/);
-    } else {
-      sizeLineHeightParts = font.split(/\s+/);
-    }
-
-    for (let i = sizeLineHeightParts.length - 1; i >= 0; i--) {
-      const part = sizeLineHeightParts[i]!;
-      if (part.endsWith('px')) {
-        parsedFontSize = parseFloat(part);
-        parsedFontFamily = sizeLineHeightParts.slice(i + 1).join(' ');
-        if (!parsedFontFamily) {
-          parsedFontFamily = defaultResult.fontFamily;
-        }
-
-        for (let j = 0; j < i; j++) {
-          const bp = sizeLineHeightParts[j]!;
-          if (bp === 'italic' || bp === 'oblique') {
-            parsedFontStyle = 'italic';
-          } else if (!isNaN(Number(bp)) || bp === 'bold' || bp === 'lighter' || bp === 'bolder' || bp === 'normal') {
-            parsedFontWeight = bp;
-          }
-        }
-        break;
-      }
-    }
-
-    if (parsedLineHeight === defaultResult.lineHeight) {
-      parsedLineHeight = parsedFontSize * 1.2;
-    }
-
-    if (!parsedFontFamily) {
-      parsedFontFamily = defaultResult.fontFamily;
-    }
-
-    return {
-      fontSize: parsedFontSize,
-      fontFamily: parsedFontFamily,
-      fontWeight: parsedFontWeight,
-      fontStyle: parsedFontStyle,
-      lineHeight: parsedLineHeight
-    };
   }
 
   private buildRectPath(element: RectElement): void {
