@@ -745,8 +745,8 @@ export class Canvas {
     element.aabb.bottom = maxY
     element.aabb.width = width
     element.aabb.height = height
-    // 对 AABB 进行缩放 
-    element.aabb  = scaleAABBByViewport(element.aabb, this.viewport);
+    // 对 AABB 进行视口变换，转换到屏幕坐标系用于鼠标命中检测
+    element.aabb = scaleAABBByViewport(element.aabb, this.viewport);
   }
 
   private performFlexLayout(element: AnyElement): void {

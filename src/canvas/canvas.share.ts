@@ -23,7 +23,7 @@ export interface Element {
   transformOrigin?: { x: number; y: number };
   // AABB bounding box
   aabb?: AABB;
-  isInViewport?: boolean 
+  isInViewport?: boolean
   __renderX?: number;
   __renderY?: number;
   __isAnimating?: boolean;
@@ -231,20 +231,28 @@ export interface AABB {
 }
 
 export const scaleAABBByViewport = (aabb: AABB, viewport: Viewport) => {
-  const x =  viewport.prevAnchor.x + viewport.prevScale * (aabb.x - viewport.prevAnchor.x);
-  const y = viewport.prevAnchor.y + viewport.prevScale * (aabb.y - viewport.prevAnchor.y);
-  const right = viewport.prevAnchor.x + viewport.prevScale * (aabb.right - viewport.prevAnchor.x);
-  const bottom = viewport.prevAnchor.y + viewport.prevScale * (aabb.bottom - viewport.prevAnchor.y);
+  const scale = viewport.prevScale;
+  const offsetX = viewport.left;
+  const offsetY = viewport.top;
+  const width = aabb.width * scale;
+  const height = aabb.height * scale;
+
+  // 与 canvas renderer 2d 一样，相对于 0, 0 位置 进行缩放及平移
+  const x = offsetX + (aabb.x ) * scale;
+  const y = offsetY + (aabb.y ) * scale;
+  const right = width + x;
+  const bottom = height + y;
 
   return {
     x,
     y,
+    width: width,
+    height: height,
     right,
     bottom,
-    width: right - x,
-    height: bottom - y, 
   };
-}
+};
+
 
 export interface ViewportOptions {
   left?: number;
