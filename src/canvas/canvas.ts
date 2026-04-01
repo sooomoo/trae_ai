@@ -14,7 +14,6 @@ import {
   type RichTextElement,
   type RichTextSegment,
   type Viewport,
-  type ViewportOptions,
   scaleAABBByViewport
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
@@ -925,7 +924,7 @@ export class Canvas {
     this.viewport.right = ax + scale * (this.viewport.right - ax);
     this.viewport.bottom = ay + scale * (this.viewport.bottom - ay);
     this.viewport.prevAnchor = { x: ax, y: ay };
-    this.viewport.prevScale *= scale 
+    this.viewport.prevScale *= scale
     this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
     this.renderer?.setScale(this.viewport.prevScale, this.viewport.prevScale);
 
