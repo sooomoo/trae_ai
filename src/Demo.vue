@@ -76,10 +76,10 @@ function createBasicDemo() {
   const text = new TextElement({
     left: 120,
     top: 80,
+    width: 200,
     text: '更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
     fill: '#000',
     maxLines: 2,
-    maxWidth: 200,
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text);
@@ -88,10 +88,10 @@ function createBasicDemo() {
   const text3 = new TextElement({
     left: 60,
     top: 320,
-    text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其“镶嵌演化”模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
+    width: 300,
+    text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其"镶嵌演化"模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
     fill: '#000',
     maxLines: 3,
-    maxWidth: 300,
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text3);
@@ -99,11 +99,11 @@ function createBasicDemo() {
   const text2 = new TextElement({
     left: 126,
     top: 186,
+    width: 188,
     text: 'TypeScript 在构建过程中发现并修复了以下问题',
     fill: '#000',
     stroke: '#f00',
     strokeWidth: 1,
-    maxWidth: 188,
     font: '24px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(text2);

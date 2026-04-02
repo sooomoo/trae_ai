@@ -93,7 +93,6 @@ const drawVisibleRows = () => {
             const cellValue = (item as any)[column.key]?.toString() || ''
             const text = newTextElem(x, y, cellValue)
             text.width = cellWidth
-            text.maxWidth = cellWidth
             canvasContainer.canvas.addElement(text, group)
 
             x += cellWidth
@@ -140,7 +139,6 @@ const drawVisibleRows = () => {
         // 序号
         const text = newTextElem(0, y, i + 1 + '')
         text.width = orderColumnWidth.value
-        text.maxWidth = orderColumnWidth.value
         text.fill = colorScheme.value === 'light' ? '#666' : '#999'
         canvasContainer.canvas.addElement(text)
     }
@@ -176,8 +174,8 @@ const newTextElem = (x: number, y: number, text: string) => {
         textAlign: 'center',
         verticalAlign: 'middle',
         height: rowHeight,
+        width: 200,
         maxLines: 1,
-        maxWidth: 200,
     });
 }
 

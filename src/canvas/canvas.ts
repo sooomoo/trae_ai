@@ -53,7 +53,7 @@ interface Animation {
 }
 
 const layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
-  'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
+  'text', 'font', 'fontFamily', 'fontWeight', 'lineHeight', 'maxLines',
   'src', 'image', 'segments', 'parentId'
 ]);
 const renderProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
@@ -386,7 +386,6 @@ export class Canvas {
       fontFamily,
       fontWeight,
       lineHeight,
-      maxWidth,
       maxLines,
       width: specifiedWidth,
       height: specifiedHeight
@@ -404,7 +403,7 @@ export class Canvas {
       fontFamily: resolvedFontFamily,
       fontWeight: resolvedFontWeight,
       lineHeight: resolvedLineHeight,
-      maxWidth,
+      maxWidth: specifiedWidth || Infinity, 
       maxLines
     });
 
@@ -420,8 +419,6 @@ export class Canvas {
 
     if (specifiedWidth !== undefined) {
       renderWidth = specifiedWidth;
-    } else if (maxWidth !== undefined) {
-      renderWidth = Math.min(measurement.width, maxWidth);
     } else {
       renderWidth = measurement.width;
     }

@@ -372,7 +372,6 @@ export class Renderer2D implements Renderer {
       textAlign = 'left',
       textBaseline = 'top',
       verticalAlign = 'top',
-      maxWidth,
       maxLines: _maxLines
     } = element;
 
@@ -444,7 +443,7 @@ export class Renderer2D implements Renderer {
       y = top + element.height - totalTextHeight;
     }
 
-    const effectiveWidth = element.width || maxWidth || this._width - left;
+    const effectiveWidth = element.width || this._width - left;
     if (textAlign === 'center') {
       x = left + effectiveWidth / 2;
     } else if (textAlign === 'right') {

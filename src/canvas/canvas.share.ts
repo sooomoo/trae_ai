@@ -104,10 +104,23 @@ export class Element {
   __clipStack?: ClipWithRef[];
   __parent?: Element;
   children?: Element[];
+  __finalWidth?: number;
+  __finalHeight?: number;
 
   constructor(type: ElementType, id?: string) {
     this.id = id || `${type}_${newShortId()}`;
     this.type = type;
+  }
+
+  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
+    if (this.width !== undefined && this.height !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = this.height;
+    } else {
+      this.__finalWidth = availableWidth;
+      this.__finalHeight = availableHeight;
+    }
+    return { width: this.__finalWidth, height: this.__finalHeight };
   }
 }
 
@@ -151,6 +164,12 @@ export class RectElement extends Element {
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
   }
+
+  measure(_availableWidth: number, _availableHeight: number): { width: number; height: number } {
+    this.__finalWidth = this.width;
+    this.__finalHeight = this.height;
+    return { width: this.__finalWidth, height: this.__finalHeight };
+  }
 }
 
 export class TextElement extends Element {
@@ -166,7 +185,6 @@ export class TextElement extends Element {
   textAlign?: 'left' | 'center' | 'right' = 'left';
   textBaseline?: 'top' | 'middle' | 'bottom' | 'alphabetic' | 'ideographic' | 'hanging' = 'top';
   verticalAlign?: 'top' | 'middle' | 'bottom' = 'top';
-  maxWidth?: number;
   lineHeight?: number;
   maxLines?: number;
   __measurements?: {
@@ -198,7 +216,6 @@ export class TextElement extends Element {
     opacity?: number;
     textAlign?: 'left' | 'center' | 'right';
     verticalAlign?: 'top' | 'middle' | 'bottom';
-    maxWidth?: number;
     lineHeight?: number;
     maxLines?: number;
     translate?: { x: number; y: number };
@@ -223,7 +240,6 @@ export class TextElement extends Element {
     this.opacity = options.opacity;
     this.textAlign = options.textAlign ?? 'left';
     this.verticalAlign = options.verticalAlign ?? 'top';
-    this.maxWidth = options.maxWidth;
     this.lineHeight = options.lineHeight;
     this.maxLines = options.maxLines;
     this.width = options.width;
@@ -231,6 +247,20 @@ export class TextElement extends Element {
     this.translate = options.translate;
     this.scale = options.scale;
     this.clip = options.clip;
+  }
+
+  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
+    if (this.width !== undefined && this.height !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = this.height;
+    } else if (this.width !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = availableHeight;
+    } else {
+      this.__finalWidth = availableWidth;
+      this.__finalHeight = availableHeight;
+    }
+    return { width: this.__finalWidth!, height: this.__finalHeight! };
   }
 }
 
@@ -272,6 +302,27 @@ export class LineElement extends Element {
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
   }
+
+  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
+    if (this.width !== undefined && this.height !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = this.height;
+    } else if (this.points && this.points.length > 0) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of this.points) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+      this.__finalWidth = maxX - minX;
+      this.__finalHeight = maxY - minY;
+    } else {
+      this.__finalWidth = availableWidth;
+      this.__finalHeight = availableHeight;
+    }
+    return { width: this.__finalWidth!, height: this.__finalHeight! };
+  }
 }
 
 export class PathElement extends Element {
@@ -307,6 +358,20 @@ export class PathElement extends Element {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+  }
+
+  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
+    if (this.width !== undefined && this.height !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = this.height;
+    } else if (this.__relativeAABB) {
+      this.__finalWidth = this.__relativeAABB.width;
+      this.__finalHeight = this.__relativeAABB.height;
+    } else {
+      this.__finalWidth = availableWidth;
+      this.__finalHeight = availableHeight;
+    }
+    return { width: this.__finalWidth!, height: this.__finalHeight! };
   }
 }
 
@@ -357,6 +422,20 @@ export class ImageElement extends Element {
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
   }
+
+  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
+    if (this.width !== undefined && this.height !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = this.height;
+    } else if (this.image) {
+      this.__finalWidth = this.image.width;
+      this.__finalHeight = this.image.height;
+    } else {
+      this.__finalWidth = availableWidth;
+      this.__finalHeight = availableHeight;
+    }
+    return { width: this.__finalWidth!, height: this.__finalHeight! };
+  }
 }
 
 export class RichTextElement extends Element {
@@ -405,6 +484,12 @@ export class RichTextElement extends Element {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+  }
+
+  measure(_availableWidth: number, availableHeight: number): { width: number; height: number } {
+    this.__finalWidth = this.width;
+    this.__finalHeight = this.height ?? availableHeight;
+    return { width: this.__finalWidth!, height: this.__finalHeight };
   }
 }
 
@@ -495,6 +580,25 @@ export class GroupElement extends Element {
     if (this._canvasRef) {
       this._canvasRef.needsUpdateLayout = true;
     }
+  }
+
+  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
+    if (this.width !== undefined && this.height !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = this.height;
+    } else if (this.width !== undefined) {
+      this.__finalWidth = this.width;
+      this.__finalHeight = availableHeight;
+    } else {
+      this.__finalWidth = availableWidth;
+      this.__finalHeight = availableHeight;
+    }
+
+    if (this.layout && this.children.length > 0) {
+      this.layout(this, { width: this.__finalWidth, height: this.__finalHeight }, this.children);
+    }
+
+    return { width: this.__finalWidth!, height: this.__finalHeight! };
   }
 }
 
