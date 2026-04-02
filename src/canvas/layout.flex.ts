@@ -1,4 +1,4 @@
-import { Element, GroupElement } from "./canvas.share";
+import { Element, GroupElement, type Clip } from "./canvas.share";
 
 
 // Flex layout options
@@ -106,5 +106,46 @@ export function performFlexLayout(element: GroupElement, availableSize: { width:
                 y += (child.height || 0) + spacing;
             }
         }
+    }
+}
+
+export class FlexGroupElement extends GroupElement {
+    constructor(options: {
+        id?: string;
+        left?: number;
+        top?: number;
+        width?: number;
+        height?: number;
+        layoutOptions?: FlexLayoutOptions;
+        children?: Element[];
+        fill?: string;
+        stroke?: string;
+        strokeWidth?: number;
+        opacity?: number;
+        translate?: { x: number; y: number };
+        scale?: { x: number; y: number };
+        rotate?: number;
+        transformOrigin?: { x: number; y: number };
+        clip?: Clip;
+    }) {
+        super({
+            id: options.id,
+            left: options.left,
+            top: options.top,
+            width: options.width,
+            height: options.height,
+            layout: performFlexLayout,
+            layoutOptions: options.layoutOptions,
+            children: options.children,
+            fill: options.fill,
+            stroke: options.stroke,
+            strokeWidth: options.strokeWidth,
+            opacity: options.opacity,
+            translate: options.translate,
+            scale: options.scale,
+            rotate: options.rotate,
+            transformOrigin: options.transformOrigin,
+            clip: options.clip
+        });
     }
 }

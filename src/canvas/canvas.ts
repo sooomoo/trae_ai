@@ -28,6 +28,7 @@ export {
   type Viewport,
   GroupElement
 } from './canvas.share';
+export { FlexGroupElement } from './layout.flex';
 import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
 import { getEasing, type EasingName } from './canvas.ease';
