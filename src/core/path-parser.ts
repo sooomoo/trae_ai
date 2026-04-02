@@ -332,7 +332,7 @@ export class PathParser {
     ry: number,
     startAngle: number,
     endAngle: number,
-    counterClockwise: boolean,
+    _counterClockwise: boolean,
     updateBounds: (x: number, y: number) => void
   ): void {
     let start = startAngle;
@@ -413,16 +413,6 @@ export class PathParser {
     updateBounds(cx + rx, cy + ry);
     updateBounds(cx, cy - ry);
     updateBounds(cx, cy + ry);
-  }
-
-  private normalizeAngle(angle: number): number {
-    while (angle < -Math.PI) {
-      angle += 2 * Math.PI;
-    }
-    while (angle > Math.PI) {
-      angle -= 2 * Math.PI;
-    }
-    return angle;
   }
 
   private calculateArcCenter(

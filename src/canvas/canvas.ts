@@ -1,18 +1,18 @@
 import {
-  type Element,
+  Element,
   type AnyElement,
-  ElementType, 
-  type ImageElement,
+  ElementType,
+  ImageElement,
   type Clip,
-  type TextElement,
-  type LineElement,
-  type PathElement,
-  type RectElement,
-  type RichTextElement,
+  TextElement,
+  LineElement,
+  PathElement,
+  RectElement,
+  RichTextElement,
   type RichTextSegment,
   type Viewport,
   scaleAABBByViewport,
-  type GroupElement
+  GroupElement
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
@@ -21,7 +21,6 @@ import { lerpColor, isColorValue } from '../core/color';
 import { fontParser } from '../core/font-parser';
 import { pathParser } from '../core/path-parser';
 import { textMeasurer } from '../core/text-measurer';
-import { newShortId } from '../core/id';
 
 interface Animation {
   elementId: string;
@@ -51,8 +50,8 @@ export class Canvas {
   private needsUpdateRenders: boolean = true;
   private needsPaint: boolean = true;
   private rootElements: string[] = [];
-  private renderableElementsCache: AnyElement[] = [];
-  private viewportElementsCache: AnyElement[] = [];
+  private renderableElementsCache: Element[] = [];
+  private viewportElementsCache: Element[] = [];
   private animationFrameId: number | null = null;
   private hoveredElement: AnyElement | null = null;
   private _width: number = 0;
@@ -152,8 +151,8 @@ export class Canvas {
   private findElementAtPoint(x: number, y: number): AnyElement | null {
     for (let i = this.viewportElementsCache.length - 1; i >= 0; i--) {
       const element = this.viewportElementsCache[i]!;
-      if (this.isPointInElement(x, y, element)) {
-        return element;
+      if (this.isPointInElement(x, y, element as AnyElement)) {
+        return element as AnyElement;
       }
     }
     return null;
@@ -259,12 +258,12 @@ export class Canvas {
       if (anim.property.includes('.')) {
         const [parentProp, childProp] = anim.property.split('.');
         checkProp = parentProp!
-        if (!element[checkProp]) {
-          element[checkProp] = {};
+        if (!(element as any)[checkProp]) {
+          (element as any)[checkProp] = {};
         }
-        element[checkProp][childProp!] = currentValue;
+        (element as any)[checkProp][childProp!] = currentValue;
       } else {
-        element[checkProp] = currentValue;
+        (element as any)[checkProp] = currentValue;
       }
       element.__isAnimating = true;
 
@@ -318,10 +317,10 @@ export class Canvas {
   }
 
   private updateLayouts(): void {
-    const renderable: AnyElement[] = [];
-    const stack: AnyElement[] = [];
+    const renderable: Element[] = [];
+    const stack: Element[] = [];
 
-    const roots = this.rootElements.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
+    const roots = this.rootElements.map(id => this.elements.get(id)).filter(el => el !== undefined) as Element[];
 
     for (let i = roots.length - 1; i >= 0; i--) {
       const root = roots[i]!;
@@ -337,13 +336,13 @@ export class Canvas {
       } else if (element.type === ElementType.RICH_TEXT) {
         this.measureRichTextElement(element as RichTextElement);
       } else if (element.type === ElementType.GROUP) {
-        if (element.layout) {
-          const children = element.children.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
+        const groupElement = element as GroupElement;
+        if (groupElement.layout) {
           const availableSize = {
-            width: element.width || this._width,
-            height: element.height || this._height
+            width: groupElement.width || this._width,
+            height: groupElement.height || this._height
           }
-          element.layout(element, availableSize, children);
+          groupElement.layout(groupElement, availableSize, groupElement.children);
         }
       }
 
@@ -351,12 +350,9 @@ export class Canvas {
 
       if (element.children && element.children.length > 0) {
         for (let j = element.children.length - 1; j >= 0; j--) {
-          const childId = element.children[j]!;
-          const child = this.elements.get(childId);
-          if (child) {
-            child.__parent = element;
-            stack.push(child);
-          }
+          const child = element.children[j]!;
+          child.__parent = element;
+          stack.push(child);
         }
       }
     }
@@ -578,7 +574,7 @@ export class Canvas {
 
   private updateRenders(): void {
     const cache = this.renderableElementsCache;
-    const viewportElements = [];
+    const viewportElements: Element[] = [];
 
     for (let i = 0; i < cache.length; i++) {
       const element = cache[i]!;
@@ -608,7 +604,7 @@ export class Canvas {
     this.viewportElementsCache = viewportElements;
   }
 
-  private calculateAABB(element: AnyElement): void {
+  private calculateAABB(element: Element): void {
     let width: number;
     let height: number;
     let minX: number;
@@ -616,53 +612,85 @@ export class Canvas {
     let maxX: number;
     let maxY: number;
 
-    if (element.type === ElementType.TEXT && element.__renderSize) {
-      width = element.__renderSize.width;
-      height = element.__renderSize.height;
+    if (element.type === ElementType.TEXT && (element as TextElement).__renderSize) {
+      const textEl = element as TextElement;
+      width = textEl.__renderSize!.width;
+      height = textEl.__renderSize!.height;
       minX = element.__renderX ?? 0;
       minY = element.__renderY ?? 0;
       maxX = minX + width;
       maxY = minY + height;
-    } else if (element.type === ElementType.RICH_TEXT && element.__renderSize) {
-      width = element.__renderSize.width;
-      height = element.__renderSize.height;
+    } else if (element.type === ElementType.RICH_TEXT && (element as RichTextElement).__renderSize) {
+      const richEl = element as RichTextElement;
+      width = richEl.__renderSize!.width;
+      height = richEl.__renderSize!.height;
       minX = element.__renderX ?? 0;
       minY = element.__renderY ?? 0;
       maxX = minX + width;
       maxY = minY + height;
     } else if (element.type === ElementType.RECT) {
-      this.buildRectPath(element as RectElement);
-      const rectBounds = element.__relativeAABB!;
-      const offsetX = element.__renderX ?? 0;
-      const offsetY = element.__renderY ?? 0;
-      minX = offsetX + rectBounds.minX;
-      minY = offsetY + rectBounds.minY;
-      maxX = offsetX + rectBounds.maxX;
-      maxY = offsetY + rectBounds.maxY;
-      width = rectBounds.width;
-      height = rectBounds.height;
+      const rectEl = element as RectElement;
+      if (!rectEl.width || !rectEl.height) {
+        width = rectEl.width ?? 10;
+        height = rectEl.height ?? 10;
+        minX = element.__renderX ?? 0;
+        minY = element.__renderY ?? 0;
+        maxX = minX + width;
+        maxY = minY + height;
+      } else {
+        this.buildRectPath(rectEl);
+        const rectBounds = rectEl.__relativeAABB!;
+        const offsetX = element.__renderX ?? 0;
+        const offsetY = element.__renderY ?? 0;
+        minX = offsetX + rectBounds.minX;
+        minY = offsetY + rectBounds.minY;
+        maxX = offsetX + rectBounds.maxX;
+        maxY = offsetY + rectBounds.maxY;
+        width = rectBounds.width;
+        height = rectBounds.height;
+      }
     } else if (element.type === ElementType.LINE) {
-      this.buildLinePath(element as LineElement);
-      const lineBounds = element.__relativeAABB!;
-      const offsetX = element.__renderX ?? 0;
-      const offsetY = element.__renderY ?? 0;
-      minX = offsetX + lineBounds.minX;
-      minY = offsetY + lineBounds.minY;
-      maxX = offsetX + lineBounds.maxX;
-      maxY = offsetY + lineBounds.maxY;
-      width = lineBounds.width;
-      height = lineBounds.height;
+      const lineEl = element as LineElement;
+      if (!lineEl.points || lineEl.points.length < 2) {
+        width = element.width ?? 10;
+        height = element.height ?? 10;
+        minX = element.__renderX ?? 0;
+        minY = element.__renderY ?? 0;
+        maxX = minX + width;
+        maxY = minY + height;
+      } else {
+        this.buildLinePath(lineEl);
+        const lineBounds = lineEl.__relativeAABB!;
+        const offsetX = element.__renderX ?? 0;
+        const offsetY = element.__renderY ?? 0;
+        minX = offsetX + lineBounds.minX;
+        minY = offsetY + lineBounds.minY;
+        maxX = offsetX + lineBounds.maxX;
+        maxY = offsetY + lineBounds.maxY;
+        width = lineBounds.width;
+        height = lineBounds.height;
+      }
     } else if (element.type === ElementType.PATH) {
-      this.buildPathElementPath(element as PathElement);
-      const pathBounds = element.__relativeAABB!;
-      const offsetX = element.__renderX ?? 0;
-      const offsetY = element.__renderY ?? 0;
-      minX = offsetX + pathBounds.minX;
-      minY = offsetY + pathBounds.minY;
-      maxX = offsetX + pathBounds.maxX;
-      maxY = offsetY + pathBounds.maxY;
-      width = pathBounds.width;
-      height = pathBounds.height;
+      const pathEl = element as PathElement;
+      if (!pathEl.data) {
+        width = element.width ?? 10;
+        height = element.height ?? 10;
+        minX = element.__renderX ?? 0;
+        minY = element.__renderY ?? 0;
+        maxX = minX + width;
+        maxY = minY + height;
+      } else {
+        this.buildPathElementPath(pathEl);
+        const pathBounds = pathEl.__relativeAABB!;
+        const offsetX = element.__renderX ?? 0;
+        const offsetY = element.__renderY ?? 0;
+        minX = offsetX + pathBounds.minX;
+        minY = offsetY + pathBounds.minY;
+        maxX = offsetX + pathBounds.maxX;
+        maxY = offsetY + pathBounds.maxY;
+        width = pathBounds.width;
+        height = pathBounds.height;
+      }
     } else {
       width = element.width ?? 10;
       height = element.height ?? 10;
@@ -855,7 +883,7 @@ export class Canvas {
     this.needsPaint = true;
   }
 
-  addElement(element: AnyElement, parentId?: string): void {
+  addElement(element: AnyElement, parent?: Element): void {
     if (!this.initialized) return;
 
     if (element.type === ElementType.IMAGE) {
@@ -892,14 +920,11 @@ export class Canvas {
       }
     }
 
-    if (parentId) {
-      element.parentId = parentId;
-      const parent = this.elements.get(parentId);
-      if (parent) {
-        if (!parent.children) {
-          parent.children = [];
-        }
-        parent.children.push(element.id);
+    if (parent) {
+      element.parentId = parent.id;
+      element.__parent = parent;
+      if (parent.type === ElementType.GROUP) {
+        (parent as GroupElement).addChild(element);
       }
     } else {
       this.rootElements.push(element.id);
@@ -913,10 +938,17 @@ export class Canvas {
     if (!this.initialized) return;
 
     const element = this.elements.get(elementId);
-    if (element && !element.parentId) {
-      const index = this.rootElements.indexOf(elementId);
-      if (index > -1) {
-        this.rootElements.splice(index, 1);
+    if (element) {
+      if (!element.parentId) {
+        const index = this.rootElements.indexOf(elementId);
+        if (index > -1) {
+          this.rootElements.splice(index, 1);
+        }
+      }
+
+      const parent = element.__parent;
+      if (parent && parent.type === ElementType.GROUP) {
+        (parent as GroupElement).removeChild(elementId);
       }
     }
 
@@ -928,11 +960,11 @@ export class Canvas {
       }
     }
 
-    for (const element of this.elements.values()) {
-      if (element.children) {
-        const index = element.children.indexOf(elementId);
-        if (index > -1) {
-          element.children.splice(index, 1);
+    for (const elem of this.elements.values()) {
+      if (elem.children) {
+        const index = elem.children.findIndex(c => c.id === elementId);
+        if (index !== -1) {
+          elem.children.splice(index, 1);
         }
       }
     }
@@ -1047,35 +1079,18 @@ export namespace Elements {
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
   }): RectElement {
-    return {
-      id: options.id || `rect_${newShortId()}`,
-      type: ElementType.RECT,
-      left: options.left || 0,
-      top: options.top || 0,
-      width: options.width,
-      height: options.height,
-      borderRadius: options.borderRadius,
-      fill: options.fill,
-      stroke: options.stroke,
-      strokeWidth: options.strokeWidth,
-      opacity: options.opacity,
-      translate: options.translate,
-      scale: options.scale,
-      rotate: options.rotate,
-      transformOrigin: options.transformOrigin,
-      clip: options.clip
-    };
+    return new RectElement(options);
   }
-  
-  export function createGroup( options: {
-    layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: AnyElement[])=>void;
+
+  export function createGroup(options: {
+    layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: Element[]) => void;
     layoutOptions?: any;
-    children?: string[];
+    children?: Element[];
     id?: string;
     left?: number;
     top?: number;
-    width: number;
-    height: number;
+    width?: number;
+    height?: number;
     borderRadius?: number | number[];
     fill?: string;
     stroke?: string;
@@ -1087,27 +1102,7 @@ export namespace Elements {
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
   }): GroupElement {
-    return {
-      id: options.id || `group_${newShortId()}`,
-      type: ElementType.GROUP,
-      left: options.left || 0,
-      top: options.top || 0,
-      width: options.width,
-      height: options.height,
-      borderRadius: options.borderRadius,
-      fill: options.fill,
-      stroke: options.stroke,
-      strokeWidth: options.strokeWidth,
-      opacity: options.opacity,
-      translate: options.translate,
-      scale: options.scale,
-      rotate: options.rotate,
-      transformOrigin: options.transformOrigin,
-      children: options.children || [],
-      layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      clip: options.clip
-    };
+    return new GroupElement(options);
   }
 
   export function createText(options: {
@@ -1136,39 +1131,10 @@ export namespace Elements {
     lineHeight?: number;
     maxLines?: number;
     translate?: { x: number; y: number };
-    scale?: { x: number; y: number };  
+    scale?: { x: number; y: number };
     clip?: Clip;
   }): TextElement {
-    return {
-      id: options.id || `text_${newShortId()}`,
-      type: ElementType.TEXT,
-      left: options.left,
-      top: options.top,
-      text: options.text,
-      font: options.font,
-      fontSize: options.fontSize,
-      fontFamily: options.fontFamily,
-      fontWeight: options.fontWeight,
-      fontStyle: options.fontStyle,
-      textDecoration: options.textDecoration,
-      textDecorationColor: options.textDecorationColor,
-      textDecorationWidth: options.textDecorationWidth,
-      fill: options.fill,
-      stroke: options.stroke,
-      strokeWidth: options.strokeWidth,
-      opacity: options.opacity,
-      textAlign: options.textAlign,
-      textBaseline: options.textBaseline,
-      verticalAlign: options.verticalAlign,
-      maxWidth: options.maxWidth,
-      lineHeight: options.lineHeight,
-      maxLines: options.maxLines,
-      width: options.width,
-      height: options.height,
-      translate: options.translate,
-      scale: options.scale,  
-      clip: options.clip
-    };
+    return new TextElement(options);
   }
 
   export function createLine(options: {
@@ -1184,32 +1150,16 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number }; 
+    transformOrigin?: { x: number; y: number };
     clip?: Clip;
   }): LineElement {
-    return {
-      id: options.id || `line_${newShortId()}`,
-      type: ElementType.LINE,
-      left: options.left,
-      top: options.top,
-      points: options.points,
-      stroke: options.stroke,
-      strokeWidth: options.strokeWidth,
-      opacity: options.opacity,
-      lineCap: options.lineCap,
-      lineJoin: options.lineJoin,
-      translate: options.translate,
-      scale: options.scale,
-      rotate: options.rotate,
-      transformOrigin: options.transformOrigin, 
-      clip: options.clip
-    };
+    return new LineElement(options);
   }
 
   export function createPath(options: {
     id?: string;
-    left: number;
-    top: number;
+    left?: number;
+    top?: number;
     data: string;
     fill?: string;
     stroke?: string;
@@ -1218,31 +1168,16 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number }; 
+    transformOrigin?: { x: number; y: number };
     clip?: Clip;
   }): PathElement {
-    return {
-      id: options.id || `path_${newShortId()}`,
-      type: ElementType.PATH,
-      left: options.left,
-      top: options.top,
-      data: options.data,
-      fill: options.fill,
-      stroke: options.stroke,
-      strokeWidth: options.strokeWidth,
-      opacity: options.opacity,
-      translate: options.translate,
-      scale: options.scale,
-      rotate: options.rotate,
-      transformOrigin: options.transformOrigin, 
-      clip: options.clip
-    };
+    return new PathElement(options);
   }
 
   export function createImage(options: {
     id?: string;
-    left: number;
-    top: number;
+    left?: number;
+    top?: number;
     src: string;
     width?: number;
     height?: number;
@@ -1257,26 +1192,10 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number };  
+    transformOrigin?: { x: number; y: number };
     clip?: Clip;
   }): ImageElement {
-    return {
-      id: options.id || `image_${newShortId()}`,
-      type: ElementType.IMAGE,
-      left: options.left,
-      top: options.top,
-      src: options.src,
-      width: options.width,
-      height: options.height,
-      opacity: options.opacity,
-      objectFit: options.objectFit,
-      slice: options.slice,
-      translate: options.translate,
-      scale: options.scale,
-      rotate: options.rotate,
-      transformOrigin: options.transformOrigin, 
-      clip: options.clip
-    };
+    return new ImageElement(options);
   }
 
   export function createRichText(options: {
@@ -1292,26 +1211,10 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number }; 
+    transformOrigin?: { x: number; y: number };
     clip?: Clip;
   }): RichTextElement {
-    return {
-      id: options.id || `richtext_${newShortId()}`,
-      type: ElementType.RICH_TEXT,
-      left: options.left,
-      top: options.top,
-      width: options.width,
-      segments: options.segments,
-      lineHeight: options.lineHeight,
-      textAlign: options.textAlign,
-      fill: options.fill,
-      opacity: options.opacity,
-      translate: options.translate,
-      scale: options.scale,
-      rotate: options.rotate,
-      transformOrigin: options.transformOrigin, 
-      clip: options.clip
-    };
+    return new RichTextElement(options);
   }
 
   export function parseRichText(html: string): RichTextSegment[] {

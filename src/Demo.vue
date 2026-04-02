@@ -25,14 +25,14 @@ onMounted(() => {
   // Create canvas instance based on container size
   canvas = canvasContainer.canvas;
   
-  canvas.addEventListener('click', (event) => {
-    console.log('click', event); 
+  canvas.addEventListener('click', (_event) => {
+    console.log('click', _event); 
   });
 
-  canvas.addEventListener('mouseenter', (event) => { 
+  canvas.addEventListener('mouseenter', (_event) => { 
   });
 
-  canvas.addEventListener('mouseleave', (event) => { 
+  canvas.addEventListener('mouseleave', (_event) => { 
   });
 });
 
@@ -661,7 +661,7 @@ function createFlexDemo() {
       fill: `hsl(${i * 90}, 70%, 50%)`,
       borderRadius: 5
     });
-    canvas.addElement(flexItem, flexContainerRow.id);
+    canvas.addElement(flexItem, flexContainerRow);
   }
 
   // Create flex layout container - column with center
@@ -690,7 +690,7 @@ function createFlexDemo() {
     fill: '#1abc9c',
     borderRadius: 3
   });
-  canvas.addElement(flexColItem1, flexContainerCol.id);
+  canvas.addElement(flexColItem1, flexContainerCol);
 
   const flexColItem2 = Elements.createRect({
     left: 0,
@@ -700,7 +700,7 @@ function createFlexDemo() {
     fill: '#16a085',
     borderRadius: 3
   });
-  canvas.addElement(flexColItem2, flexContainerCol.id);
+  canvas.addElement(flexColItem2, flexContainerCol);
 
   const flexColItem3 = Elements.createRect({
     left: 0,
@@ -710,7 +710,7 @@ function createFlexDemo() {
     fill: '#148f77',
     borderRadius: 3
   });
-  canvas.addElement(flexColItem3, flexContainerCol.id);
+  canvas.addElement(flexColItem3, flexContainerCol);
 
   demosCreated.value.add('flex');
 }
@@ -749,7 +749,7 @@ function createRelativeDemo() {
     fill: '#e67e22',
     borderRadius: 5
   });
-  canvas.addElement(relativeItem1, relativeContainer.id);
+  canvas.addElement(relativeItem1, relativeContainer);
 
   const relativeItem2 = Elements.createRect({
     left: 110,
@@ -759,7 +759,7 @@ function createRelativeDemo() {
     fill: '#d35400',
     borderRadius: 5
   });
-  canvas.addElement(relativeItem2, relativeContainer.id);
+  canvas.addElement(relativeItem2, relativeContainer);
 
   const relativeItem3 = Elements.createRect({
     left: 210,
@@ -769,7 +769,7 @@ function createRelativeDemo() {
     fill: '#a84300',
     borderRadius: 5
   });
-  canvas.addElement(relativeItem3, relativeContainer.id);
+  canvas.addElement(relativeItem3, relativeContainer);
 
   const relativeText1 = Elements.createText({
     id: 'relativeText1',
@@ -779,7 +779,7 @@ function createRelativeDemo() {
     fill: '#000',
     font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(relativeText1, relativeContainer.id);
+  canvas.addElement(relativeText1, relativeContainer);
 
   const relativeText2 = Elements.createText({
     left: 130,
@@ -788,7 +788,7 @@ function createRelativeDemo() {
     fill: '#000',
     font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(relativeText2, relativeContainer.id);
+  canvas.addElement(relativeText2, relativeContainer);
 
   const relativeText3 = Elements.createText({
     left: 230,
@@ -797,7 +797,7 @@ function createRelativeDemo() {
     fill: '#000',
     font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(relativeText3, relativeContainer.id);
+  canvas.addElement(relativeText3, relativeContainer);
 
   demosCreated.value.add('relative');
 }
@@ -842,7 +842,7 @@ function createAnimationDemo() {
       fill: `hsl(${i * 72}, 70%, 60%)`,
       borderRadius: 8
     });
-    canvas.addElement(layoutAnimItem, layoutAnimContainer.id);
+    canvas.addElement(layoutAnimItem, layoutAnimContainer);
 
     const layoutAnimText = Elements.createText({
       left: 0,
@@ -851,7 +851,7 @@ function createAnimationDemo() {
       fill: '#ffffff',
       font: '20px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
     });
-    canvas.addElement(layoutAnimText, layoutAnimContainer.id);
+    canvas.addElement(layoutAnimText, layoutAnimContainer);
   }
 
   demosCreated.value.add('animation');
@@ -887,7 +887,7 @@ function createEventDemo() {
     fill: '#ffffff',
     font: '20px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(eventText, 'eventRect');
+  canvas.addElement(eventText, eventRect);
 
   canvas.addEventListener('click', (event) => {
     console.log(event);
@@ -944,7 +944,7 @@ function createClearDemo() {
     fill: '#ffffff',
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(clearButtonText, 'clearButton');
+  canvas.addElement(clearButtonText, clearButton);
 
   const addButton = Elements.createRect({
     id: 'addButton',
@@ -964,7 +964,7 @@ function createClearDemo() {
     fill: '#ffffff',
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(addButtonText, 'addButton');
+  canvas.addElement(addButtonText, addButton);
 
   canvas.addEventListener('click', (event) => {
     if (event.element.id === 'clearButton') {
@@ -1092,7 +1092,7 @@ function createStressTest() {
         borderRadius: 4,
       });
 
-      canvas.addElement(stressRect, stressContainer.id);
+      canvas.addElement(stressRect, stressContainer);
       stressTestElementIds.push(stressRect.id);
     }
   }

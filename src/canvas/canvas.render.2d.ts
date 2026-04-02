@@ -357,7 +357,7 @@ export class Renderer2D implements Renderer {
     let top = element.__renderY ?? element.top ?? 0;
 
     const {
-      text = '',
+      text: _text = '',
       font = this.defaultFont,
       fontSize: userFontSize,
       fontFamily: userFontFamily,
@@ -373,7 +373,7 @@ export class Renderer2D implements Renderer {
       textBaseline = 'top',
       verticalAlign = 'top',
       maxWidth,
-      maxLines
+      maxLines: _maxLines
     } = element;
 
     let parsedFontSize: number | undefined;
@@ -823,7 +823,6 @@ export class Renderer2D implements Renderer {
 
     let currentX = left;
     let currentY = top;
-    let lineStartX = left;
     let lineMaxHeight = defaultLineHeight;
 
     for (let i = 0; i < element.segments.length; i++) {
@@ -884,15 +883,16 @@ export class Renderer2D implements Renderer {
     x: number,
     y: number,
     style: RichTextSegment,
-    textAlign: 'left' | 'center' | 'right',
+    _textAlign: 'left' | 'center' | 'right',
     maxWidth: number,
-    containerX: number,
+    _containerX: number,
     defaultFill: string,
     defaultFontFamily: string,
     shouldSnap: boolean
   ): void {
     if (!this.ctx || !text) return;
     this.ctx.save();
+    void maxWidth;
 
     const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
     const x2 = snap(x);
@@ -901,6 +901,7 @@ export class Renderer2D implements Renderer {
     const fontSize = style.fontSize || 14;
     const lineHeight = style.lineHeight || fontSize * 1.5;
     const fontStyle = style.fontStyle || 'normal';
+    void lineHeight;
 
     this.ctx.font = `${style.fontWeight || 'normal'} ${fontSize}px ${style.fontFamily || defaultFontFamily}`;
 

@@ -76,7 +76,7 @@ const drawVisibleRows = () => {
         // 更新 rect
         if (i % 2 == 0) {
             const rect = newRowRect(0, y)
-            canvasContainer.canvas.addElement(rect, group.id)
+            canvasContainer.canvas.addElement(rect, group)
         }
 
         // 更新文本（先添加，后渲染，会在底层）
@@ -94,7 +94,7 @@ const drawVisibleRows = () => {
             const text = newTextElem(x, y, cellValue)
             text.width = cellWidth
             text.maxWidth = cellWidth
-            canvasContainer.canvas.addElement(text, group.id)
+            canvasContainer.canvas.addElement(text, group)
 
             x += cellWidth
         }
@@ -113,7 +113,7 @@ const drawVisibleRows = () => {
 
         // 纵向线
         const line = newLineElem([[x, 0], [x, canvasContainer.canvas.height]])
-        canvasContainer.canvas.addElement(line, group.id)
+        canvasContainer.canvas.addElement(line, group)
 
         x += cellWidth
     }

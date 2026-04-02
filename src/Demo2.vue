@@ -6,7 +6,7 @@ import UITable from './components/UITable.vue';
 
 
 const leftPanelSize = ref(0);
-const tooltipVisible = ref(false);
+// const tooltipVisible = ref(false);
 
 const handleSizeChanged = (size: number) => {
     leftPanelSize.value = size;

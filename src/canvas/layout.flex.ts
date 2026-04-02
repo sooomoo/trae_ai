@@ -1,4 +1,4 @@
-import type { AnyElement, GroupElement } from "./canvas.share";
+import { Element, GroupElement } from "./canvas.share";
 
 
 // Flex layout options
@@ -9,7 +9,7 @@ export interface FlexLayoutOptions {
     flexWrap?: 'nowrap' | 'wrap';
 }
 
-export function performFlexLayout(element: GroupElement, availableSize: { width: number; height: number }, children: AnyElement[]): void {
+export function performFlexLayout(element: GroupElement, availableSize: { width: number; height: number }, children: Element[]): void {
     if (!children || children.length === 0) return;
  
     let layoutOptions = element.layoutOptions as FlexLayoutOptions;
