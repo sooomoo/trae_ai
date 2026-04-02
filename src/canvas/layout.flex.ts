@@ -13,6 +13,7 @@ export function performFlexLayout(element: GroupElement, availableSize: { width:
     if (!children || children.length === 0) return;
  
     let layoutOptions = element.layoutOptions as FlexLayoutOptions;
+    console.log('layoutOptions', layoutOptions);
     if (!layoutOptions) {
         layoutOptions = {};
     }
@@ -38,6 +39,7 @@ export function performFlexLayout(element: GroupElement, availableSize: { width:
         } else if (justifyContent === 'space-around' && children.length > 0) {
             spacing = (availableWidth - totalChildWidth) / (children.length * 2);
         }
+        console.log('spacing', spacing, availableWidth, justifyContent, totalChildWidth, children.length);
 
         let x = 0;
         if (justifyContent === 'center') {

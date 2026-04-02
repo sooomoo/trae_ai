@@ -1105,6 +1105,7 @@ export namespace Elements {
       transformOrigin: options.transformOrigin,
       children: options.children || [],
       layout: options.layout,
+      layoutOptions: options.layoutOptions,
       clip: options.clip
     };
   }
