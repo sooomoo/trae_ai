@@ -3,7 +3,6 @@ import {
   type AnyElement,
   ElementType,
   ImageElement,
-  type Clip,
   TextElement,
   LineElement,
   PathElement,
@@ -12,6 +11,21 @@ import {
   type RichTextSegment,
   type Viewport,
   scaleAABBByViewport,
+  GroupElement
+} from './canvas.share';
+
+export {
+  Element,
+  type AnyElement,
+  ElementType,
+  ImageElement,
+  TextElement,
+  LineElement,
+  PathElement,
+  RectElement,
+  RichTextElement,
+  type RichTextSegment,
+  type Viewport,
   GroupElement
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
@@ -37,6 +51,16 @@ interface Animation {
   isReversing: boolean;
 }
 
+const layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
+  'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
+  'src', 'image', 'segments', 'parentId'
+]);
+const renderProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
+  'left', 'top', 'points', 'commands', 'objectFit', 'slice']);
+const paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'clip', 'textAlign', 'verticalAlign',
+  'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
+  'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
+]);
 export class Canvas {
   private canvas: HTMLCanvasElement;
   private renderer: Renderer | null = null;
@@ -64,16 +88,6 @@ export class Canvas {
   private dprInterval: number | null = null;
   private viewport: Viewport = { left: 0, top: 0, right: 0, bottom: 0, zoomFactor: 1.1, prevScale: 1, prevAnchor: { x: 0, y: 0 } };
 
-  private layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
-    'text', 'font', 'fontFamily', 'fontWeight', 'maxWidth', 'lineHeight', 'maxLines',
-    'src', 'image', 'segments', 'parentId'
-  ]);
-  private renderProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
-    'left', 'top', 'points', 'commands', 'objectFit', 'slice']);
-  private paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'clip', 'textAlign', 'verticalAlign',
-    'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
-    'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
-  ]);
 
   getElement(id: string): AnyElement | null {
     return this.elements.get(id) || null;
@@ -137,7 +151,17 @@ export class Canvas {
     this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
     this.canvas.addEventListener('click', this.boundClickHandler);
     this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
-    this.canvas.addEventListener('wheel', this.handleWheel.bind(this), { passive: false });
+  }
+
+  zoomByMouseWheel(event: WheelEvent): void {
+    event.preventDefault();
+    const pos = this.getMousePosition(event);
+    const delta = event.deltaY > 0 ? 1 / this.viewport.zoomFactor : this.viewport.zoomFactor;
+    this.zoom(delta, pos.x, pos.y);
+  }
+
+  enableWheelZoom(): void {
+    this.canvas.addEventListener('wheel', this.zoomByMouseWheel.bind(this), { passive: false });
   }
 
   private getMousePosition(event: MouseEvent): { x: number; y: number } {
@@ -191,13 +215,6 @@ export class Canvas {
         this.triggerEvent('mouseenter', { element, x: pos.x, y: pos.y });
       }
     }
-  }
-
-  private handleWheel(event: WheelEvent): void {
-    event.preventDefault();
-    const pos = this.getMousePosition(event);
-    const delta = event.deltaY > 0 ? 1 / this.viewport.zoomFactor : this.viewport.zoomFactor;
-    this.zoom(delta, pos.x, pos.y);
   }
 
   private triggerEvent(event: string, data: any): void {
@@ -267,13 +284,13 @@ export class Canvas {
       }
       element.__isAnimating = true;
 
-      if (!this.needsUpdateLayout && this.layoutProps.has(checkProp)) {
+      if (!this.needsUpdateLayout && layoutProps.has(checkProp)) {
         this.needsUpdateLayout = true;
       }
-      if (!this.needsUpdateRenders && this.renderProps.has(checkProp)) {
+      if (!this.needsUpdateRenders && renderProps.has(checkProp)) {
         this.needsUpdateRenders = true;
       }
-      if (!this.needsPaint && this.paintProps.has(checkProp)) {
+      if (!this.needsPaint && paintProps.has(checkProp)) {
         this.needsPaint = true;
       }
 
@@ -780,7 +797,7 @@ export class Canvas {
     element.aabb.bottom = maxY
     element.aabb.width = width
     element.aabb.height = height
-    // 对 AABB 进行视口变换，转换到屏幕坐标系用于鼠标命中检测
+    // �?AABB 进行视口变换，转换到屏幕坐标系用于鼠标命中检�?
     element.aabb = scaleAABBByViewport(element.aabb, this.viewport);
   }
 
@@ -818,10 +835,10 @@ export class Canvas {
   resize(width: number, height: number): void {
     if (!this.initialized || !this.renderer) return;
     this.dpr = window.devicePixelRatio;
-    this._width = pixelSnapFloor(width, this.dpr); // 此处向下取整，确保像素整数
-    this._height = pixelSnapFloor(height, this.dpr); // 此处向下取整，确保像素整数
-    this._width = round2(this._width); // 保留2位小数, 超过2位小数会导致画布偶尔出现模糊，主要是 style.width 无法支持更多的小数位
-    this._height = round2(this._height); // 保留2位小数, 超过2位小数会导致画布偶尔出现模糊，主要是 style.height 无法支持更多的小数位
+    this._width = pixelSnapFloor(width, this.dpr); // 此处向下取整，确保像素整�?
+    this._height = pixelSnapFloor(height, this.dpr); // 此处向下取整，确保像素整�?
+    this._width = round2(this._width); // 保留2位小�? 超过2位小数会导致画布偶尔出现模糊，主要是 style.width 无法支持更多的小数位
+    this._height = round2(this._height); // 保留2位小�? 超过2位小数会导致画布偶尔出现模糊，主要是 style.height 无法支持更多的小数位
     console.log('Canvas resized to:', this._width, this._height);
     this.canvas.style.width = `${this._width}px`;
     this.canvas.style.height = `${this._height}px`;
@@ -993,9 +1010,9 @@ export class Canvas {
     this.elements.set(elementId, updatedElement as any);
 
     const keys = Object.keys(properties);
-    if (keys.some(key => this.layoutProps.has(key))) {
+    if (keys.some(key => layoutProps.has(key))) {
       this.needsUpdateLayout = true;
-    } else if (keys.some(key => this.renderProps.has(key))) {
+    } else if (keys.some(key => renderProps.has(key))) {
       this.needsUpdateRenders = true;
     } else {
       this.needsPaint = true;
@@ -1061,327 +1078,169 @@ export class Canvas {
   }
 }
 
-export namespace Elements {
-  export function createRect(options: {
-    id?: string;
-    left?: number;
-    top?: number;
-    width: number;
-    height: number;
-    borderRadius?: number | number[];
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    opacity?: number;
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    clip?: Clip;
-  }): RectElement {
-    return new RectElement(options);
-  }
+export function parseRichText(html: string): RichTextSegment[] {
+  const segments: RichTextSegment[] = [];
+  const stack: RichTextSegment[] = [];
 
-  export function createGroup(options: {
-    layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: Element[]) => void;
-    layoutOptions?: any;
-    children?: Element[];
-    id?: string;
-    left?: number;
-    top?: number;
-    width?: number;
-    height?: number;
-    borderRadius?: number | number[];
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    opacity?: number;
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    clip?: Clip;
-  }): GroupElement {
-    return new GroupElement(options);
-  }
+  const defaultSegment: RichTextSegment = {
+    text: '',
+    color: undefined,
+    backgroundColor: undefined,
+    font: undefined,
+    fontSize: undefined,
+    fontFamily: undefined,
+    fontWeight: undefined,
+    fontStyle: undefined,
+    textDecoration: undefined,
+    textDecorationColor: undefined,
+    textDecorationStyle: undefined,
+    lineHeight: undefined
+  };
 
-  export function createText(options: {
-    id?: string;
-    left: number;
-    top: number;
-    width?: number;
-    height?: number;
-    text: string;
-    font?: string;
-    fontSize?: number;
-    fontFamily?: string;
-    fontWeight?: number | string;
-    fontStyle?: 'normal' | 'italic';
-    textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
-    textDecorationColor?: string;
-    textDecorationWidth?: number;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    opacity?: number;
-    textAlign?: 'left' | 'center' | 'right';
-    textBaseline?: 'top' | 'middle' | 'bottom';
-    verticalAlign?: 'top' | 'middle' | 'bottom';
-    maxWidth?: number;
-    lineHeight?: number;
-    maxLines?: number;
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    clip?: Clip;
-  }): TextElement {
-    return new TextElement(options);
-  }
+  let currentText = '';
+  let i = 0;
+  let tagStart = -1;
+  let isTag = false;
+  let isClosingTag = false;
+  let tagName = '';
+  let currentStyle: RichTextSegment = { ...defaultSegment };
 
-  export function createLine(options: {
-    id?: string;
-    left: number;
-    top: number;
-    points: [number, number][];
-    stroke?: string;
-    strokeWidth?: number;
-    opacity?: number;
-    lineCap?: 'butt' | 'round' | 'square';
-    lineJoin?: 'miter' | 'round' | 'bevel';
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    clip?: Clip;
-  }): LineElement {
-    return new LineElement(options);
-  }
-
-  export function createPath(options: {
-    id?: string;
-    left?: number;
-    top?: number;
-    data: string;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    opacity?: number;
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    clip?: Clip;
-  }): PathElement {
-    return new PathElement(options);
-  }
-
-  export function createImage(options: {
-    id?: string;
-    left?: number;
-    top?: number;
-    src: string;
-    width?: number;
-    height?: number;
-    opacity?: number;
-    objectFit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
-    slice?: {
-      top?: number;
-      right?: number;
-      bottom?: number;
-      left?: number;
+  const pushText = (text: string) => {
+    if (!text) return;
+    const lastSegment = segments[segments.length - 1];
+    const fontWeightMatch = (a: number | string | undefined, b: number | string | undefined) => {
+      if (a === b) return true;
+      if (a === 'bold' && b === 700) return true;
+      if (a === 700 && b === 'bold') return true;
+      if (a === 'normal' && b === 400) return true;
+      if (a === 400 && b === 'normal') return true;
+      return false;
     };
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    clip?: Clip;
-  }): ImageElement {
-    return new ImageElement(options);
-  }
+    if (lastSegment &&
+      lastSegment.color === currentStyle.color &&
+      lastSegment.backgroundColor === currentStyle.backgroundColor &&
+      lastSegment.fontSize === currentStyle.fontSize &&
+      fontWeightMatch(lastSegment.fontWeight, currentStyle.fontWeight) &&
+      lastSegment.fontStyle === currentStyle.fontStyle &&
+      lastSegment.textDecoration === currentStyle.textDecoration) {
+      lastSegment.text += text;
+    } else {
+      segments.push({
+        ...currentStyle,
+        text
+      });
+    }
+  };
 
-  export function createRichText(options: {
-    id?: string;
-    left: number;
-    top: number;
-    width: number;
-    segments: RichTextSegment[];
-    lineHeight?: number;
-    textAlign?: 'left' | 'center' | 'right';
-    fill?: string;
-    opacity?: number;
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    clip?: Clip;
-  }): RichTextElement {
-    return new RichTextElement(options);
-  }
+  while (i < html.length) {
+    const char = html[i];
 
-  export function parseRichText(html: string): RichTextSegment[] {
-    const segments: RichTextSegment[] = [];
-    const stack: RichTextSegment[] = [];
-
-    const defaultSegment: RichTextSegment = {
-      text: '',
-      color: undefined,
-      backgroundColor: undefined,
-      font: undefined,
-      fontSize: undefined,
-      fontFamily: undefined,
-      fontWeight: undefined,
-      fontStyle: undefined,
-      textDecoration: undefined,
-      textDecorationColor: undefined,
-      textDecorationStyle: undefined,
-      lineHeight: undefined
-    };
-
-    let currentText = '';
-    let i = 0;
-    let tagStart = -1;
-    let isTag = false;
-    let isClosingTag = false;
-    let tagName = '';
-    let currentStyle: RichTextSegment = { ...defaultSegment };
-
-    const pushText = (text: string) => {
-      if (!text) return;
-      const lastSegment = segments[segments.length - 1];
-      const fontWeightMatch = (a: number | string | undefined, b: number | string | undefined) => {
-        if (a === b) return true;
-        if (a === 'bold' && b === 700) return true;
-        if (a === 700 && b === 'bold') return true;
-        if (a === 'normal' && b === 400) return true;
-        if (a === 400 && b === 'normal') return true;
-        return false;
-      };
-      if (lastSegment &&
-        lastSegment.color === currentStyle.color &&
-        lastSegment.backgroundColor === currentStyle.backgroundColor &&
-        lastSegment.fontSize === currentStyle.fontSize &&
-        fontWeightMatch(lastSegment.fontWeight, currentStyle.fontWeight) &&
-        lastSegment.fontStyle === currentStyle.fontStyle &&
-        lastSegment.textDecoration === currentStyle.textDecoration) {
-        lastSegment.text += text;
-      } else {
-        segments.push({
-          ...currentStyle,
-          text
-        });
+    if (char === '<' && !isTag) {
+      if (currentText) {
+        pushText(currentText);
+        currentText = '';
       }
-    };
+      isTag = true;
+      tagStart = i + 1;
+    } else if (char === '>' && isTag) {
+      const fullTag = html.slice(tagStart, i).trim();
 
-    while (i < html.length) {
-      const char = html[i];
+      const closeMatch = fullTag.match(/^\/(\w+)/);
+      if (closeMatch) {
+        isClosingTag = true;
+        tagName = closeMatch[1]!.toLowerCase();
+      } else {
+        isClosingTag = false;
+        const tagMatch = fullTag.match(/^(\w+)/);
+        tagName = tagMatch ? tagMatch[1]!.toLowerCase() : '';
+      }
 
-      if (char === '<' && !isTag) {
-        if (currentText) {
-          pushText(currentText);
-          currentText = '';
-        }
-        isTag = true;
-        tagStart = i + 1;
-      } else if (char === '>' && isTag) {
-        const fullTag = html.slice(tagStart, i).trim();
+      const styleProps: Partial<RichTextSegment> = {};
 
-        const closeMatch = fullTag.match(/^\/(\w+)/);
-        if (closeMatch) {
-          isClosingTag = true;
-          tagName = closeMatch[1]!.toLowerCase();
-        } else {
-          isClosingTag = false;
-          const tagMatch = fullTag.match(/^(\w+)/);
-          tagName = tagMatch ? tagMatch[1]!.toLowerCase() : '';
-        }
+      if ((tagName === 'span' || tagName === 'font') && fullTag.includes('style=')) {
+        const styleMatch = fullTag.match(/style=["']([^"']*)["']/);
+        if (styleMatch) {
+          const styles = styleMatch[1]!.split(';');
+          for (const style of styles) {
+            const [key, value] = style.split(':').map(s => s.trim());
+            if (!key || !value) continue;
 
-        const styleProps: Partial<RichTextSegment> = {};
-
-        if ((tagName === 'span' || tagName === 'font') && fullTag.includes('style=')) {
-          const styleMatch = fullTag.match(/style=["']([^"']*)["']/);
-          if (styleMatch) {
-            const styles = styleMatch[1]!.split(';');
-            for (const style of styles) {
-              const [key, value] = style.split(':').map(s => s.trim());
-              if (!key || !value) continue;
-
-              switch (key) {
-                case 'color':
-                  styleProps.color = value;
-                  break;
-                case 'background':
-                case 'background-color':
-                  styleProps.backgroundColor = value;
-                  break;
-                case 'font-size':
-                  styleProps.fontSize = parseFloat(value);
-                  break;
-                case 'font-family':
-                  styleProps.fontFamily = value.replace(/['"]/g, '');
-                  break;
-                case 'font-weight':
-                  if (value === 'bold') {
-                    styleProps.fontWeight = 700;
-                  } else if (value === 'normal') {
-                    styleProps.fontWeight = 400;
-                  } else {
-                    styleProps.fontWeight = isNaN(Number(value)) ? value : Number(value);
-                  }
-                  break;
-                case 'font-style':
-                  styleProps.fontStyle = value as 'normal' | 'italic';
-                  break;
-                case 'text-decoration':
-                  styleProps.textDecoration = value as 'none' | 'underline' | 'overline' | 'line-through';
-                  break;
-              }
+            switch (key) {
+              case 'color':
+                styleProps.color = value;
+                break;
+              case 'background':
+              case 'background-color':
+                styleProps.backgroundColor = value;
+                break;
+              case 'font-size':
+                styleProps.fontSize = parseFloat(value);
+                break;
+              case 'font-family':
+                styleProps.fontFamily = value.replace(/['"]/g, '');
+                break;
+              case 'font-weight':
+                if (value === 'bold') {
+                  styleProps.fontWeight = 700;
+                } else if (value === 'normal') {
+                  styleProps.fontWeight = 400;
+                } else {
+                  styleProps.fontWeight = isNaN(Number(value)) ? value : Number(value);
+                }
+                break;
+              case 'font-style':
+                styleProps.fontStyle = value as 'normal' | 'italic';
+                break;
+              case 'text-decoration':
+                styleProps.textDecoration = value as 'none' | 'underline' | 'overline' | 'line-through';
+                break;
             }
           }
-
-          const colorMatch = fullTag.match(/color=["']([^"']*)["']/);
-          if (colorMatch) {
-            styleProps.color = colorMatch[1];
-          }
         }
 
-        if (tagName === 'b' || tagName === 'strong') {
-          styleProps.fontWeight = 700;
-        } else if (tagName === 'i' || tagName === 'em') {
-          styleProps.fontStyle = 'italic';
-        } else if (tagName === 'u') {
-          styleProps.textDecoration = 'underline';
-        } else if (tagName === 's' || tagName === 'strike' || tagName === 'del') {
-          styleProps.textDecoration = 'line-through';
+        const colorMatch = fullTag.match(/color=["']([^"']*)["']/);
+        if (colorMatch) {
+          styleProps.color = colorMatch[1];
         }
-
-        if (!isClosingTag && !['br', 'p', 'div', 'span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
-          // Keep pushing for unhandled tags but don't change style
-        } else if (!isClosingTag && ['span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
-          stack.push({ ...currentStyle });
-          currentStyle = { ...currentStyle, ...styleProps };
-        } else if (isClosingTag && ['span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
-          if (stack.length > 0) {
-            currentStyle = stack.pop()!;
-          }
-        }
-
-        if (tagName === 'br') {
-          pushText('\n');
-        }
-
-        isTag = false;
-        tagStart = -1;
-      } else if (!isTag) {
-        currentText += char;
       }
 
-      i++;
+      if (tagName === 'b' || tagName === 'strong') {
+        styleProps.fontWeight = 700;
+      } else if (tagName === 'i' || tagName === 'em') {
+        styleProps.fontStyle = 'italic';
+      } else if (tagName === 'u') {
+        styleProps.textDecoration = 'underline';
+      } else if (tagName === 's' || tagName === 'strike' || tagName === 'del') {
+        styleProps.textDecoration = 'line-through';
+      }
+
+      if (!isClosingTag && !['br', 'p', 'div', 'span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
+        // Keep pushing for unhandled tags but don't change style
+      } else if (!isClosingTag && ['span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
+        stack.push({ ...currentStyle });
+        currentStyle = { ...currentStyle, ...styleProps };
+      } else if (isClosingTag && ['span', 'font', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del'].includes(tagName)) {
+        if (stack.length > 0) {
+          currentStyle = stack.pop()!;
+        }
+      }
+
+      if (tagName === 'br') {
+        pushText('\n');
+      }
+
+      isTag = false;
+      tagStart = -1;
+    } else if (!isTag) {
+      currentText += char;
     }
 
-    if (currentText) {
-      pushText(currentText);
-    }
-
-    return segments;
+    i++;
   }
+
+  if (currentText) {
+    pushText(currentText);
+  }
+
+  return segments;
 }
- 

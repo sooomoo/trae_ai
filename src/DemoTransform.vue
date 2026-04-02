@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Canvas, Elements } from './canvas/canvas';
+import { Canvas, RectElement, TextElement } from './canvas/canvas';
 import { CanvasContainer } from './canvas/canvas.container';
 
 const canvasContainerRef = ref<HTMLDivElement | null>(null);
@@ -36,7 +36,7 @@ onUnmounted(() => {
 function createTransformDemo() {
   if (!canvas || demosCreated.value.has('transform')) return;
 
-  canvas.addElement(Elements.createText({
+  canvas.addElement(new TextElement({
     left: 50,
     top: 20,
     text: '变换动画演示',
@@ -44,7 +44,7 @@ function createTransformDemo() {
     font: '20px "微软雅黑", sans-serif'
   }));
 
-  canvas.addElement(Elements.createText({
+  canvas.addElement(new TextElement({
     left: 50,
     top: 60,
     text: 'translate 动画',
@@ -52,7 +52,7 @@ function createTransformDemo() {
     font: '14px "微软雅黑", sans-serif'
   }));
 
-  const translateRect = Elements.createRect({
+  const translateRect = new RectElement({
     id: 'translateRect',
     left: 50,
     top: 80,
@@ -64,7 +64,7 @@ function createTransformDemo() {
   });
   canvas.addElement(translateRect);
 
-  canvas.addElement(Elements.createText({
+  canvas.addElement(new TextElement({
     left: 50,
     top: 180,
     text: 'scale 动画',
@@ -72,7 +72,7 @@ function createTransformDemo() {
     font: '14px "微软雅黑", sans-serif'
   }));
 
-  const scaleRect = Elements.createRect({
+  const scaleRect = new RectElement({
     id: 'scaleRect',
     left: 50,
     top: 200,
@@ -84,7 +84,7 @@ function createTransformDemo() {
   });
   canvas.addElement(scaleRect);
 
-  canvas.addElement(Elements.createText({
+  canvas.addElement(new TextElement({
     left: 50,
     top: 320,
     text: 'rotate 动画',
@@ -92,7 +92,7 @@ function createTransformDemo() {
     font: '14px "微软雅黑", sans-serif'
   }));
 
-  const rotateRect = Elements.createRect({
+  const rotateRect = new RectElement({
     id: 'rotateRect',
     left: 50,
     top: 340,
@@ -105,7 +105,7 @@ function createTransformDemo() {
   });
   canvas.addElement(rotateRect);
 
-  canvas.addElement(Elements.createText({
+  canvas.addElement(new TextElement({
     left: 300,
     top: 60,
     text: '组合变换动画',
@@ -113,7 +113,7 @@ function createTransformDemo() {
     font: '14px "微软雅黑", sans-serif'
   }));
 
-  const comboRect = Elements.createRect({
+  const comboRect = new RectElement({
     id: 'comboRect',
     left: 300,
     top: 180,

@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T, TC extends UITableColumn">
-import { Elements } from '../canvas/canvas';
+import { RectElement, TextElement, LineElement, GroupElement } from '../canvas/canvas';
 import { CanvasContainer } from '../canvas/canvas.container';
 import { colorScheme } from '../core/colorscheme';
 import { ScrollDispatcher } from '../core/scroll-dispatcher';
@@ -54,7 +54,7 @@ const drawVisibleRows = () => {
     const firstVisibleRow = Math.max(0, visibleStartRow - buffer)
     const lastVisibleRow = Math.min(props.data.length - 1, visibleEndRow)
 
-    const group = Elements.createGroup({
+    const group = new GroupElement({
         left: 0,
         top: 0,
         width: canvasContainer.canvas.width,
@@ -118,7 +118,7 @@ const drawVisibleRows = () => {
         x += cellWidth
     }
 
-    const orderBack = Elements.createRect({
+    const orderBack = new RectElement({
         left: 0, top: 0,
         width: orderColumnWidth.value, height: canvasContainer.canvas.height,
         fill: colorScheme.value === 'light' ? '#ccc4' : '#4444',
@@ -148,7 +148,7 @@ const drawVisibleRows = () => {
 }
 
 const newRowRect = (x: number, y: number) => {
-    return Elements.createRect({
+    return new RectElement({
         left: x,
         top: y,
         width: canvasContainer!.canvas.width,
@@ -158,7 +158,7 @@ const newRowRect = (x: number, y: number) => {
 }
 
 const newLineElem = (pts: [number, number][]) => {
-    return Elements.createLine({
+    return new LineElement({
         left: 0,
         top: 0,
         points: pts,
@@ -168,7 +168,7 @@ const newLineElem = (pts: [number, number][]) => {
 }
 
 const newTextElem = (x: number, y: number, text: string) => {
-    return Elements.createText({
+    return new TextElement({
         left: x,
         top: y,
         text: text,

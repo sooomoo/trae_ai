@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Canvas, Elements } from './canvas/canvas'; 
+import { Canvas, RectElement, TextElement, LineElement, PathElement, ImageElement, RichTextElement, GroupElement, parseRichText } from './canvas/canvas'; 
 import { CanvasContainer } from './canvas/canvas.container';
 import { performFlexLayout, type FlexLayoutOptions } from './canvas/layout.flex';
 
@@ -34,6 +34,7 @@ onMounted(() => {
 
   canvas.addEventListener('mouseleave', (_event) => { 
   });
+  canvas.enableWheelZoom();
 });
 
 onUnmounted(() => {
@@ -47,7 +48,7 @@ function createBasicDemo() {
   if (!canvas || demosCreated.value.has('basic')) return;
 
   // Create a colored rectangle with rounded corners
-  const rect = Elements.createRect({
+  const rect = new RectElement({
     id: 'animatedRect',
     left: 100,
     top: 50,
@@ -60,7 +61,7 @@ function createBasicDemo() {
   });
   canvas.addElement(rect);
 
-  const rect2 = Elements.createRect({
+  const rect2 = new RectElement({
     left: 120,
     top: 80,
     width: 200,
@@ -72,7 +73,7 @@ function createBasicDemo() {
   });
   canvas.addElement(rect2);
   // Create text element
-  const text = Elements.createText({
+  const text = new TextElement({
     left: 120,
     top: 80,
     text: '更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
@@ -84,7 +85,7 @@ function createBasicDemo() {
   canvas.addElement(text);
 
   // Create text element
-  const text3 = Elements.createText({
+  const text3 = new TextElement({
     left: 60,
     top: 320,
     text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其“镶嵌演化”模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
@@ -95,7 +96,7 @@ function createBasicDemo() {
   });
   canvas.addElement(text3);
 
-  const text2 = Elements.createText({
+  const text2 = new TextElement({
     left: 126,
     top: 186,
     text: 'TypeScript 在构建过程中发现并修复了以下问题',
@@ -108,7 +109,7 @@ function createBasicDemo() {
   canvas.addElement(text2);
 
   // Text with fontWeight, fontStyle and textDecoration demo
-  const fontStyleTitle = Elements.createText({
+  const fontStyleTitle = new TextElement({
     left: 826,
     top: 230,
     text: 'Font Styles Demo',
@@ -117,7 +118,7 @@ function createBasicDemo() {
   });
   canvas.addElement(fontStyleTitle);
 
-  const boldText = Elements.createText({
+  const boldText = new TextElement({
     left: 826,
     top: 260,
     text: 'Bold Text - 粗体文字',
@@ -127,7 +128,7 @@ function createBasicDemo() {
   });
   canvas.addElement(boldText);
 
-  const italicText = Elements.createText({
+  const italicText = new TextElement({
     left: 826,
     top: 285,
     text: 'Italic Text - 斜体文字',
@@ -137,7 +138,7 @@ function createBasicDemo() {
   });
   canvas.addElement(italicText);
 
-  const boldItalicText = Elements.createText({
+  const boldItalicText = new TextElement({
     left: 826,
     top: 310,
     text: 'Bold Italic Text - 粗斜体',
@@ -148,7 +149,7 @@ function createBasicDemo() {
   });
   canvas.addElement(boldItalicText);
 
-  const underlineText = Elements.createText({
+  const underlineText = new TextElement({
     left: 826,
     top: 335,
     text: 'Underline Text - 下划线',
@@ -160,7 +161,7 @@ function createBasicDemo() {
   });
   canvas.addElement(underlineText);
 
-  const lineThroughText = Elements.createText({
+  const lineThroughText = new TextElement({
     left: 826,
     top: 360,
     text: 'Line-through Text - 删除线',
@@ -172,7 +173,7 @@ function createBasicDemo() {
   });
   canvas.addElement(lineThroughText);
 
-  const overlineText = Elements.createText({
+  const overlineText = new TextElement({
     left: 826,
     top: 385,
     text: 'Overline Text - 上划线',
@@ -185,7 +186,7 @@ function createBasicDemo() {
   canvas.addElement(overlineText);
 
   // Vertical align demo
-  const vaTitle = Elements.createText({
+  const vaTitle = new TextElement({
     left: 900,
     top: 650,
     text: 'Vertical Align Demo',
@@ -194,7 +195,7 @@ function createBasicDemo() {
     verticalAlign: 'top'
   });
   canvas.addElement(vaTitle);
-  const vaTop = Elements.createRect({
+  const vaTop = new RectElement({
     left: 700,
     top: 700,
     width: 120,
@@ -204,7 +205,7 @@ function createBasicDemo() {
     strokeWidth: 1
   });
   canvas.addElement(vaTop);
-  const vaTopText = Elements.createText({
+  const vaTopText = new TextElement({
     left: 700,
     top: 700,
     text: 'Top',
@@ -219,7 +220,7 @@ function createBasicDemo() {
   canvas.addElement(vaTopText);
 
 
-  const vaMiddle = Elements.createRect({
+  const vaMiddle = new RectElement({
     left: 850,
     top: 700,
     width: 120,
@@ -229,7 +230,7 @@ function createBasicDemo() {
     strokeWidth: 1
   });
   canvas.addElement(vaMiddle);
-  const vaMiddleText = Elements.createText({
+  const vaMiddleText = new TextElement({
     left: 850,
     top: 700,
     text: 'Middle',
@@ -243,7 +244,7 @@ function createBasicDemo() {
   });
   canvas.addElement(vaMiddleText);
 
-  const vaBottom = Elements.createRect({
+  const vaBottom = new RectElement({
     left: 1000,
     top: 700,
     width: 120,
@@ -253,7 +254,7 @@ function createBasicDemo() {
     strokeWidth: 1
   });
   canvas.addElement(vaBottom);
-  const vaBottomText = Elements.createText({
+  const vaBottomText = new TextElement({
     left: 1000,
     top: 700,
     text: 'Bottom',
@@ -268,7 +269,7 @@ function createBasicDemo() {
   canvas.addElement(vaBottomText);
 
   // Create line element
-  const line = Elements.createLine({
+  const line = new LineElement({
     left: 0,
     top: 0,
     points: [[400, 30], [600, 150], [700, 80], [500, 250]],
@@ -280,7 +281,7 @@ function createBasicDemo() {
   canvas.addElement(line);
 
   // Create path element
-  const path = Elements.createPath({
+  const path = new PathElement({
     left: 750,
     top: 100,
     data: 'M 0 0 Q 50 -50 100 0 Q 150 50 200 0',
@@ -290,7 +291,7 @@ function createBasicDemo() {
   canvas.addElement(path);
 
   // Create image element - 使用图片原始尺寸
-  const image1 = Elements.createImage({
+  const image1 = new ImageElement({
     left: 400,
     top: 280,
     src: '/vite.svg'
@@ -298,7 +299,7 @@ function createBasicDemo() {
   canvas.addElement(image1);
 
   // Create image element - 指定固定尺寸
-  const image2 = Elements.createImage({
+  const image2 = new ImageElement({
     left: 520,
     top: 280,
     src: '/vite.svg',
@@ -309,7 +310,7 @@ function createBasicDemo() {
   canvas.addElement(image2);
 
   // Create image element - 只指定宽度，高度自动按比例计算
-  const image3 = Elements.createImage({
+  const image3 = new ImageElement({
     left: 620,
     top: 280,
     src: '/vite.svg',
@@ -318,7 +319,7 @@ function createBasicDemo() {
   canvas.addElement(image3);
 
   // 9-Slice Image Demo Section - 使用带边框的图片展示九宫格效果
-  const nineSliceSectionTitle = Elements.createText({
+  const nineSliceSectionTitle = new TextElement({
     left: 400,
     top: 400,
     text: '9-Slice Scaling Demo',
@@ -328,7 +329,7 @@ function createBasicDemo() {
   canvas.addElement(nineSliceSectionTitle);
 
   // 普通图片（未使用九宫格）
-  const normalImage = Elements.createImage({
+  const normalImage = new ImageElement({
     left: 400,
     top: 430,
     src: '/round.svg',
@@ -338,7 +339,7 @@ function createBasicDemo() {
   canvas.addElement(normalImage);
 
   // 九宫格图片 - 保持角落不变，中间拉伸
-  const nineSliceImage = Elements.createImage({
+  const nineSliceImage = new ImageElement({
     left: 500,
     top: 430,
     src: '/round.svg',
@@ -354,7 +355,7 @@ function createBasicDemo() {
   canvas.addElement(nineSliceImage);
 
   // 更大尺寸的九宫格图片
-  const nineSliceImageLarge = Elements.createImage({
+  const nineSliceImageLarge = new ImageElement({
     left: 680,
     top: 430,
     src: '/round.svg',
@@ -370,7 +371,7 @@ function createBasicDemo() {
   canvas.addElement(nineSliceImageLarge);
 
   // Color Animation Demo Section
-  const colorAnimSectionTitle = Elements.createText({
+  const colorAnimSectionTitle = new TextElement({
     left: 50,
     top: 450,
     text: 'Color Animation Demo',
@@ -379,7 +380,7 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimSectionTitle);
 
-  const colorAnimRect1 = Elements.createRect({
+  const colorAnimRect1 = new RectElement({
     id: 'colorAnimRect1',
     left: 50,
     top: 490,
@@ -390,7 +391,7 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimRect1);
 
-  const colorAnimRect2 = Elements.createRect({
+  const colorAnimRect2 = new RectElement({
     id: 'colorAnimRect2',
     left: 180,
     top: 490,
@@ -401,7 +402,7 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimRect2);
 
-  const colorAnimRect3 = Elements.createRect({
+  const colorAnimRect3 = new RectElement({
     id: 'colorAnimRect3',
     left: 310,
     top: 490,
@@ -412,7 +413,7 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimRect3);
 
-  const colorAnimRect4 = Elements.createRect({
+  const colorAnimRect4 = new RectElement({
     id: 'colorAnimRect4',
     left: 440,
     top: 490,
@@ -423,7 +424,7 @@ function createBasicDemo() {
   });
   canvas.addElement(colorAnimRect4);
 
-  const colorAnimText = Elements.createText({
+  const colorAnimText = new TextElement({
     left: 50,
     top: 570,
     text: 'Fill Color Animation',
@@ -438,7 +439,7 @@ function createBasicDemo() {
   // canvas.animate('colorAnimRect4', 'fill', '#f39c12', '#1abc9c', 1500, 'easeInOutQuad', true, true);
 
   // Clip Demo Section
-  const clipSectionTitle = Elements.createText({
+  const clipSectionTitle = new TextElement({
     left: 50,
     top: 620,
     text: 'Clip Demo',
@@ -448,7 +449,7 @@ function createBasicDemo() {
   canvas.addElement(clipSectionTitle);
 
   // Clip with rect - 使用矩形裁剪
-  const clipRectBg = Elements.createRect({
+  const clipRectBg = new RectElement({
     left: 50,
     top: 660,
     width: 100,
@@ -459,7 +460,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipRectBg);
 
-  const clipRectContent = Elements.createRect({
+  const clipRectContent = new RectElement({
     left: 50,
     top: 660,
     width: 120,
@@ -475,7 +476,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipRectContent);
 
-  const clipRectText = Elements.createText({
+  const clipRectText = new TextElement({
     left: 50,
     top: 770,
     text: 'Rect Clip',
@@ -485,7 +486,7 @@ function createBasicDemo() {
   canvas.addElement(clipRectText);
 
   // Clip with roundedRect - 使用圆角矩形裁剪
-  const clipRoundedRectBg = Elements.createRect({
+  const clipRoundedRectBg = new RectElement({
     left: 180,
     top: 660,
     width: 100,
@@ -496,7 +497,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipRoundedRectBg);
 
-  const clipRoundedRectContent = Elements.createRect({
+  const clipRoundedRectContent = new RectElement({
     left: 170,
     top: 650,
     width: 120,
@@ -513,7 +514,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipRoundedRectContent);
 
-  const clipRoundedRectText = Elements.createText({
+  const clipRoundedRectText = new TextElement({
     left: 180,
     top: 770,
     text: 'RoundedRect Clip',
@@ -523,7 +524,7 @@ function createBasicDemo() {
   canvas.addElement(clipRoundedRectText);
 
   // Clip with path - 使用路径裁剪
-  const clipPathBg = Elements.createRect({
+  const clipPathBg = new RectElement({
     left: 310,
     top: 660,
     width: 100,
@@ -534,7 +535,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipPathBg);
 
-  const clipPathContent = Elements.createRect({
+  const clipPathContent = new RectElement({
     left: 300,
     top: 650,
     width: 120,
@@ -547,7 +548,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipPathContent);
 
-  const clipPathText = Elements.createText({
+  const clipPathText = new TextElement({
     left: 310,
     top: 770,
     text: 'Path Clip',
@@ -557,7 +558,7 @@ function createBasicDemo() {
   canvas.addElement(clipPathText);
 
   // Clip with complex path (circle)
-  const clipCircleBg = Elements.createRect({
+  const clipCircleBg = new RectElement({
     left: 440,
     top: 660,
     width: 100,
@@ -568,7 +569,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleBg);
 
-  const clipCircleContent = Elements.createRect({
+  const clipCircleContent = new RectElement({
     left: 430,
     top: 650,
     width: 120,
@@ -581,7 +582,7 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleContent);
 
-  const clipCircleText = Elements.createText({
+  const clipCircleText = new TextElement({
     left: 440,
     top: 770,
     text: 'Circle Clip',
@@ -591,7 +592,7 @@ function createBasicDemo() {
   canvas.addElement(clipCircleText);
 
   // RichText Demo
-  const richTextTitle = Elements.createText({
+  const richTextTitle = new TextElement({
     left: 1100,
     top:  0,
     text: 'RichText Demo',
@@ -606,10 +607,10 @@ function createBasicDemo() {
 <span style="font-size: 20px">大字体</span>，<span style="font-weight: bold">粗体</span>，
 <span style="font-style: italic">斜体</span>`;
 
-  const segments = Elements.parseRichText(richTextHtml);
+  const segments = parseRichText(richTextHtml);
   console.log('Parsed segments:', segments);
 
-  const richText = Elements.createRichText({
+  const richText = new RichTextElement({
     left: 1100,
     top: 50,
     width: 400,
@@ -626,7 +627,7 @@ function createFlexDemo() {
   if (!canvas || demosCreated.value.has('flex')) return;
 
   // Flex Layout Demo Section
-  const flexSectionTitle = Elements.createText({
+  const flexSectionTitle = new TextElement({
     left: 100,
     top: 380,
     text: 'Flex Layout Demo',
@@ -636,7 +637,7 @@ function createFlexDemo() {
   canvas.addElement(flexSectionTitle);
 
   // Create flex layout container - row with space-around
-  const flexContainerRow = Elements.createGroup({
+  const flexContainerRow = new GroupElement({
     left: 100,
     top: 410,
     width: 600,
@@ -653,7 +654,7 @@ function createFlexDemo() {
 
   // Create flex items - row
   for (let i = 0; i < 4; i++) {
-    const flexItem = Elements.createRect({
+    const flexItem = new RectElement({
       left: 0,
       top: 0,
       width: 60,
@@ -665,7 +666,7 @@ function createFlexDemo() {
   }
 
   // Create flex layout container - column with center
-  const flexContainerCol = Elements.createGroup({
+  const flexContainerCol = new GroupElement({
     left: 100,
     top: 510,
     width: 600,
@@ -682,7 +683,7 @@ function createFlexDemo() {
   canvas.addElement(flexContainerCol);
 
   // Create flex items - column
-  const flexColItem1 = Elements.createRect({
+  const flexColItem1 = new RectElement({
     left: 0,
     top: 0,
     width: 100,
@@ -692,7 +693,7 @@ function createFlexDemo() {
   });
   canvas.addElement(flexColItem1, flexContainerCol);
 
-  const flexColItem2 = Elements.createRect({
+  const flexColItem2 = new RectElement({
     left: 0,
     top: 0,
     width: 150,
@@ -702,7 +703,7 @@ function createFlexDemo() {
   });
   canvas.addElement(flexColItem2, flexContainerCol);
 
-  const flexColItem3 = Elements.createRect({
+  const flexColItem3 = new RectElement({
     left: 0,
     top: 0,
     width: 120,
@@ -719,7 +720,7 @@ function createRelativeDemo() {
   if (!canvas || demosCreated.value.has('relative')) return;
 
   // Relative Layout Demo Section
-  const relativeSectionTitle = Elements.createText({
+  const relativeSectionTitle = new TextElement({
     left: 800,
     top: 100,
     text: 'Relative Layout Demo',
@@ -729,7 +730,7 @@ function createRelativeDemo() {
   canvas.addElement(relativeSectionTitle);
 
   // Create relative layout container
-  const relativeContainer = Elements.createGroup({
+  const relativeContainer = new GroupElement({
     left: 780,
     top: 130,
     width: 300,
@@ -740,7 +741,7 @@ function createRelativeDemo() {
   canvas.addElement(relativeContainer);
 
   // Create relative items
-  const relativeItem1 = Elements.createRect({
+  const relativeItem1 = new RectElement({
     id: 'relativeItem1',
     left: 10,
     top: 10,
@@ -751,7 +752,7 @@ function createRelativeDemo() {
   });
   canvas.addElement(relativeItem1, relativeContainer);
 
-  const relativeItem2 = Elements.createRect({
+  const relativeItem2 = new RectElement({
     left: 110,
     top: 30,
     width: 80,
@@ -761,7 +762,7 @@ function createRelativeDemo() {
   });
   canvas.addElement(relativeItem2, relativeContainer);
 
-  const relativeItem3 = Elements.createRect({
+  const relativeItem3 = new RectElement({
     left: 210,
     top: 50,
     width: 80,
@@ -771,7 +772,7 @@ function createRelativeDemo() {
   });
   canvas.addElement(relativeItem3, relativeContainer);
 
-  const relativeText1 = Elements.createText({
+  const relativeText1 = new TextElement({
     id: 'relativeText1',
     left: 30,
     top: 80,
@@ -781,7 +782,7 @@ function createRelativeDemo() {
   });
   canvas.addElement(relativeText1, relativeContainer);
 
-  const relativeText2 = Elements.createText({
+  const relativeText2 = new TextElement({
     left: 130,
     top: 100,
     text: 'Item 2',
@@ -790,7 +791,7 @@ function createRelativeDemo() {
   });
   canvas.addElement(relativeText2, relativeContainer);
 
-  const relativeText3 = Elements.createText({
+  const relativeText3 = new TextElement({
     left: 230,
     top: 120,
     text: 'Item 3',
@@ -806,7 +807,7 @@ function createAnimationDemo() {
   if (!canvas || demosCreated.value.has('animation')) return;
 
   // Layout Animation Demo Section
-  const layoutAnimSectionTitle = Elements.createText({
+  const layoutAnimSectionTitle = new TextElement({
     left: 100,
     top: 620,
     text: 'Layout Animation Demo',
@@ -815,26 +816,25 @@ function createAnimationDemo() {
   });
   canvas.addElement(layoutAnimSectionTitle);
 
-  const layoutAnimContainer = Elements.createGroup({
+  const layoutAnimContainer = new GroupElement({
     id: 'layoutAnimContainer',
     left: 100,
     top: 650,
     width: 400,
     height: 100,
     fill: '#3498db',
-    borderRadius: 10, 
     layoutOptions: {
       flexDirection: 'row',
       justifyContent: 'space-around',
       alignItems: 'center'
     },
-    layout: performFlexLayout, 
+    layout: performFlexLayout,
     children: []
   });
   canvas.addElement(layoutAnimContainer);
 
   for (let i = 0; i < 5; i++) {
-    const layoutAnimItem = Elements.createRect({
+    const layoutAnimItem = new RectElement({
       left: 0,
       top: 0,
       width: 50,
@@ -844,7 +844,7 @@ function createAnimationDemo() {
     });
     canvas.addElement(layoutAnimItem, layoutAnimContainer);
 
-    const layoutAnimText = Elements.createText({
+    const layoutAnimText = new TextElement({
       left: 0,
       top: 0,
       text: `${i + 1}`,
@@ -860,7 +860,7 @@ function createAnimationDemo() {
 function createEventDemo() {
   if (!canvas || demosCreated.value.has('event')) return;
 
-  const eventSectionTitle = Elements.createText({
+  const eventSectionTitle = new TextElement({
     left: 600,
     top: 50,
     text: 'Event Demo - Click, Hover',
@@ -869,7 +869,7 @@ function createEventDemo() {
   });
   canvas.addElement(eventSectionTitle);
 
-  const eventRect = Elements.createRect({
+  const eventRect = new RectElement({
     id: 'eventRect',
     left: 600,
     top: 100,
@@ -880,7 +880,7 @@ function createEventDemo() {
   });
   canvas.addElement(eventRect);
 
-  const eventText = Elements.createText({
+  const eventText = new TextElement({
     left: 650,
     top: 140,
     text: 'Click Me!',
@@ -917,7 +917,7 @@ function createEventDemo() {
 function createClearDemo() {
   if (!canvas || demosCreated.value.has('clear')) return;
 
-  const clearSectionTitle = Elements.createText({
+  const clearSectionTitle = new TextElement({
     left: 50,
     top: 750,
     text: 'Clear Demo - Click button to clear all elements',
@@ -926,7 +926,7 @@ function createClearDemo() {
   });
   canvas.addElement(clearSectionTitle);
 
-  const clearButton = Elements.createRect({
+  const clearButton = new RectElement({
     id: 'clearButton',
     left: 50,
     top: 790,
@@ -937,7 +937,7 @@ function createClearDemo() {
   });
   canvas.addElement(clearButton);
 
-  const clearButtonText = Elements.createText({
+  const clearButtonText = new TextElement({
     left: 85,
     top: 798,
     text: 'Clear All',
@@ -946,7 +946,7 @@ function createClearDemo() {
   });
   canvas.addElement(clearButtonText, clearButton);
 
-  const addButton = Elements.createRect({
+  const addButton = new RectElement({
     id: 'addButton',
     left: 220,
     top: 790,
@@ -957,7 +957,7 @@ function createClearDemo() {
   });
   canvas.addElement(addButton);
 
-  const addButtonText = Elements.createText({
+  const addButtonText = new TextElement({
     left: 255,
     top: 798,
     text: 'Add Elements',
@@ -1015,7 +1015,7 @@ function createStressTest() {
   //   const x = Math.random() * 1000;
   //   const y = Math.random() * 700;
 
-  //   const rect = Elements.createRect({
+  //   const rect = new RectElement({
   //     id,
   //     left: x,
   //     top: y,
@@ -1053,7 +1053,7 @@ function createStressTest() {
   //   stressTestIntervals.push(intervalId);
   // }
 
-  const stressContainer = Elements.createGroup({
+  const stressContainer = new GroupElement({
     id: 'stressContainer',
     left: -1500,
     top: 0,
@@ -1082,7 +1082,7 @@ function createStressTest() {
 
       // 绘制缓存图片的多少，会影响帧率
       // hue % 100，超过100 ，帧率就会下降
-      const stressRect = Elements.createRect({
+      const stressRect = new RectElement({
         id: `stressRect_${row}_${col}`,
         left,
         top,
@@ -1157,7 +1157,7 @@ function createNineSliceStressTest() {
       const left = startX + col * (rectWidth + spacingX);
       const top = startY + row * (rectHeight + spacingY);
 
-      const nineSliceImage = Elements.createImage({
+      const nineSliceImage = new ImageElement({
         id: `nineSliceStress_${row}_${col}`,
         left,
         top,
