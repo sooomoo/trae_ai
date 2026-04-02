@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Canvas, Elements, Layout } from './canvas/canvas';
-import { LayoutType } from './canvas/canvas.share';
+import { Canvas, Elements } from './canvas/canvas'; 
 import { CanvasContainer } from './canvas/canvas.container';
+import { performFlexLayout, type FlexLayoutOptions } from './canvas/layout.flex';
 
 // Canvas ref
 const canvasContainerRef = ref<HTMLDivElement | null>(null);
@@ -636,19 +636,18 @@ function createFlexDemo() {
   canvas.addElement(flexSectionTitle);
 
   // Create flex layout container - row with space-around
-  const flexContainerRow = Elements.createRect({
+  const flexContainerRow = Elements.createGroup({
     left: 100,
     top: 410,
     width: 600,
     height: 80,
-    fill: '#ecf0f1',
-    layout: LayoutType.FLEX,
-    layoutOptions: Layout.flex({
+    fill: '#ecf0f1', 
+    layoutOptions: {
       flexDirection: 'row',
       justifyContent: 'space-around',
       alignItems: 'center'
-    }),
-    children: []
+    } as FlexLayoutOptions,
+    layout: performFlexLayout, 
   });
   canvas.addElement(flexContainerRow);
 
@@ -666,18 +665,18 @@ function createFlexDemo() {
   }
 
   // Create flex layout container - column with center
-  const flexContainerCol = Elements.createRect({
+  const flexContainerCol = Elements.createGroup({
     left: 100,
     top: 510,
     width: 600,
     height: 100,
-    fill: '#bdc3c7',
-    layout: LayoutType.FLEX,
-    layoutOptions: Layout.flex({
+    fill: '#bdc3c7', 
+    layoutOptions: {
       flexDirection: 'column',
       justifyContent: 'center',
       alignItems: 'center'
-    }),
+    },
+    layout: performFlexLayout, 
     children: []
   });
   canvas.addElement(flexContainerCol);
@@ -730,14 +729,12 @@ function createRelativeDemo() {
   canvas.addElement(relativeSectionTitle);
 
   // Create relative layout container
-  const relativeContainer = Elements.createRect({
+  const relativeContainer = Elements.createGroup({
     left: 780,
     top: 130,
     width: 300,
     height: 450,
-    fill: '#d5dbdb',
-    layout: LayoutType.RELATIVE,
-    layoutOptions: Layout.relative(),
+    fill: '#d5dbdb', 
     children: []
   });
   canvas.addElement(relativeContainer);
@@ -818,20 +815,20 @@ function createAnimationDemo() {
   });
   canvas.addElement(layoutAnimSectionTitle);
 
-  const layoutAnimContainer = Elements.createRect({
+  const layoutAnimContainer = Elements.createGroup({
     id: 'layoutAnimContainer',
     left: 100,
     top: 650,
     width: 400,
     height: 100,
     fill: '#3498db',
-    borderRadius: 10,
-    layout: LayoutType.FLEX,
-    layoutOptions: Layout.flex({
+    borderRadius: 10, 
+    layoutOptions: {
       flexDirection: 'row',
       justifyContent: 'space-around',
       alignItems: 'center'
-    }),
+    },
+    layout: performFlexLayout, 
     children: []
   });
   canvas.addElement(layoutAnimContainer);
@@ -1056,15 +1053,13 @@ function createStressTest() {
   //   stressTestIntervals.push(intervalId);
   // }
 
-  const stressContainer = Elements.createRect({
+  const stressContainer = Elements.createGroup({
     id: 'stressContainer',
     left: -1500,
     top: 0,
     width: 1100,
     height: 800,
-    fill: 'transparent',
-    layout: LayoutType.RELATIVE,
-    layoutOptions: Layout.relative(),
+    fill: 'transparent', 
     children: []
   });
   canvas.addElement(stressContainer);

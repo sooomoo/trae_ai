@@ -1,7 +1,6 @@
 <script setup lang="ts" generic="T, TC extends UITableColumn">
-import { Elements, Layout } from '../canvas/canvas';
+import { Elements } from '../canvas/canvas';
 import { CanvasContainer } from '../canvas/canvas.container';
-import { LayoutType } from '../canvas/canvas.share';
 import { colorScheme } from '../core/colorscheme';
 import { ScrollDispatcher } from '../core/scroll-dispatcher';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -55,13 +54,11 @@ const drawVisibleRows = () => {
     const firstVisibleRow = Math.max(0, visibleStartRow - buffer)
     const lastVisibleRow = Math.min(props.data.length - 1, visibleEndRow)
 
-    const group = Elements.createRect({
+    const group = Elements.createGroup({
         left: 0,
         top: 0,
         width: canvasContainer.canvas.width,
-        height: canvasContainer.canvas.height,
-        layout: LayoutType.RELATIVE,
-        layoutOptions: Layout.relative(),
+        height: canvasContainer.canvas.height, 
         clip: {
             type: 'rect',
             x: orderColumnWidth.value,

@@ -7,9 +7,6 @@ export interface Element {
   top: number;
   width?: number;
   height?: number;
-  layout?: LayoutType;
-  layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-  children?: string[];
   parentId?: string;
   // Common style properties
   fill?: string;
@@ -23,13 +20,13 @@ export interface Element {
   transformOrigin?: { x: number; y: number };
   // AABB bounding box
   aabb?: AABB;
+  clip?: Clip;
   isInViewport?: boolean
   __renderX?: number;
   __renderY?: number;
   __isAnimating?: boolean;
   __hasAnimatingAncestor?: boolean;
   // Clip properties
-  clip?: Clip;
   // Inherited clip stack from parent elements (with element reference)
   __clipStack?: ClipWithRef[];
   // Parent element reference for fast lookup
@@ -44,26 +41,8 @@ export enum ElementType {
   LINE = 'line',
   PATH = 'path',
   IMAGE = 'image',
-  RICH_TEXT = 'richText'
-}
-
-// Layout types
-export enum LayoutType {
-  FLEX = 'flex',
-  RELATIVE = 'relative'
-}
-
-// Flex layout options
-export interface FlexLayoutOptions {
-  flexDirection?: 'row' | 'column';
-  justifyContent?: 'flex-start' | 'flex-end' | 'center' | 'space-between' | 'space-around';
-  alignItems?: 'flex-start' | 'flex-end' | 'center' | 'stretch';
-  flexWrap?: 'nowrap' | 'wrap';
-}
-
-// Relative layout options
-export interface RelativeLayoutOptions {
-  // No specific options for relative layout
+  RICH_TEXT = 'richText',
+  GROUP = 'group'
 }
 
 // Rect element
@@ -151,6 +130,12 @@ export interface RichTextSegment {
   lineHeight?: number;
 }
 
+export interface GroupElement extends Element {
+  children: string[]
+  layoutOptions?: any
+  layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: AnyElement[]) => void;
+}
+
 // Rich text element
 export interface RichTextElement extends Element {
   type: ElementType.RICH_TEXT;
@@ -208,7 +193,7 @@ export interface ClipWithRef {
 }
 
 // Union type for all element types
-export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement | RichTextElement;
+export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement | RichTextElement | GroupElement;
 
 // Viewport interface for pan and zoom
 export interface Viewport {
@@ -238,8 +223,8 @@ export const scaleAABBByViewport = (aabb: AABB, viewport: Viewport) => {
   const height = aabb.height * scale;
 
   // 与 canvas renderer 2d 一样，相对于 0, 0 位置 进行缩放及平移
-  const x = offsetX + (aabb.x ) * scale;
-  const y = offsetY + (aabb.y ) * scale;
+  const x = offsetX + (aabb.x) * scale;
+  const y = offsetY + (aabb.y) * scale;
   const right = width + x;
   const bottom = height + y;
 

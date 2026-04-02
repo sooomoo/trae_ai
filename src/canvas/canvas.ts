@@ -1,11 +1,8 @@
 import {
   type Element,
   type AnyElement,
-  ElementType,
-  type FlexLayoutOptions,
-  type RelativeLayoutOptions,
+  ElementType, 
   type ImageElement,
-  LayoutType,
   type Clip,
   type TextElement,
   type LineElement,
@@ -14,7 +11,8 @@ import {
   type RichTextElement,
   type RichTextSegment,
   type Viewport,
-  scaleAABBByViewport
+  scaleAABBByViewport,
+  type GroupElement
 } from './canvas.share';
 import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
@@ -23,6 +21,7 @@ import { lerpColor, isColorValue } from '../core/color';
 import { fontParser } from '../core/font-parser';
 import { pathParser } from '../core/path-parser';
 import { textMeasurer } from '../core/text-measurer';
+import { newShortId } from '../core/id';
 
 interface Animation {
   elementId: string;
@@ -76,6 +75,10 @@ export class Canvas {
     'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
     'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
   ]);
+
+  getElement(id: string): AnyElement | null {
+    return this.elements.get(id) || null;
+  }
 
   get width(): number {
     return this._width;
@@ -333,10 +336,15 @@ export class Canvas {
         this.measureTextElement(element as TextElement);
       } else if (element.type === ElementType.RICH_TEXT) {
         this.measureRichTextElement(element as RichTextElement);
-      }
-
-      if (element.layout === LayoutType.FLEX) {
-        this.performFlexLayout(element);
+      } else if (element.type === ElementType.GROUP) {
+        if (element.layout) {
+          const children = element.children.map(id => this.elements.get(id)).filter((el): el is AnyElement => el !== undefined);
+          const availableSize = {
+            width: element.width || this._width,
+            height: element.height || this._height
+          }
+          element.layout(element, availableSize, children);
+        }
       }
 
       renderable.push(element);
@@ -748,109 +756,6 @@ export class Canvas {
     element.aabb = scaleAABBByViewport(element.aabb, this.viewport);
   }
 
-  private performFlexLayout(element: AnyElement): void {
-    if (!element.children || element.children.length === 0) return;
-
-    const children = element.children
-      .map(id => this.elements.get(id))
-      .filter((el): el is AnyElement => el !== undefined);
-    if (children.length === 0) return;
-
-    const layoutOptions = element.layoutOptions || {};
-    const flexDirection = (layoutOptions as any).flexDirection || 'row';
-    const justifyContent = (layoutOptions as any).justifyContent || 'flex-start';
-    const alignItems = (layoutOptions as any).alignItems || 'stretch';
-
-    const availableWidth = element.width || this._width;
-    const availableHeight = element.height || this._height;
-
-    if (flexDirection === 'row') {
-      let totalChildWidth = 0;
-      for (const child of children) {
-        if (child.width) {
-          totalChildWidth += child.width;
-        }
-      }
-
-      let spacing = 0;
-      if (justifyContent === 'space-between' && children.length > 1) {
-        spacing = (availableWidth - totalChildWidth) / (children.length - 1);
-      } else if (justifyContent === 'space-around' && children.length > 0) {
-        spacing = (availableWidth - totalChildWidth) / (children.length * 2);
-      }
-
-      let x = 0;
-      if (justifyContent === 'center') {
-        x = (availableWidth - totalChildWidth) / 2;
-      } else if (justifyContent === 'flex-end') {
-        x = availableWidth - totalChildWidth;
-      } else if (justifyContent === 'space-around') {
-        x = spacing;
-      }
-
-      for (const child of children) {
-        child.left = x;
-        child.top = 0;
-
-        if (alignItems === 'center') {
-          child.top = (availableHeight - (child.height || 0)) / 2;
-        } else if (alignItems === 'flex-end') {
-          child.top = availableHeight - (child.height || 0);
-        }
-
-        this.elements.set(child.id, child);
-
-        if (justifyContent === 'space-around') {
-          x += (child.width || 0) + spacing * 2;
-        } else {
-          x += (child.width || 0) + spacing;
-        }
-      }
-    } else {
-      let totalChildHeight = 0;
-      for (const child of children) {
-        if (child.height) {
-          totalChildHeight += child.height;
-        }
-      }
-
-      let spacing = 0;
-      if (justifyContent === 'space-between' && children.length > 1) {
-        spacing = (availableHeight - totalChildHeight) / (children.length - 1);
-      } else if (justifyContent === 'space-around' && children.length > 0) {
-        spacing = (availableHeight - totalChildHeight) / (children.length * 2);
-      }
-
-      let y = 0;
-      if (justifyContent === 'center') {
-        y = (availableHeight - totalChildHeight) / 2;
-      } else if (justifyContent === 'flex-end') {
-        y = availableHeight - totalChildHeight;
-      } else if (justifyContent === 'space-around') {
-        y = spacing;
-      }
-
-      for (const child of children) {
-        child.left = 0;
-        child.top = y;
-
-        if (alignItems === 'center') {
-          child.left = (availableWidth - (child.width || 0)) / 2;
-        } else if (alignItems === 'flex-end') {
-          child.left = availableWidth - (child.width || 0);
-        }
-
-        this.elements.set(child.id, child);
-
-        if (justifyContent === 'space-around') {
-          y += (child.height || 0) + spacing * 2;
-        } else {
-          y += (child.height || 0) + spacing;
-        }
-      }
-    }
-  }
-
   getCanvasElement(): HTMLCanvasElement {
     return this.canvas;
   }
@@ -1127,8 +1032,8 @@ export class Canvas {
 export namespace Elements {
   export function createRect(options: {
     id?: string;
-    left: number;
-    top: number;
+    left?: number;
+    top?: number;
     width: number;
     height: number;
     borderRadius?: number | number[];
@@ -1140,16 +1045,13 @@ export namespace Elements {
     scale?: { x: number; y: number };
     rotate?: number;
     transformOrigin?: { x: number; y: number };
-    layout?: LayoutType;
-    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-    children?: string[];
     clip?: Clip;
   }): RectElement {
     return {
-      id: options.id || `rect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: options.id || `rect_${newShortId()}`,
       type: ElementType.RECT,
-      left: options.left,
-      top: options.top,
+      left: options.left || 0,
+      top: options.top || 0,
       width: options.width,
       height: options.height,
       borderRadius: options.borderRadius,
@@ -1161,9 +1063,48 @@ export namespace Elements {
       scale: options.scale,
       rotate: options.rotate,
       transformOrigin: options.transformOrigin,
+      clip: options.clip
+    };
+  }
+  
+  export function createGroup( options: {
+    layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: AnyElement[])=>void;
+    layoutOptions?: any;
+    children?: string[];
+    id?: string;
+    left?: number;
+    top?: number;
+    width: number;
+    height: number;
+    borderRadius?: number | number[];
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    opacity?: number;
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    rotate?: number;
+    transformOrigin?: { x: number; y: number };
+    clip?: Clip;
+  }): GroupElement {
+    return {
+      id: options.id || `group_${newShortId()}`,
+      type: ElementType.GROUP,
+      left: options.left || 0,
+      top: options.top || 0,
+      width: options.width,
+      height: options.height,
+      borderRadius: options.borderRadius,
+      fill: options.fill,
+      stroke: options.stroke,
+      strokeWidth: options.strokeWidth,
+      opacity: options.opacity,
+      translate: options.translate,
+      scale: options.scale,
+      rotate: options.rotate,
+      transformOrigin: options.transformOrigin,
+      children: options.children || [],
       layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      children: options.children,
       clip: options.clip
     };
   }
@@ -1194,14 +1135,11 @@ export namespace Elements {
     lineHeight?: number;
     maxLines?: number;
     translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    layout?: LayoutType;
-    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-    children?: string[];
+    scale?: { x: number; y: number };  
     clip?: Clip;
   }): TextElement {
     return {
-      id: options.id || `text_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: options.id || `text_${newShortId()}`,
       type: ElementType.TEXT,
       left: options.left,
       top: options.top,
@@ -1227,10 +1165,7 @@ export namespace Elements {
       width: options.width,
       height: options.height,
       translate: options.translate,
-      scale: options.scale,
-      layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      children: options.children,
+      scale: options.scale,  
       clip: options.clip
     };
   }
@@ -1248,14 +1183,11 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    layout?: LayoutType;
-    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-    children?: string[];
+    transformOrigin?: { x: number; y: number }; 
     clip?: Clip;
   }): LineElement {
     return {
-      id: options.id || `line_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: options.id || `line_${newShortId()}`,
       type: ElementType.LINE,
       left: options.left,
       top: options.top,
@@ -1268,10 +1200,7 @@ export namespace Elements {
       translate: options.translate,
       scale: options.scale,
       rotate: options.rotate,
-      transformOrigin: options.transformOrigin,
-      layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      children: options.children,
+      transformOrigin: options.transformOrigin, 
       clip: options.clip
     };
   }
@@ -1288,14 +1217,11 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    layout?: LayoutType;
-    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-    children?: string[];
+    transformOrigin?: { x: number; y: number }; 
     clip?: Clip;
   }): PathElement {
     return {
-      id: options.id || `path_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: options.id || `path_${newShortId()}`,
       type: ElementType.PATH,
       left: options.left,
       top: options.top,
@@ -1307,10 +1233,7 @@ export namespace Elements {
       translate: options.translate,
       scale: options.scale,
       rotate: options.rotate,
-      transformOrigin: options.transformOrigin,
-      layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      children: options.children,
+      transformOrigin: options.transformOrigin, 
       clip: options.clip
     };
   }
@@ -1333,14 +1256,11 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    layout?: LayoutType;
-    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-    children?: string[];
+    transformOrigin?: { x: number; y: number };  
     clip?: Clip;
   }): ImageElement {
     return {
-      id: options.id || `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: options.id || `image_${newShortId()}`,
       type: ElementType.IMAGE,
       left: options.left,
       top: options.top,
@@ -1353,10 +1273,7 @@ export namespace Elements {
       translate: options.translate,
       scale: options.scale,
       rotate: options.rotate,
-      transformOrigin: options.transformOrigin,
-      layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      children: options.children,
+      transformOrigin: options.transformOrigin, 
       clip: options.clip
     };
   }
@@ -1374,14 +1291,11 @@ export namespace Elements {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
-    transformOrigin?: { x: number; y: number };
-    layout?: LayoutType;
-    layoutOptions?: FlexLayoutOptions | RelativeLayoutOptions;
-    children?: string[];
+    transformOrigin?: { x: number; y: number }; 
     clip?: Clip;
   }): RichTextElement {
     return {
-      id: options.id || `richtext_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: options.id || `richtext_${newShortId()}`,
       type: ElementType.RICH_TEXT,
       left: options.left,
       top: options.top,
@@ -1394,10 +1308,7 @@ export namespace Elements {
       translate: options.translate,
       scale: options.scale,
       rotate: options.rotate,
-      transformOrigin: options.transformOrigin,
-      layout: options.layout,
-      layoutOptions: options.layoutOptions,
-      children: options.children,
+      transformOrigin: options.transformOrigin, 
       clip: options.clip
     };
   }
@@ -1569,23 +1480,4 @@ export namespace Elements {
     return segments;
   }
 }
-
-export namespace Layout {
-  export function flex(options: {
-    flexDirection?: 'row' | 'column';
-    justifyContent?: 'flex-start' | 'flex-end' | 'center' | 'space-between' | 'space-around';
-    alignItems?: 'flex-start' | 'flex-end' | 'center' | 'stretch';
-    flexWrap?: 'nowrap' | 'wrap';
-  }): FlexLayoutOptions {
-    return {
-      flexDirection: options.flexDirection,
-      justifyContent: options.justifyContent,
-      alignItems: options.alignItems,
-      flexWrap: options.flexWrap
-    };
-  }
-
-  export function relative(): RelativeLayoutOptions {
-    return {};
-  }
-}
+ 
