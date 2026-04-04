@@ -4,10 +4,11 @@ import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 import { pathParser } from '../core/path-parser';
 import type { TextMeasurement } from '../core/text-measurer';
+import { fontParser } from '../core/font-parser';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
 type ContextType = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
- 
+
 /**
  * 2D Renderer implementation using Canvas 2D context
  */
@@ -179,21 +180,21 @@ export class Renderer2D implements Renderer {
       }
     }
 
-    // // 绘制AABB
-    // this.ctx.save();
-    // this.ctx.resetTransform();
-    // this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // this.ctx.strokeStyle = 'red';
-    // this.ctx.lineWidth = 1;
-    // this.ctx.setLineDash([4, 4]);
-    // for (const renderable of elements) {
-    //   for (const element of renderable.elements) {
-    //     if (element._aabb) {
-    //       this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
-    //     }
-    //   }
-    // }
-    // this.ctx.restore();
+    // 绘制AABB
+    this.ctx.save();
+    this.ctx.resetTransform();
+    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.strokeStyle = 'red';
+    this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([4, 4]);
+    for (const renderable of elements) {
+      for (const element of renderable.elements) {
+        if (element._aabb) {
+          this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
+        }
+      }
+    }
+    this.ctx.restore();
   }
 
   /**
@@ -769,70 +770,22 @@ export class Renderer2D implements Renderer {
       top = this.pixelSnap(top);
     }
 
-    const defaultFontSize = 14;
-    const defaultLineHeight = lineHeight || defaultFontSize * 1.5;
-    const defaultFontFamily = this.defaultFont.includes('/') ? this.defaultFont.split('/')[1]?.split('px')[1] || '' : this.defaultFont.split('px')[1] || '';
-
-    const buildFontString = (style: RichTextSegment): string => {
-      const fontStyle = style.fontStyle || 'normal';
-      const fontWeight = style.fontWeight || 'normal';
-      const fontSize = style.fontSize || defaultFontSize;
-      const fontFamily = style.fontFamily || defaultFontFamily;
-      const result = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
-      return result;
-    };
-
-    let currentX = left;
-    let currentY = top;
-    let lineMaxHeight = defaultLineHeight;
-
+    const defaultFontFamily = fontParser.parse(this.defaultFont).fontFamily;
     for (let i = 0; i < element.segments.length; i++) {
       const segment = element.segments[i]!;
-      const fontSize = segment.fontSize || defaultFontSize;
-      const segLineHeight = segment.lineHeight || lineHeight || fontSize * 1.5;
-      lineMaxHeight = Math.max(lineMaxHeight, segLineHeight);
 
-      if (segment.text === '\n') {
-        currentX = left;
-        currentY += lineMaxHeight;
-        lineMaxHeight = defaultLineHeight;
-        continue;
-      }
-
-      const lines = segment.text.split('\n');
-      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-        const lineText = lines[lineIdx]!;
-
-        this.ctx!.font = buildFontString(segment);
-        const metrics = this.ctx!.measureText(lineText);
-
-        if (currentX + metrics.width > left + width && currentX > left) {
-          currentX = left;
-          currentY += lineMaxHeight;
-          lineMaxHeight = segLineHeight;
-        }
-
-        this.drawRichTextSegment(
-          lineText,
-          currentX,
-          currentY,
-          segment,
-          textAlign,
-          width,
-          left,
-          defaultFill,
-          defaultFontFamily,
-          shouldSnap
-        );
-
-        currentX += metrics.width;
-
-        if (lineIdx < lines.length - 1) {
-          currentX = left;
-          currentY += lineMaxHeight;
-          lineMaxHeight = defaultLineHeight;
-        }
-      }
+      this.drawRichTextSegment(
+        segment.text,
+        left + (segment._left ?? 0),
+        top + (segment._top ?? 0),
+        segment,
+        textAlign,
+        width,
+        left,
+        defaultFill,
+        defaultFontFamily,
+        shouldSnap
+      );
     }
   }
 
@@ -843,7 +796,7 @@ export class Renderer2D implements Renderer {
     text: string,
     x: number,
     y: number,
-    style: RichTextSegment,
+    segment: RichTextSegment,
     _textAlign: 'left' | 'center' | 'right',
     maxWidth: number,
     _containerX: number,
@@ -855,26 +808,34 @@ export class Renderer2D implements Renderer {
     this.ctx.save();
     void maxWidth;
 
-    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v; 
     const x2 = snap(x);
     const y2 = snap(y);
 
-    const fontSize = style.fontSize || 14;
-    const lineHeight = style.lineHeight || fontSize * 1.5;
-    const fontStyle = style.fontStyle || 'normal';
+    const fontSize = segment.fontSize || 14;
+    const lineHeight = segment.lineHeight || fontSize * 1.5;
+    const fontStyle = segment.fontStyle || 'normal';
     void lineHeight;
 
-    this.ctx.font = `${style.fontWeight || 'normal'} ${fontSize}px ${style.fontFamily || defaultFontFamily}`;
+    const buildFontString = (style: RichTextSegment): string => {
+      const fontStyle = style.fontStyle || 'normal';
+      const fontWeight = style.fontWeight || 'normal';
+      const fontSize = style.fontSize || 14;
+      const fontFamily = style.fontFamily || defaultFontFamily;
+      const result = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
+      return result;
+    };
+    this.ctx.font = buildFontString(segment);
 
-    if (style.backgroundColor) {
+    if (segment.backgroundColor) {
       const metrics = this.ctx.measureText(text);
       const bgHeight = snap(fontSize + 4);
       const bgY = snap(y2 - metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent - 2);
-      this.ctx.fillStyle = style.backgroundColor;
+      this.ctx.fillStyle = segment.backgroundColor;
       this.ctx.fillRect(snap(x - 1), bgY, snap(metrics.width + 2), bgHeight);
     }
 
-    this.ctx.fillStyle = style.color || defaultFill;
+    this.ctx.fillStyle = segment.color || defaultFill;
 
     if (fontStyle === 'italic') {
       this.ctx.translate(snap(0.25 * y2), 0);
@@ -884,15 +845,15 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = 'bottom';
     this.ctx.fillText(text, x2, y2);
 
-    if (style.textDecoration && style.textDecoration !== 'none') {
+    if (segment.textDecoration && segment.textDecoration !== 'none') {
       const metrics = this.ctx.measureText(text);
-      this.ctx.strokeStyle = style.textDecorationColor || style.color || defaultFill;
+      this.ctx.strokeStyle = segment.textDecorationColor || segment.color || defaultFill;
       this.ctx.lineWidth = snap(1);
 
       let decorY: number;
-      if (style.textDecoration === 'underline') {
+      if (segment.textDecoration === 'underline') {
         decorY = y2 - 2;
-      } else if (style.textDecoration === 'overline') {
+      } else if (segment.textDecoration === 'overline') {
         decorY = y2 - fontSize + 2;
       } else {
         decorY = y2 - fontSize / 2;

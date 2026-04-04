@@ -83,6 +83,8 @@ export interface RichTextSegment {
   textDecorationColor?: string;
   textDecorationStyle?: 'solid' | 'double' | 'dashed' | 'dotted';
   lineHeight?: number;
+  _left?: number;
+  _top?: number;
 }
 
 export const measureProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
@@ -1088,24 +1090,18 @@ export class RichTextElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(availableWidth: number, availableHeight: number) {
-    this.measureRichTextElement(this);
-    this._finalWidth = this.width ?? availableWidth;
-    this._finalHeight = this.height ?? availableHeight;
-  }
-
-
-  private measureRichTextElement(element: RichTextElement): void {
-    const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = element;
+  measure(availableWidth: number, availableHeight: number) { 
+    console.log('measure rich text element', this);
+    const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = this;
     if (!segments || segments.length === 0) {
-      element._measurements = { width: 0, height: 0, lineHeight: elementLineHeight || 16.8, segments: [] };
-      element._finalWidth = 0;
-      element._finalHeight = 0;
+      this._measurements = { width: 0, height: 0, lineHeight: elementLineHeight || 16.8, segments: [] };
+      this._finalWidth = this.width ?? 0;
+      this._finalHeight = this.height ?? 0;
       return;
     }
 
     const resolvedLineHeight = elementLineHeight || 16.8;
-    const maxWidth = specifiedWidth || Infinity;
+    const maxWidth = specifiedWidth || availableWidth;
     const measuredSegments: { width: number; height: number; metrics: TextMetrics }[] = [];
     let totalWidth = 0;
     let totalHeight = 0;
@@ -1142,18 +1138,24 @@ export class RichTextElement extends Element {
       totalHeight = resolvedLineHeight;
     }
 
-    element._measurements = {
+
+    this._measurements = {
       width: totalWidth,
       height: totalHeight,
       lineHeight: resolvedLineHeight,
       segments: measuredSegments
     };
-
-    const renderWidth = specifiedWidth ?? totalWidth;
-    const renderHeight = element.height ?? totalHeight;
-
-    element._finalWidth = renderWidth;
-    element._finalHeight = renderHeight;
+ 
+    this._finalWidth = this.width ?? totalWidth;
+    this._finalHeight = this.height ?? totalHeight; 
+    this._relativeAABB = {
+      x: 0,
+      y: 0,
+      width: this._finalWidth,
+      height: this._finalHeight,
+      right: this._finalWidth,
+      bottom: this._finalHeight,
+    };
   }
 }
 

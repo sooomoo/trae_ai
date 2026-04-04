@@ -71,7 +71,7 @@ function createBasicDemo() {
   console.log('Parsed segments:', segments);
 
   const richText = new RichTextElement({
-    left: 1100,
+    left: 100,
     top: 50,
     width: 400,
     segments: segments,
