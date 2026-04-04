@@ -266,7 +266,7 @@ export class ElementTree {
       renderable.push(element);
     }
 
-    console.log('renderable', renderable)
+    // console.log('renderable', renderable)
 
     for (let i = renderable.length - 1; i >= 0; i--) {
       const element = renderable[i]!;

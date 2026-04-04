@@ -19,7 +19,7 @@ const props = defineProps<{
 
 const bodyRef = ref<HTMLDivElement | null>(null)
 const scrollviewRef = ref<HTMLDivElement | null>(null)
-const totalHeight = computed(() => props.data.length * rowHeight) 
+const totalHeight = computed(() => props.data.length * rowHeight)
 const rowHeight = 32
 const buffer = 2
 const visibleRowCount = ref(0)
@@ -58,7 +58,7 @@ const drawVisibleRows = () => {
         left: 0,
         top: 0,
         width: canvasContainer.canvas.width,
-        height: canvasContainer.canvas.height, 
+        height: canvasContainer.canvas.height,
         clip: {
             type: 'rect',
             x: orderColumnWidth.value,
@@ -76,7 +76,7 @@ const drawVisibleRows = () => {
         // 更新 rect
         if (i % 2 == 0) {
             const rect = newRowRect(0, y)
-            canvasContainer.canvas.addElement(rect, group)
+            group.addChild(rect)
         }
 
         // 更新文本（先添加，后渲染，会在底层）
@@ -93,7 +93,7 @@ const drawVisibleRows = () => {
             const cellValue = (item as any)[column.key]?.toString() || ''
             const text = newTextElem(x, y, cellValue)
             text.width = cellWidth
-            canvasContainer.canvas.addElement(text, group)
+            group.addChild(text)
 
             x += cellWidth
         }
@@ -112,7 +112,7 @@ const drawVisibleRows = () => {
 
         // 纵向线
         const line = newLineElem([[x, 0], [x, canvasContainer.canvas.height]])
-        canvasContainer.canvas.addElement(line, group)
+        group.addChild(line)
 
         x += cellWidth
     }
@@ -124,8 +124,7 @@ const drawVisibleRows = () => {
     })
     canvasContainer.canvas.addElement(orderBack)
     // 纵向线
-    const line = newLineElem([[orderColumnWidth.value, 0],
-    [orderColumnWidth.value, canvasContainer.canvas.height]])
+    const line = newLineElem([[orderColumnWidth.value, 0], [orderColumnWidth.value, canvasContainer.canvas.height]])
     canvasContainer.canvas.addElement(line)
     for (let i = firstVisibleRow; i <= lastVisibleRow; i++) {
         const y = (i * rowHeight) - scrollTop.value
@@ -211,7 +210,7 @@ onMounted(() => {
             drawVisibleRows()
         }
         canvasContainer.canvas.addEventListener('click', (evt) => {
-          console.log('click', evt)
+            console.log('click', evt)
         })
     }
     updateOrderColumnWidth()
