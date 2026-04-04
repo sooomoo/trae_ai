@@ -1090,7 +1090,7 @@ export class RichTextElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(availableWidth: number, availableHeight: number) { 
+  measure(availableWidth: number, availableHeight: number) {
     console.log('measure rich text element', this);
     const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = this;
     if (!segments || segments.length === 0) {
@@ -1103,8 +1103,10 @@ export class RichTextElement extends Element {
     const resolvedLineHeight = elementLineHeight || 16.8;
     const maxWidth = specifiedWidth || availableWidth;
     const measuredSegments: { width: number; height: number; metrics: TextMetrics }[] = [];
+    const laidOutSegments: RichTextSegment[] = [];
     let totalWidth = 0;
     let totalHeight = 0;
+    let currentY = 0;
 
     for (const segment of segments) {
       const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
@@ -1123,21 +1125,32 @@ export class RichTextElement extends Element {
         maxWidth: maxWidth
       });
 
-      if (measurement.lines.length > 0) {
+      for (let i = 0; i < measurement.lines.length; i++) {
+        const line = measurement.lines[i]!;
+        const lineSegment: RichTextSegment = {
+          ...segment,
+          text: line.text,
+          _left: 0,
+          _top: currentY
+        };
+        laidOutSegments.push(lineSegment);
+
         measuredSegments.push({
-          width: measurement.width,
-          height: measurement.height,
-          metrics: measurement.lines[0]!.metrics
+          width: line.width,
+          height: line.height,
+          metrics: line.metrics
         });
-        totalWidth = Math.max(totalWidth, measurement.width);
-        totalHeight += measurement.height;
+        totalWidth = Math.max(totalWidth, line.width);
+        currentY += line.height;
       }
+      totalHeight = currentY;
     }
+
+    this.segments = laidOutSegments;
 
     if (measuredSegments.length > 0 && totalHeight === 0) {
       totalHeight = resolvedLineHeight;
     }
-
 
     this._measurements = {
       width: totalWidth,
@@ -1145,9 +1158,9 @@ export class RichTextElement extends Element {
       lineHeight: resolvedLineHeight,
       segments: measuredSegments
     };
- 
+
     this._finalWidth = this.width ?? totalWidth;
-    this._finalHeight = this.height ?? totalHeight; 
+    this._finalHeight = this.height ?? totalHeight;
     this._relativeAABB = {
       x: 0,
       y: 0,
