@@ -1049,6 +1049,7 @@ export class RichTextElement extends Element {
   _measuredSegments: RichTextSegment[] = [];
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
+  lineGap : number;
 
   constructor(options: {
     id?: string;
@@ -1057,6 +1058,7 @@ export class RichTextElement extends Element {
     width?: number;
     segments: RichTextSegment[];
     lineHeight?: number;
+    lineGap?: number;
     textAlign?: 'left' | 'center' | 'right';
     fill?: string;
     opacity?: number;
@@ -1072,6 +1074,7 @@ export class RichTextElement extends Element {
     this.width = options.width;
     this.segments = options.segments;
     this.lineHeight = options.lineHeight;
+    this.lineGap = options.lineGap || 0;
     this.textAlign = options.textAlign;
     this.fill = options.fill;
     this.opacity = options.opacity;
@@ -1092,7 +1095,8 @@ export class RichTextElement extends Element {
     }
 
     interface MeasuredLine {
-      width: number
+      width: number;
+      height?: number;
       segments: RichTextSegment[];
     }
 
@@ -1118,27 +1122,27 @@ export class RichTextElement extends Element {
         measuredLines.push(currentLine);
         continue;
       }
-      
+
       let remainText = text;
       while (remainText.length > 0) {
+        const remainingWidth = maxWidth - currentLine.width;
         const measurement = textMeasurer.measure({
-          text,
+          text: remainText,
           fontSize: resolvedFontSize,
           fontFamily: resolvedFontFamily,
           fontWeight: resolvedFontWeight,
           lineHeight: resolvedSegmentLineHeight,
-          maxWidth: maxWidth - currentLine.width,
-          maxLines: 2,
+          maxWidth: remainingWidth > 0 ? remainingWidth : maxWidth,
         });
         if (measurement.lines.length === 0) {
-          break
+          break;
         }
         const [firstLine, ...rest] = measurement.lines;
-        remainText = '';
-        const newWidth = currentLine.width + firstLine!.width;
-        if (newWidth > maxWidth) {
-          // 宽度超过允许宽度，另起一行，重新测量
-          remainText = measurement.lines.map(line => line.text).join('');
+
+        const w = firstLine!.metrics!.actualBoundingBoxRight - (firstLine!.metrics!.actualBoundingBoxLeft || 0);
+        const mxw = Math.max(w, firstLine!.metrics!.width);
+        const newWidth = currentLine.width + mxw;
+        if (newWidth > maxWidth && currentLine.width > 0) {
           currentLine = { width: 0, segments: [] };
           measuredLines.push(currentLine);
           continue;
@@ -1149,38 +1153,42 @@ export class RichTextElement extends Element {
           text: firstLine!.text,
           _metrics: firstLine!.metrics
         });
-        if (measurement.lines.length > 1) {
-          // 有剩余文本，继续测量下一行
+        if (rest.length > 0) {
           remainText = rest.map(line => line.text).join('');
           currentLine = { width: 0, segments: [] };
           measuredLines.push(currentLine);
+        } else {
+          remainText = '';
         }
       }
     }
 
     const finalSegments: RichTextSegment[] = [];
-    let  y = 0;
-    let measuredWidth = 0; 
+    let y = 0;
+    let measuredWidth = 0 ;
     for (const line of measuredLines) {
-      let lineHeight =0 
+      let lineHeight = 0
       for (const segment of line.segments) {
         const segHeight = segment._metrics!.fontBoundingBoxDescent - segment._metrics!.fontBoundingBoxAscent;
-        lineHeight = Math.max(lineHeight, segHeight); 
+        lineHeight = Math.max(lineHeight, segHeight);
       }
       line.height = lineHeight;
       let x = 0
-      y += lineHeight;
+      y += lineHeight; 
       for (const segment of line.segments) {
         segment._left = x;
         segment._top = y;
-        x += segment._metrics!.width;
+        const w = segment._metrics!.actualBoundingBoxRight - (segment._metrics!.actualBoundingBoxLeft || 0);
+        x += Math.max(w, segment._metrics!.width);
         finalSegments.push(segment);
       }
+      y += this.lineGap;
       measuredWidth = Math.max(measuredWidth, x);
     }
- 
+    y -= this.lineGap;
+
     this._measuredSegments = finalSegments;
- 
+
     this._finalWidth = this.width ?? measuredWidth;
     this._finalHeight = this.height ?? y;
     this._relativeAABB = {

@@ -180,21 +180,21 @@ export class Renderer2D implements Renderer {
       }
     }
 
-    // 绘制AABB
-    this.ctx.save();
-    this.ctx.resetTransform();
-    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.ctx.strokeStyle = 'red';
-    this.ctx.lineWidth = 1;
-    this.ctx.setLineDash([4, 4]);
-    for (const renderable of elements) {
-      for (const element of renderable.elements) {
-        if (element._aabb) {
-          this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
-        }
-      }
-    }
-    this.ctx.restore();
+    // // 绘制AABB
+    // this.ctx.save();
+    // this.ctx.resetTransform();
+    // this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // this.ctx.strokeStyle = 'red';
+    // this.ctx.lineWidth = 1;
+    // this.ctx.setLineDash([4, 4]);
+    // for (const renderable of elements) {
+    //   for (const element of renderable.elements) {
+    //     if (element._aabb) {
+    //       this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
+    //     }
+    //   }
+    // }
+    // this.ctx.restore();
   }
 
   /**
