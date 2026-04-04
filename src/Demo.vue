@@ -73,9 +73,8 @@ function createBasicDemo() {
   const richText = new RichTextElement({
     left: 100,
     top: 50,
-    width: 400,
-    segments: segments,
-    lineHeight: 24,
+    // width: 400,
+    segments: segments, 
     fill: '#000'
   });
   canvas.addElement(richText);
