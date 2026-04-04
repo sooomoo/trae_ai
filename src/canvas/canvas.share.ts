@@ -1110,6 +1110,15 @@ export class RichTextElement extends Element {
     let currentY = 0;
     let currentLineHeight = resolvedLineHeight;
 
+    interface LineInfo {
+      startIndex: number;
+      endIndex: number;
+      height: number;
+      y: number;
+    }
+    const lines: LineInfo[] = [];
+    let lineStartIndex = 0;
+
     for (const segment of segments) {
       const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
       const parsedFont = fontParser.parse(font);
@@ -1124,6 +1133,15 @@ export class RichTextElement extends Element {
         const subText = subTexts[j]!;
 
         if (!subText) {
+          if (lineStartIndex < laidOutSegments.length) {
+            lines.push({
+              startIndex: lineStartIndex,
+              endIndex: laidOutSegments.length - 1,
+              height: currentLineHeight,
+              y: currentY
+            });
+            lineStartIndex = laidOutSegments.length;
+          }
           currentY += resolvedSegmentLineHeight;
           currentX = 0;
           currentLineHeight = Math.max(currentLineHeight, resolvedSegmentLineHeight);
@@ -1143,6 +1161,13 @@ export class RichTextElement extends Element {
           const line = measurement.lines[k]!;
 
           if (currentX + line.width > maxWidth && currentX > 0) {
+            lines.push({
+              startIndex: lineStartIndex,
+              endIndex: laidOutSegments.length - 1,
+              height: currentLineHeight,
+              y: currentY
+            });
+            lineStartIndex = laidOutSegments.length;
             currentY += currentLineHeight;
             currentX = 0;
             currentLineHeight = resolvedSegmentLineHeight;
@@ -1152,7 +1177,7 @@ export class RichTextElement extends Element {
             ...segment,
             text: line.text,
             _left: currentX,
-            _top: currentY + currentLineHeight
+            _top: 0
           };
           laidOutSegments.push(lineSegment);
 
@@ -1169,7 +1194,22 @@ export class RichTextElement extends Element {
       }
     }
 
+    if (lineStartIndex <= laidOutSegments.length - 1) {
+      lines.push({
+        startIndex: lineStartIndex,
+        endIndex: laidOutSegments.length - 1,
+        height: currentLineHeight,
+        y: currentY
+      });
+    }
+
     totalHeight = currentY + currentLineHeight;
+
+    for (const line of lines) {
+      for (let i = line.startIndex; i <= line.endIndex; i++) {
+        laidOutSegments[i]!._top = line.y + line.height;
+      }
+    }
 
     this.segments = laidOutSegments;
 
