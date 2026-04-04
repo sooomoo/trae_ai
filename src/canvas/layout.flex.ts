@@ -61,7 +61,10 @@ export class FlexGroupElement extends GroupElement {
     }
 
     measure(aw: number, ah: number): void {
-        if (!this.children || this.children.length === 0) return;
+        if (!this.children || this.children.length === 0) {
+            super.measure(aw, ah);
+            return
+        }
 
         const flexDirection = this.flexDirection || 'row';
         const justifyContent = this.justifyContent || 'flex-start';

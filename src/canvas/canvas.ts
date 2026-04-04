@@ -142,7 +142,8 @@ export class Canvas implements CanvasRef {
   private findElementAtPoint(x: number, y: number): AnyElement | null {
     const arr = [this._popoverTree.reanderable, this._contentTree.reanderable, this._backtree.reanderable];
     for (const tree of arr) {
-      for (const element of tree.elements) {
+      for(let i = tree.elements.length - 1; i >= 0; i--) {
+        const element = tree.elements[i]!;
         if (this.isPointInElement(x, y, element as AnyElement)) {
           return element as AnyElement;
         }

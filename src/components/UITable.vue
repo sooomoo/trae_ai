@@ -54,18 +54,19 @@ const drawVisibleRows = () => {
     const firstVisibleRow = Math.max(0, visibleStartRow - buffer)
     const lastVisibleRow = Math.min(props.data.length - 1, visibleEndRow)
 
+    const rowWidth = canvasContainer.canvas.width - orderColumnWidth.value
     const group = new GroupElement({
-        left: 0,
+        left: orderColumnWidth.value,
         top: 0,
-        width: canvasContainer.canvas.width,
+        width: rowWidth,
         height: canvasContainer.canvas.height,
-        clip: {
-            type: 'rect',
-            x: orderColumnWidth.value,
-            y: 0,
-            width: canvasContainer.canvas.width - orderColumnWidth.value,
-            height: canvasContainer.canvas.height
-        }
+        // clip: {
+        //     type: 'rect',
+        //     x: orderColumnWidth.value,
+        //     y: 0,
+        //     width: canvasContainer.canvas.width - orderColumnWidth.value,
+        //     height: canvasContainer.canvas.height
+        // }
     })
     canvasContainer.canvas.addElement(group)
 
@@ -76,16 +77,17 @@ const drawVisibleRows = () => {
         // 更新 rect
         if (i % 2 == 0) {
             const rect = newRowRect(0, y)
+            rect.width = rowWidth
             group.addChild(rect)
         }
 
         // 更新文本（先添加，后渲染，会在底层）
-        let x = -scrollLeft.value + orderColumnWidth.value
+        let x = -scrollLeft.value
         for (let j = 0; j < props.columns.length; j++) {
             const column = props.columns[j]!;
             const cellWidth = column.width || 150
             const cellRight = x + cellWidth
-            if (cellRight < -10 || x > canvasContainer.canvas.width + 10) {
+            if (cellRight < -10 || x > rowWidth + 10) {
                 x += cellWidth
                 continue
             }
@@ -99,21 +101,19 @@ const drawVisibleRows = () => {
         }
 
     }
-    let x = -scrollLeft.value + orderColumnWidth.value
-    for (let j = 0; j < props.columns.length; j++) {
-
+    let x = -scrollLeft.value
+    for (let j = 0; j < props.columns.length; j++) { 
         const column = props.columns[j]!;
         const cellWidth = column.width || 150
         const cellRight = x + cellWidth
-        if (j == 0 || cellRight < -10 || x > canvasContainer.canvas.width + 10) {
+        if (j == 0 || cellRight < -10 || x > rowWidth + 10) {
             x += cellWidth
             continue
         }
 
         // 纵向线
         const line = newLineElem([[x, 0], [x, canvasContainer.canvas.height]])
-        group.addChild(line)
-
+        group.addChild(line) 
         x += cellWidth
     }
 
@@ -131,7 +131,7 @@ const drawVisibleRows = () => {
 
         // 横向线
         if (i > firstVisibleRow) {
-            const line = newLineElem([[0, y], [canvasContainer.canvas.width, y]])
+            const line = newLineElem([[0, y], [rowWidth, y]])
             canvasContainer.canvas.addElement(line)
         }
 

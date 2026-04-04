@@ -51,6 +51,36 @@ onUnmounted(() => {
 function createBasicDemo() {
   if (!canvas || demosCreated.value.has('basic')) return;
 
+  // RichText Demo
+  const richTextTitle = new TextElement({
+    left: 1100,
+    top: 0,
+    text: 'RichText Demo',
+    fill: '#000',
+    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(richTextTitle);
+
+  const richTextHtml = `这是普通文本<b>这是加粗文本</b>，<i>这是斜体</i>，<u>这是下划线</u>，
+<s>这是删除线</s>，
+<span style="color: red">这是红色</span>，<span style="background: pink">这是黄色背景</span>，
+<span style="font-size: 20px">大字体</span>，<span style="font-weight: bold">粗体</span>，
+<span style="font-style: italic">斜体</span>`;
+
+  const segments = parseRichText(richTextHtml);
+  console.log('Parsed segments:', segments);
+
+  const richText = new RichTextElement({
+    left: 1100,
+    top: 50,
+    width: 400,
+    segments: segments,
+    lineHeight: 24,
+    fill: '#000'
+  });
+  canvas.addElement(richText);
+
+  return
   // Create a colored rectangle with rounded corners
   const animatedRect = new RectElement({
     id: 'animatedRect',
@@ -597,34 +627,6 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleText);
 
-  // RichText Demo
-  const richTextTitle = new TextElement({
-    left: 1100,
-    top: 0,
-    text: 'RichText Demo',
-    fill: '#000',
-    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-  canvas.addElement(richTextTitle);
-
-  const richTextHtml = `这是普通文本<b>这是加粗文本</b>，<i>这是斜体</i>，<u>这是下划线</u>，
-<s>这是删除线</s>，
-<span style="color: red">这是红色</span>，<span style="background: pink">这是黄色背景</span>，
-<span style="font-size: 20px">大字体</span>，<span style="font-weight: bold">粗体</span>，
-<span style="font-style: italic">斜体</span>`;
-
-  const segments = parseRichText(richTextHtml);
-  console.log('Parsed segments:', segments);
-
-  const richText = new RichTextElement({
-    left: 1100,
-    top: 50,
-    width: 400,
-    segments: segments,
-    lineHeight: 24,
-    fill: '#000'
-  });
-  canvas.addElement(richText);
 
   demosCreated.value.add('basic');
 }
@@ -882,26 +884,26 @@ function createEventDemo() {
   });
   eventRect.addChild(eventText);
 
-  // canvas.addEventListener('click', (event) => {
-  //   console.log(event);
+  canvas.addEventListener('click', (event) => {
+    console.log(event);
 
-  //   if (event.element.id === 'eventRect') {
-  //     eventRect.update({ fill: '#e74c3c' });
-  //     eventText.update({ text: 'Clicked!' });
-  //   }
-  // });
+    if (event.element.id === 'eventRect') {
+      eventRect.update({ fill: '#e74c3c' });
+      eventText.update({ text: 'Clicked!' });
+    }
+  });
 
-  // canvas.addEventListener('mouseenter', (event) => {
-  //   if (event.element.id === 'eventRect') {
-  //     eventRect.update({ fill: '#2ecc71' });
-  //   }
-  // });
+  canvas.addEventListener('mouseenter', (event) => {
+    if (event.element.id === 'eventRect') {
+      eventRect.update({ fill: '#2ecc71' });
+    }
+  });
 
-  // canvas.addEventListener('mouseleave', (event) => {
-  //   if (event.element.id === 'eventRect') {
-  //     eventRect.update({ fill: '#3498db' }); 
-  //   }
-  // });
+  canvas.addEventListener('mouseleave', (event) => {
+    if (event.element.id === 'eventRect') {
+      eventRect.update({ fill: '#3498db' }); 
+    }
+  });
 
   demosCreated.value.add('event');
 }

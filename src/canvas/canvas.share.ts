@@ -308,7 +308,6 @@ export class ElementTree {
     this.reanderable.elements = viewportElements;
   }
 
-
   calcAABB(element: AnyElement, renderX: number, renderY: number) {
     const width = element._finalWidth ?? 0;
     const height = element._finalHeight ?? 0;
@@ -642,7 +641,7 @@ export class Element {
   }
 }
 
-export class ShapeElement extends Element {
+export abstract class ShapeElement extends Element {
   _path2D?: Path2D;
 }
 
@@ -702,137 +701,6 @@ export class RectElement extends ShapeElement {
     } else {
       this._path2D.rect(0, 0, this._finalWidth, this._finalHeight);
     }
-  }
-}
-
-export class TextElement extends Element {
-  text: string;
-  font?: string;
-  fontSize?: number;
-  fontFamily?: string;
-  fontWeight?: number | string;
-  fontStyle?: 'normal' | 'italic' = 'normal';
-  textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
-  textDecorationColor?: string;
-  textDecorationWidth?: number;
-  textAlign?: 'left' | 'center' | 'right' = 'left';
-  textBaseline?: 'top' | 'middle' | 'bottom' | 'alphabetic' | 'ideographic' | 'hanging' = 'top';
-  verticalAlign?: 'top' | 'middle' | 'bottom' = 'top';
-  lineHeight?: number;
-  maxLines?: number;
-  _measurements?: TextMeasureResult;
-
-  constructor(options: {
-    id?: string;
-    left?: number;
-    top?: number;
-    width?: number;
-    height?: number;
-    text: string;
-    font?: string;
-    fontSize?: number;
-    fontFamily?: string;
-    fontWeight?: number | string;
-    fontStyle?: 'normal' | 'italic';
-    textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
-    textDecorationColor?: string;
-    textDecorationWidth?: number;
-    fill?: string;
-    stroke?: string;
-    strokeWidth?: number;
-    opacity?: number;
-    textAlign?: 'left' | 'center' | 'right';
-    verticalAlign?: 'top' | 'middle' | 'bottom';
-    lineHeight?: number;
-    maxLines?: number;
-    translate?: { x: number; y: number };
-    scale?: { x: number; y: number };
-    clip?: Clip;
-  }) {
-    super(ElementType.TEXT, options.id);
-    this.left = options.left ?? 0;
-    this.top = options.top ?? 0;
-    this.text = options.text;
-    this.font = options.font;
-    this.fontSize = options.fontSize;
-    this.fontFamily = options.fontFamily;
-    this.fontWeight = options.fontWeight;
-    this.fontStyle = options.fontStyle ?? 'normal';
-    this.textDecoration = options.textDecoration;
-    this.textDecorationColor = options.textDecorationColor;
-    this.textDecorationWidth = options.textDecorationWidth;
-    this.fill = options.fill;
-    this.stroke = options.stroke;
-    this.strokeWidth = options.strokeWidth;
-    this.opacity = options.opacity;
-    this.textAlign = options.textAlign ?? 'left';
-    this.verticalAlign = options.verticalAlign ?? 'top';
-    this.lineHeight = options.lineHeight;
-    this.maxLines = options.maxLines;
-    this.width = options.width;
-    this.height = options.height;
-    this.translate = options.translate;
-    this.scale = options.scale;
-    this.clip = options.clip;
-  }
-
-  measure(availableWidth: number, availableHeight: number) {
-    const {
-      text = '',
-      font,
-      fontSize,
-      fontFamily,
-      fontWeight,
-      lineHeight,
-      maxLines,
-    } = this;
-
-    const specifiedWidth = this.width ?? availableWidth
-    const specifiedHeight = this.height ?? availableHeight
-
-    const parsedFont = fontParser.parse(font);
-    const resolvedFontSize = fontSize ?? parsedFont.fontSize;
-    const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
-    const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
-    const resolvedLineHeight = lineHeight ?? parsedFont.lineHeight;
-
-    this._measurements = textMeasurer.measure({
-      text,
-      fontSize: resolvedFontSize,
-      fontFamily: resolvedFontFamily,
-      fontWeight: resolvedFontWeight,
-      lineHeight: resolvedLineHeight,
-      maxWidth: specifiedWidth || Infinity,
-      maxLines
-    });
-
-    let renderWidth: number;
-    let renderHeight: number;
-
-    if (this.width !== undefined) {
-      renderWidth = this.width;
-    } else {
-      renderWidth = this._measurements.width;
-    }
-
-    if (this.height !== undefined) {
-      renderHeight = this.height;
-    } else if (maxLines !== undefined && lineHeight !== undefined) {
-      renderHeight = Math.min(this._measurements.height, maxLines * lineHeight);
-    } else {
-      renderHeight = this._measurements.height;
-    }
-
-    this._finalWidth = renderWidth;
-    this._finalHeight = renderHeight;
-    this._relativeAABB = {
-      x: 0,
-      y: 0,
-      width: renderWidth,
-      height: renderHeight,
-      right: renderWidth,
-      bottom: renderHeight,
-    };
   }
 }
 
@@ -1039,6 +907,137 @@ export class ImageElement extends Element {
       right: this._finalWidth,
       bottom: this._finalHeight,
     }
+  }
+}
+
+export class TextElement extends Element {
+  text: string;
+  font?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic' = 'normal';
+  textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
+  textDecorationColor?: string;
+  textDecorationWidth?: number;
+  textAlign?: 'left' | 'center' | 'right' = 'left';
+  textBaseline?: 'top' | 'middle' | 'bottom' | 'alphabetic' | 'ideographic' | 'hanging' = 'top';
+  verticalAlign?: 'top' | 'middle' | 'bottom' = 'top';
+  lineHeight?: number;
+  maxLines?: number;
+  _measurements?: TextMeasureResult;
+
+  constructor(options: {
+    id?: string;
+    left?: number;
+    top?: number;
+    width?: number;
+    height?: number;
+    text: string;
+    font?: string;
+    fontSize?: number;
+    fontFamily?: string;
+    fontWeight?: number | string;
+    fontStyle?: 'normal' | 'italic';
+    textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
+    textDecorationColor?: string;
+    textDecorationWidth?: number;
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    opacity?: number;
+    textAlign?: 'left' | 'center' | 'right';
+    verticalAlign?: 'top' | 'middle' | 'bottom';
+    lineHeight?: number;
+    maxLines?: number;
+    translate?: { x: number; y: number };
+    scale?: { x: number; y: number };
+    clip?: Clip;
+  }) {
+    super(ElementType.TEXT, options.id);
+    this.left = options.left ?? 0;
+    this.top = options.top ?? 0;
+    this.text = options.text;
+    this.font = options.font;
+    this.fontSize = options.fontSize;
+    this.fontFamily = options.fontFamily;
+    this.fontWeight = options.fontWeight;
+    this.fontStyle = options.fontStyle ?? 'normal';
+    this.textDecoration = options.textDecoration;
+    this.textDecorationColor = options.textDecorationColor;
+    this.textDecorationWidth = options.textDecorationWidth;
+    this.fill = options.fill;
+    this.stroke = options.stroke;
+    this.strokeWidth = options.strokeWidth;
+    this.opacity = options.opacity;
+    this.textAlign = options.textAlign ?? 'left';
+    this.verticalAlign = options.verticalAlign ?? 'top';
+    this.lineHeight = options.lineHeight;
+    this.maxLines = options.maxLines;
+    this.width = options.width;
+    this.height = options.height;
+    this.translate = options.translate;
+    this.scale = options.scale;
+    this.clip = options.clip;
+  }
+
+  measure(availableWidth: number, availableHeight: number) {
+    const {
+      text = '',
+      font,
+      fontSize,
+      fontFamily,
+      fontWeight,
+      lineHeight,
+      maxLines,
+    } = this;
+
+    const specifiedWidth = this.width ?? availableWidth
+    const specifiedHeight = this.height ?? availableHeight
+
+    const parsedFont = fontParser.parse(font);
+    const resolvedFontSize = fontSize ?? parsedFont.fontSize;
+    const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
+    const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
+    const resolvedLineHeight = lineHeight ?? parsedFont.lineHeight;
+
+    this._measurements = textMeasurer.measure({
+      text,
+      fontSize: resolvedFontSize,
+      fontFamily: resolvedFontFamily,
+      fontWeight: resolvedFontWeight,
+      lineHeight: resolvedLineHeight,
+      maxWidth: specifiedWidth || Infinity,
+      maxLines
+    });
+
+    let renderWidth: number;
+    let renderHeight: number;
+
+    if (this.width !== undefined) {
+      renderWidth = this.width;
+    } else {
+      renderWidth = this._measurements.width;
+    }
+
+    if (this.height !== undefined) {
+      renderHeight = this.height;
+    } else if (maxLines !== undefined && lineHeight !== undefined) {
+      renderHeight = Math.min(this._measurements.height, maxLines * lineHeight);
+    } else {
+      renderHeight = this._measurements.height;
+    }
+
+    this._finalWidth = renderWidth;
+    this._finalHeight = renderHeight;
+    this._relativeAABB = {
+      x: 0,
+      y: 0,
+      width: renderWidth,
+      height: renderHeight,
+      right: renderWidth,
+      bottom: renderHeight,
+    };
   }
 }
 
