@@ -267,12 +267,12 @@ export class Renderer2D implements Renderer {
           const mx = snap(left);
           const my = snap(top);
           p.addPath(path2D, { e: mx, f: my });
-          this.ctx.clip(p);
+          this.ctx.clip(p, clip.fillRule);
         }
         return;
     }
 
-    this.ctx.clip();
+    this.ctx.clip(clip.fillRule);
   }
 
   /**

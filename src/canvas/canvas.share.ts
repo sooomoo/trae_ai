@@ -45,6 +45,7 @@ export interface ClipRect {
   width: number;
   height: number;
   elementId?: string;
+  fillRule?: CanvasFillRule;
 }
 
 export interface ClipRoundedRect {
@@ -55,12 +56,14 @@ export interface ClipRoundedRect {
   height: number;
   borderRadius: number | number[];
   elementId?: string;
+  fillRule?: CanvasFillRule;
 }
 
 export interface ClipPath {
   type: 'path';
   data: string;
   elementId?: string;
+  fillRule?: CanvasFillRule;
 }
 
 export type Clip = ClipRect | ClipRoundedRect | ClipPath;

@@ -604,7 +604,8 @@ function createBasicDemo() {
     fill: '#2ecc71',
     clip: {
       type: 'path',
-      data: 'M 60 10 L 110 50 L 90 110 L 30 110 L 10 50 Z'
+      data: 'M 60 10 L 110 50 L 90 110 L 30 110 L 10 50 Z',
+      fillRule: 'evenodd'
     }
   });
   canvas.addElement(clipPathContent);
