@@ -657,23 +657,24 @@ function createBasicDemo() {
   const fillRuleTitle = new TextElement({
     left: 560,
     top: 650,
-    text: 'fillRule 对比',
-    fill: '#7f8c8d',
+    text: 'fillRule 对比 (注: clip()不支持fillRule)',
+    fill: '#e74c3c',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(fillRuleTitle);
 
-  // Nonzero fillRule (default) - 五角星
-  // const nonzeroBg = new RectElement({
-  //   left: 560,
-  //   top: 670,
-  //   width: 100,
-  //   height: 100,
-  //   fill: '#0f0',
-  //   stroke: '#bdc3c7',
-  //   strokeWidth: 1
-  // });
-  // canvas.addElement(nonzeroBg); 
+  // Nonzero fillRule - 同心圆环
+  const nonzeroBg = new RectElement({
+    left: 560,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#f00',
+    stroke: '#bdc3c7',
+    strokeWidth: 1
+  });
+  canvas.addElement(nonzeroBg);
+
   const nonzeroContent = new RectElement({
     left: 560,
     top: 670,
@@ -682,7 +683,7 @@ function createBasicDemo() {
     fill: '#3498db',
     clip: {
       type: 'path',
-      data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
+      data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
       fillRule: 'nonzero'
     }
   });
@@ -697,27 +698,17 @@ function createBasicDemo() {
   });
   canvas.addElement(nonzeroText);
 
-  // Evenodd fillRule - 五角星
-  // const evenoddBg = new RectElement({
-  //   left: 680,
-  //   top: 670,
-  //   width: 100,
-  //   height: 100,
-  //   fill: '#ecf0f1',
-  //   stroke: '#bdc3c7',
-  //   strokeWidth: 1
-  // });
-  // canvas.addElement(evenoddBg);
+  // Evenodd fillRule - 同心圆环 
 
   const evenoddContent = new RectElement({
     left: 680,
     top: 670,
     width: 100,
     height: 100,
-    fill: '#68f',
+    fill: '#3498db',
     clip: {
       type: 'path',
-      data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
+      data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
       fillRule: 'evenodd'
     }
   });
