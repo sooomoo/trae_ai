@@ -85,6 +85,7 @@ export interface RichTextSegment {
   lineHeight?: number;
   _left?: number;
   _top?: number;
+  _metrics?: TextMetrics;
 }
 
 export const measureProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
@@ -249,8 +250,8 @@ export class ElementTree {
   private updateMeasure(): void {
     const renderable: AnyElement[] = [];
     const queue: AnyElement[] = [];
-    const roots = this.rootElements.map(id => this.elements.get(id)).filter(el => el !== undefined); 
-    for (let i =roots.length - 1; i >= 0; i--) {
+    const roots = this.rootElements.map(id => this.elements.get(id)).filter(el => el !== undefined);
+    for (let i = roots.length - 1; i >= 0; i--) {
       const root = roots[i]!;
       root._parent = undefined;
       queue.push(root);
@@ -1045,18 +1046,9 @@ export class TextElement extends Element {
 
 export class RichTextElement extends Element {
   segments: RichTextSegment[];
+  _measuredSegments: RichTextSegment[] = [];
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
-  _measurements?: {
-    width: number;
-    height: number;
-    lineHeight: number;
-    segments: {
-      width: number;
-      height: number;
-      metrics: TextMetrics;
-    }[];
-  };
 
   constructor(options: {
     id?: string;
@@ -1094,30 +1086,24 @@ export class RichTextElement extends Element {
     console.log('measure rich text element', this);
     const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = this;
     if (!segments || segments.length === 0) {
-      this._measurements = { width: 0, height: 0, lineHeight: elementLineHeight || 16.8, segments: [] };
       this._finalWidth = this.width ?? 0;
       this._finalHeight = this.height ?? 0;
       return;
     }
 
+    interface MeasuredLine {
+      width: number
+      segments: RichTextSegment[];
+    }
+
     const resolvedLineHeight = elementLineHeight || 16.8;
     const maxWidth = specifiedWidth || availableWidth;
-    const measuredSegments: { width: number; height: number; metrics: TextMetrics }[] = [];
-    const laidOutSegments: RichTextSegment[] = [];
-    let totalWidth = 0;
-    let totalHeight = 0;
-    let currentX = 0;
-    let currentY = 0;
+
+    const measuredLines: MeasuredLine[] = [];
     let currentLineHeight = resolvedLineHeight;
 
-    interface LineInfo {
-      startIndex: number;
-      endIndex: number;
-      height: number;
-      y: number;
-    }
-    const lines: LineInfo[] = [];
-    let lineStartIndex = 0;
+    let currentLine: MeasuredLine = { width: 0, segments: [] };
+    measuredLines.push(currentLine);
 
     for (const segment of segments) {
       const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
@@ -1127,178 +1113,76 @@ export class RichTextElement extends Element {
       const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
       const resolvedSegmentLineHeight = lineHeight ?? fontSize ?? resolvedLineHeight;
 
-      const subTexts = text.split('\n');
-
-      for (let j = 0; j < subTexts.length; j++) {
-        const subText = subTexts[j]!;
-
-        if (!subText) {
-          if (lineStartIndex < laidOutSegments.length) {
-            lines.push({
-              startIndex: lineStartIndex,
-              endIndex: laidOutSegments.length - 1,
-              height: currentLineHeight,
-              y: currentY
-            });
-            lineStartIndex = laidOutSegments.length;
-          }
-          currentY += resolvedSegmentLineHeight;
-          currentX = 0;
-          currentLineHeight = Math.max(currentLineHeight, resolvedSegmentLineHeight);
-          continue;
-        }
-
+      if (text === '\n') {
+        currentLine = { width: 0, segments: [] };
+        measuredLines.push(currentLine);
+        continue;
+      }
+      
+      let remainText = text;
+      while (remainText.length > 0) {
         const measurement = textMeasurer.measure({
-          text: subText,
+          text,
           fontSize: resolvedFontSize,
           fontFamily: resolvedFontFamily,
           fontWeight: resolvedFontWeight,
           lineHeight: resolvedSegmentLineHeight,
-          maxWidth: maxWidth
+          maxWidth: maxWidth - currentLine.width,
+          maxLines: 2,
         });
-
-        for (let k = 0; k < measurement.lines.length; k++) {
-          const line = measurement.lines[k]!;
-          const remainingWidth = maxWidth - currentX;
-
-          if (currentX > 0 && line.width > remainingWidth) {
-            const { fitting, remaining } = textMeasurer.measureWithAvailableWidth({
-              text: line.text,
-              fontSize: resolvedFontSize,
-              fontFamily: resolvedFontFamily,
-              fontWeight: resolvedFontWeight,
-              lineHeight: resolvedSegmentLineHeight,
-              availableWidth: remainingWidth,
-              maxWidth: maxWidth
-            });
-
-            if (fitting.lines.length > 0 && fitting.width > 0) {
-              const fitLine = fitting.lines[0]!;
-              const fitSegment: RichTextSegment = {
-                ...segment,
-                text: fitLine.text,
-                _left: currentX,
-                _top: 0
-              };
-              laidOutSegments.push(fitSegment);
-              measuredSegments.push({
-                width: fitLine.width,
-                height: fitLine.height,
-                metrics: fitLine.metrics
-              });
-              totalWidth = Math.max(totalWidth, currentX + fitLine.width);
-              currentX += fitLine.width;
-              currentLineHeight = Math.max(currentLineHeight, fitLine.height);
-            }
-
-            lines.push({
-              startIndex: lineStartIndex,
-              endIndex: laidOutSegments.length - 1,
-              height: currentLineHeight,
-              y: currentY
-            });
-            lineStartIndex = laidOutSegments.length;
-            currentY += currentLineHeight;
-            currentX = 0;
-            currentLineHeight = resolvedSegmentLineHeight;
-
-            for (let m = 0; m < remaining.lines.length; m++) {
-              const remainLine = remaining.lines[m]!;
-              if (currentX + remainLine.width > maxWidth && currentX > 0) {
-                lines.push({
-                  startIndex: lineStartIndex,
-                  endIndex: laidOutSegments.length - 1,
-                  height: currentLineHeight,
-                  y: currentY
-                });
-                lineStartIndex = laidOutSegments.length;
-                currentY += currentLineHeight;
-                currentX = 0;
-                currentLineHeight = resolvedSegmentLineHeight;
-              }
-
-              const remainSegment: RichTextSegment = {
-                ...segment,
-                text: remainLine.text,
-                _left: currentX,
-                _top: 0
-              };
-              laidOutSegments.push(remainSegment);
-              measuredSegments.push({
-                width: remainLine.width,
-                height: remainLine.height,
-                metrics: remainLine.metrics
-              });
-              totalWidth = Math.max(totalWidth, currentX + remainLine.width);
-              currentX += remainLine.width;
-              currentLineHeight = Math.max(currentLineHeight, remainLine.height);
-            }
-          } else {
-            if (currentX + line.width > maxWidth && currentX > 0) {
-              lines.push({
-                startIndex: lineStartIndex,
-                endIndex: laidOutSegments.length - 1,
-                height: currentLineHeight,
-                y: currentY
-              });
-              lineStartIndex = laidOutSegments.length;
-              currentY += currentLineHeight;
-              currentX = 0;
-              currentLineHeight = resolvedSegmentLineHeight;
-            }
-
-            const lineSegment: RichTextSegment = {
-              ...segment,
-              text: line.text,
-              _left: currentX,
-              _top: 0
-            };
-            laidOutSegments.push(lineSegment);
-            measuredSegments.push({
-              width: line.width,
-              height: line.height,
-              metrics: line.metrics
-            });
-            totalWidth = Math.max(totalWidth, currentX + line.width);
-            currentX += line.width;
-            currentLineHeight = Math.max(currentLineHeight, line.height);
-          }
+        if (measurement.lines.length === 0) {
+          break
+        }
+        const [firstLine, ...rest] = measurement.lines;
+        remainText = '';
+        const newWidth = currentLine.width + firstLine!.width;
+        if (newWidth > maxWidth) {
+          // 宽度超过允许宽度，另起一行，重新测量
+          remainText = measurement.lines.map(line => line.text).join('');
+          currentLine = { width: 0, segments: [] };
+          measuredLines.push(currentLine);
+          continue;
+        }
+        currentLine.width = newWidth;
+        currentLine.segments.push({
+          ...segment,
+          text: firstLine!.text,
+          _metrics: firstLine!.metrics
+        });
+        if (measurement.lines.length > 1) {
+          // 有剩余文本，继续测量下一行
+          remainText = rest.map(line => line.text).join('');
+          currentLine = { width: 0, segments: [] };
+          measuredLines.push(currentLine);
         }
       }
     }
 
-    if (lineStartIndex <= laidOutSegments.length - 1) {
-      lines.push({
-        startIndex: lineStartIndex,
-        endIndex: laidOutSegments.length - 1,
-        height: currentLineHeight,
-        y: currentY
-      });
-    }
-
-    totalHeight = currentY + currentLineHeight;
-
-    for (const line of lines) {
-      for (let i = line.startIndex; i <= line.endIndex; i++) {
-        laidOutSegments[i]!._top = line.y + line.height;
+    const finalSegments: RichTextSegment[] = [];
+    let  y = 0;
+    let measuredWidth = 0; 
+    for (const line of measuredLines) {
+      let lineHeight =0 
+      for (const segment of line.segments) {
+        const segHeight = segment._metrics!.fontBoundingBoxDescent - segment._metrics!.fontBoundingBoxAscent;
+        lineHeight = Math.max(lineHeight, segHeight); 
       }
+      line.height = lineHeight;
+      let x = 0
+      y += lineHeight;
+      for (const segment of line.segments) {
+        segment._left = x;
+        segment._top = y;
+        x += segment._metrics!.width;
+        finalSegments.push(segment);
+      }
+      measuredWidth = Math.max(measuredWidth, x);
     }
-
-    this.segments = laidOutSegments;
-
-    if (measuredSegments.length > 0 && totalHeight === 0) {
-      totalHeight = resolvedLineHeight;
-    }
-
-    this._measurements = {
-      width: totalWidth,
-      height: totalHeight,
-      lineHeight: resolvedLineHeight,
-      segments: measuredSegments
-    };
-
-    this._finalWidth = this.width ?? totalWidth;
-    this._finalHeight = this.height ?? totalHeight;
+ 
+    this._measuredSegments = finalSegments;
+ 
+    this._finalWidth = this.width ?? measuredWidth;
+    this._finalHeight = this.height ?? y;
     this._relativeAABB = {
       x: 0,
       y: 0,
@@ -1307,6 +1191,7 @@ export class RichTextElement extends Element {
       right: this._finalWidth,
       bottom: this._finalHeight,
     };
+    console.log('this.segments', measuredLines, this._measuredSegments);
   }
 }
 

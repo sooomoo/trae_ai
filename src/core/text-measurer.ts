@@ -93,7 +93,7 @@ export class TextMeasurer {
       fontWeight: String(fontWeight),
       fontStyle: 'normal',
       lineHeight: resolvedLineHeight,
-      maxWidth,
+      maxWidth: maxWidth ? Math.round(maxWidth) : undefined,
       maxLines
     };
 

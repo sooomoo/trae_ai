@@ -771,8 +771,8 @@ export class Renderer2D implements Renderer {
     }
 
     const defaultFontFamily = fontParser.parse(this.defaultFont).fontFamily;
-    for (let i = 0; i < element.segments.length; i++) {
-      const segment = element.segments[i]!;
+    for (let i = 0; i < element._measuredSegments.length; i++) {
+      const segment = element._measuredSegments[i]!;
 
       this.drawRichTextSegment(
         segment.text,
