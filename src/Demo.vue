@@ -330,10 +330,14 @@ function createBasicDemo() {
     points: [[400, 30], [600, 150], [700, 80], [500, 250]],
     stroke: '#e74c3c',
     strokeWidth: 3,
+    lineDash: [5, 5],
     // lineCap: 'round',
     // lineJoin: 'round', 
+    lineDashOffset: 10,
+    miterLimit: 10
   });
   canvas.addElement(line);
+  line.animate("lineDashOffset", 0, -10, 500, 'linear', false, true );
 
   // Create path element
   const path = new PathElement({
@@ -341,9 +345,11 @@ function createBasicDemo() {
     top: 100,
     data: 'M 0 0 Q 50 -50 100 0 Q 150 50 200 0',
     stroke: '#9b59b6',
-    strokeWidth: 2
+    strokeWidth: 2,
+    lineDash: [4, 8]
   });
   canvas.addElement(path);
+  path.animate("lineDashOffset", 0, -12, 500, 'linear', false, true );
 
   // Create image element - 使用图片原始尺寸
   const image1 = new ImageElement({

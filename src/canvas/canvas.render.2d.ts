@@ -536,7 +536,7 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Apply stroke properties (lineDash, lineCap, lineJoin) from ShapeElement to context
+   * Apply stroke properties (lineDash, lineCap, lineJoin, lineDashOffset, miterLimit) from ShapeElement to context
    */
   private applyShapeStrokeProps(element: ShapeElement, shouldSnap: boolean): void {
     if (!this.ctx) return;
@@ -554,6 +554,14 @@ export class Renderer2D implements Renderer {
         ? element.lineDash.map(v => this.pixelSnap(v))
         : element.lineDash;
       this.ctx.setLineDash(dashArray);
+    }
+
+    if (element.lineDashOffset !== undefined) {
+      this.ctx.lineDashOffset = shouldSnap ? this.pixelSnap(element.lineDashOffset) : element.lineDashOffset;
+    }
+
+    if (element.miterLimit !== undefined) {
+      this.ctx.miterLimit = element.miterLimit;
     }
   }
 

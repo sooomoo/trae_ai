@@ -37,6 +37,8 @@ export class FlexGroupElement extends GroupElement {
         lineDash?: number[];
         lineCap?: 'butt' | 'round' | 'square';
         lineJoin?: 'miter' | 'round' | 'bevel';
+        lineDashOffset?: number;
+        miterLimit?: number;
     }) {
         super({
             id: options.id,
@@ -58,6 +60,8 @@ export class FlexGroupElement extends GroupElement {
             lineDash: options.lineDash,
             lineCap: options.lineCap,
             lineJoin: options.lineJoin,
+            lineDashOffset: options.lineDashOffset,
+            miterLimit: options.miterLimit,
         });
         this.flexDirection = options.flexDirection || 'row';
         this.justifyContent = options.justifyContent || 'flex-start';

@@ -541,7 +541,7 @@ export class ElementTree {
     }
   }
 
-  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
     const valueType: 'number' | 'color' = isColorValue(from) && isColorValue(to) ? 'color' : 'number';
     const animation: Animation = {
       elementId,
@@ -561,7 +561,7 @@ export class ElementTree {
     this.animations.set(animation.id, animation);
   }
 
-  animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
     if (property === 'rotate') {
       const fromValue = from as number;
       const toValue = to as number;
@@ -635,11 +635,11 @@ export class Element {
     this._tree?.updateElement(this.id, properties);
   }
 
-  animate(property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animate(property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
     this._tree?.animate(this.id, property, from, to, duration, ease, reverse, forever);
   }
 
-  animateTransform(property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animateTransform(property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
     this._tree?.animateTransform(this.id, property, from, to, duration, ease, reverse, forever);
   }
 }
@@ -649,6 +649,8 @@ export abstract class ShapeElement extends Element {
   lineDash?: number[];
   lineCap?: 'butt' | 'round' | 'square';
   lineJoin?: 'miter' | 'round' | 'bevel';
+  lineDashOffset?: number;
+  miterLimit?: number;
 }
 
 export class RectElement extends ShapeElement {
@@ -675,6 +677,8 @@ export class RectElement extends ShapeElement {
     lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
+    lineDashOffset?: number;
+    miterLimit?: number;
   }) {
     super(ElementType.RECT, options.id);
     this.left = options.left ?? 0;
@@ -694,6 +698,8 @@ export class RectElement extends ShapeElement {
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
+    this.lineDashOffset = options.lineDashOffset;
+    this.miterLimit = options.miterLimit;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -737,6 +743,8 @@ export class LineElement extends ShapeElement {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    lineDashOffset?: number;
+    miterLimit?: number;
   }) {
     super(ElementType.LINE, options.id);
     this.left = options.left ?? 0;
@@ -748,6 +756,8 @@ export class LineElement extends ShapeElement {
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
+    this.lineDashOffset = options.lineDashOffset;
+    this.miterLimit = options.miterLimit;
     this.translate = options.translate;
     this.scale = options.scale;
     this.rotate = options.rotate;
@@ -821,6 +831,8 @@ export class PathElement extends ShapeElement {
     lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
+    lineDashOffset?: number;
+    miterLimit?: number;
   }) {
     super(ElementType.PATH, options.id);
     this.left = options.left ?? 0;
@@ -838,6 +850,8 @@ export class PathElement extends ShapeElement {
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
+    this.lineDashOffset = options.lineDashOffset;
+    this.miterLimit = options.miterLimit;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -1064,7 +1078,7 @@ export class RichTextElement extends Element {
   _measuredSegments: RichTextSegment[] = [];
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
-  lineGap : number;
+  lineGap: number;
 
   constructor(options: {
     id?: string;
@@ -1180,7 +1194,7 @@ export class RichTextElement extends Element {
 
     const finalSegments: RichTextSegment[] = [];
     let y = 0;
-    let measuredWidth = 0 ;
+    let measuredWidth = 0;
     for (const line of measuredLines) {
       let lineHeight = 0
       for (const segment of line.segments) {
@@ -1189,7 +1203,7 @@ export class RichTextElement extends Element {
       }
       line.height = lineHeight;
       let x = 0
-      y += lineHeight; 
+      y += lineHeight;
       for (const segment of line.segments) {
         segment._left = x;
         segment._top = y;
@@ -1242,6 +1256,8 @@ export class GroupElement extends ShapeElement {
     lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
+    lineDashOffset?: number;
+    miterLimit?: number;
   }) {
     super(ElementType.GROUP, options.id);
     this.left = options.left ?? 0;
@@ -1261,6 +1277,8 @@ export class GroupElement extends ShapeElement {
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
+    this.lineDashOffset = options.lineDashOffset;
+    this.miterLimit = options.miterLimit;
     if (options.children) {
       this.children = options.children;
     }
