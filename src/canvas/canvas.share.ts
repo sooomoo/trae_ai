@@ -1152,7 +1152,7 @@ export class RichTextElement extends Element {
             ...segment,
             text: line.text,
             _left: currentX,
-            _top: currentY
+            _top: currentY + currentLineHeight
           };
           laidOutSegments.push(lineSegment);
 
