@@ -653,21 +653,30 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleText);
 
-  // fillRule comparison demo - 使用五角星路径展示 nonzero vs evenodd
+  // fillRule comparison demo - 使用蝴蝶结形状展示 nonzero vs evenodd
   const fillRuleTitle = new TextElement({
     left: 560,
     top: 650,
-    text: 'fillRule 对比 (五角星)',
+    text: 'fillRule 对比 (蝴蝶结)',
     fill: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(fillRuleTitle);
 
-  // Nonzero fillRule - 五角星
+  // Nonzero fillRule - 蝴蝶结（真正自交）
+  const nonzeroBg = new RectElement({
+    left: 560,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#f00'
+  });
+  canvas.addElement(nonzeroBg);
+
   const nonzeroPath = new PathElement({
     left: 560,
     top: 670,
-    data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
+    data: 'M 0 50 L 50 0 L 100 50 L 50 100 Z',
     fill: '#3498db',
     fillRule: 'nonzero'
   });
@@ -682,12 +691,21 @@ function createBasicDemo() {
   });
   canvas.addElement(nonzeroText);
 
-  // Evenodd fillRule - 五角星
+  // Evenodd fillRule - 蝴蝶结（真正自交）
+  const evenoddBg = new RectElement({
+    left: 680,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#f00'
+  });
+  canvas.addElement(evenoddBg);
+
   const evenoddPath = new PathElement({
     left: 680,
     top: 670,
-    data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
-    fill: '#e74c3c',
+    data: 'M 0 50 L 50 0 L 100 50 L 50 100 Z',
+    fill: '#0f0',
     fillRule: 'evenodd'
   });
   canvas.addElement(evenoddPath);
