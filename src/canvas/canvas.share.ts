@@ -714,8 +714,8 @@ export class LineElement extends ShapeElement {
 
   constructor(options: {
     id?: string;
-    left: number;
-    top: number;
+    left?: number;
+    top?: number;
     points: [number, number][];
     stroke?: string;
     strokeWidth?: number;
@@ -730,8 +730,8 @@ export class LineElement extends ShapeElement {
     clip?: Clip;
   }) {
     super(ElementType.LINE, options.id);
-    this.left = options.left;
-    this.top = options.top;
+    this.left = options.left ?? 0;
+    this.top = options.top ?? 0;
     this.points = options.points;
     this.stroke = options.stroke;
     this.strokeWidth = options.strokeWidth;

@@ -82,7 +82,7 @@ export class Canvas implements CanvasRef {
     this.initialized = true;
 
     this.setupEventListeners();
-    this.resize(this._width, this._height);
+    this.resize(width, height);
     this.startRenderLoop();
   }
 
@@ -142,7 +142,7 @@ export class Canvas implements CanvasRef {
   private findElementAtPoint(x: number, y: number): AnyElement | null {
     const arr = [this._popoverTree.reanderable, this._contentTree.reanderable, this._backtree.reanderable];
     for (const tree of arr) {
-      for(let i = tree.elements.length - 1; i >= 0; i--) {
+      for (let i = tree.elements.length - 1; i >= 0; i--) {
         const element = tree.elements[i]!;
         if (this.isPointInElement(x, y, element as AnyElement)) {
           return element as AnyElement;
@@ -232,7 +232,7 @@ export class Canvas implements CanvasRef {
     if (this.dprInterval) clearInterval(this.dprInterval);
     this.dprInterval = null;
     this.detectFontTimer = null;
-    this.dprInterval = null; 
+    this.dprInterval = null;
     this.eventListeners.clear();
     this.initialized = false;
   }

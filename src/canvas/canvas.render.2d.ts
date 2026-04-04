@@ -181,20 +181,20 @@ export class Renderer2D implements Renderer {
     }
 
     // 绘制AABB
-    this.ctx.save();
-    this.ctx.resetTransform();
-    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.ctx.strokeStyle = 'red';
-    this.ctx.lineWidth = 1;
-    this.ctx.setLineDash([4, 4]);
-    for (const renderable of elements) {
-      for (const element of renderable.elements) {
-        if (element._aabb) {
-          this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
-        }
-      }
-    }
-    this.ctx.restore();
+    // this.ctx.save();
+    // this.ctx.resetTransform();
+    // this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // this.ctx.strokeStyle = 'red';
+    // this.ctx.lineWidth = 1;
+    // this.ctx.setLineDash([4, 4]);
+    // for (const renderable of elements) {
+    //   for (const element of renderable.elements) {
+    //     if (element._aabb) {
+    //       this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
+    //     }
+    //   }
+    // }
+    // this.ctx.restore();
   }
 
   /**
@@ -808,7 +808,7 @@ export class Renderer2D implements Renderer {
     this.ctx.save();
     void maxWidth;
 
-    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v; 
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
     const x2 = snap(x);
     const y2 = snap(y);
 
@@ -845,14 +845,14 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = 'bottom';
     this.ctx.fillText(text, x2, y2);
 
-    if (segment.textDecoration && segment.textDecoration !== 'none') {
+    if (segment.textDecoration && segment.textDecoration !== 'none') { 
       const metrics = this.ctx.measureText(text);
       this.ctx.strokeStyle = segment.textDecorationColor || segment.color || defaultFill;
       this.ctx.lineWidth = snap(1);
 
       let decorY: number;
       if (segment.textDecoration === 'underline') {
-        decorY = y2 - 2;
+        decorY = y2 + 2;
       } else if (segment.textDecoration === 'overline') {
         decorY = y2 - fontSize + 2;
       } else {
@@ -863,7 +863,7 @@ export class Renderer2D implements Renderer {
       this.ctx.beginPath();
       this.ctx.moveTo(snap(x2), decorY);
       this.ctx.lineTo(snap(x + metrics.width), decorY);
-      this.ctx.stroke();
+      this.ctx.stroke(); 
     }
     this.ctx.restore();
   }
