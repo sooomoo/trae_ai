@@ -1163,7 +1163,7 @@ export class RichTextElement extends Element {
 
           if (currentX > 0 && line.width > remainingWidth) {
             const { fitting, remaining } = textMeasurer.measureWithAvailableWidth({
-              text: subText,
+              text: line.text,
               fontSize: resolvedFontSize,
               fontFamily: resolvedFontFamily,
               fontWeight: resolvedFontWeight,

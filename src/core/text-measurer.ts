@@ -287,12 +287,19 @@ export class TextMeasurer {
       };
     }
 
-    const splitIndex = this.binarySearchSplit(text, availableWidth);
-    const fittingText = text.slice(0, splitIndex);
-    const remainingText = text.slice(splitIndex);
+    let splitIndex = this.binarySearchSplit(text, availableWidth);
+    let fittingText = text.slice(0, splitIndex);
+    let fittingMetrics = this.ctx.measureText(fittingText);
+    let fittingWidth = fittingMetrics.actualBoundingBoxRight - fittingMetrics.actualBoundingBoxLeft;
 
-    const fittingMetrics = this.ctx.measureText(fittingText);
-    const fittingWidth = fittingMetrics.actualBoundingBoxRight - fittingMetrics.actualBoundingBoxLeft;
+    while (fittingWidth > availableWidth && splitIndex > 0) {
+      splitIndex--;
+      fittingText = text.slice(0, splitIndex);
+      fittingMetrics = this.ctx.measureText(fittingText);
+      fittingWidth = fittingMetrics.actualBoundingBoxRight - fittingMetrics.actualBoundingBoxLeft;
+    }
+
+    const remainingText = text.slice(splitIndex);
 
     const fitting: TextMeasureResult = {
       width: fittingWidth,

@@ -39,37 +39,26 @@ onMounted(() => {
       canvas?.zoomByMouseWheel(evt);
     }
   });
-  let data = ''
-  for (let x = 0; x < canvas.width; x += 20) {
-    // data += `M${x},${0}L${x},${canvas.height} `;
-    const line = new LineElement({
-      id: `linex-${x}`,
-      points: [[x, 0], [x, canvas.height]],
-      stroke: '#f0f0f0',
-      strokeWidth: 1
-    })
-    canvas.addElement(line, 'background');
-  }
-  for (let y = 0; y < canvas.height; y += 20) {
-    // data += `M${0},${y}L${canvas.width},${y} `;
-    const line = new LineElement({
-      id: `liney-${y}`,
-      points: [[0, y], [canvas.width, y]],
-      stroke: '#f0f0f0',
-      strokeWidth: 1
-    })
-    canvas.addElement(line, 'background');
-  }
-  // const grid = new PathElement({
-  //   data: data,
-  //   id: 'grid',
-  //   left: 0,
-  //   top: 0, 
-  //   stroke: '#000',
-  //   strokeWidth: 1
-  // });
-  // console.log(grid);
-  // canvas.addElement(grid, 'background');
+  
+  // // 网格背景
+  // for (let x = 0; x < canvas.width; x += 20) {
+  //   const line = new LineElement({
+  //     id: `linex-${x}`,
+  //     points: [[x, 0], [x, canvas.height]],
+  //     stroke: '#f0f0f0',
+  //     strokeWidth: 1
+  //   })
+  //   canvas.addElement(line, 'background');
+  // }
+  // for (let y = 0; y < canvas.height; y += 20) {
+  //   const line = new LineElement({
+  //     id: `liney-${y}`,
+  //     points: [[0, y], [canvas.width, y]],
+  //     stroke: '#f0f0f0',
+  //     strokeWidth: 1
+  //   })
+  //   canvas.addElement(line, 'background');
+  // }
 });
 
 onUnmounted(() => {
