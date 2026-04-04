@@ -247,6 +247,67 @@ export class TextMeasurer {
     this.cache.clear();
   }
 
+  measureWithAvailableWidth(options: {
+    text: string;
+    fontSize: number;
+    fontFamily: string;
+    fontWeight: number | string;
+    lineHeight: number;
+    availableWidth: number;
+    maxWidth: number;
+  }): { fitting: TextMeasureResult; remaining: TextMeasureResult } {
+    const { text, fontSize, fontFamily, fontWeight, lineHeight, availableWidth, maxWidth } = options;
+
+    const fontString = this.buildFontString(fontSize, fontFamily, fontWeight);
+
+    if (availableWidth <= 0 || !text) {
+      return {
+        fitting: { width: 0, height: 0, lines: [], lineHeight },
+        remaining: this.measure({ text, fontSize, fontFamily, fontWeight, lineHeight, maxWidth })
+      };
+    }
+
+    if (!this.ctx) {
+      return {
+        fitting: { width: 0, height: 0, lines: [], lineHeight },
+        remaining: { width: 0, height: 0, lines: [], lineHeight }
+      };
+    }
+
+    this.ctx.font = fontString;
+    this.ctx.textBaseline = 'top';
+
+    const fullMetrics = this.ctx.measureText(text);
+    const fullWidth = fullMetrics.actualBoundingBoxRight - fullMetrics.actualBoundingBoxLeft;
+
+    if (fullWidth <= availableWidth) {
+      return {
+        fitting: { width: fullWidth, height: lineHeight, lines: [{ text, width: fullWidth, height: lineHeight, metrics: fullMetrics, baseline: 0 }], lineHeight },
+        remaining: { width: 0, height: 0, lines: [], lineHeight }
+      };
+    }
+
+    const splitIndex = this.binarySearchSplit(text, availableWidth);
+    const fittingText = text.slice(0, splitIndex);
+    const remainingText = text.slice(splitIndex);
+
+    const fittingMetrics = this.ctx.measureText(fittingText);
+    const fittingWidth = fittingMetrics.actualBoundingBoxRight - fittingMetrics.actualBoundingBoxLeft;
+
+    const fitting: TextMeasureResult = {
+      width: fittingWidth,
+      height: lineHeight,
+      lines: [{ text: fittingText, width: fittingWidth, height: lineHeight, metrics: fittingMetrics, baseline: 0 }],
+      lineHeight
+    };
+
+    const remaining: TextMeasureResult = remainingText
+      ? this.measure({ text: remainingText, fontSize, fontFamily, fontWeight, lineHeight, maxWidth })
+      : { width: 0, height: 0, lines: [], lineHeight };
+
+    return { fitting, remaining };
+  }
+
   destroy(): void {
     this.cache.destroy();
     this.offscreenCanvas = null as any;

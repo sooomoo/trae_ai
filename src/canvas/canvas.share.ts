@@ -1162,34 +1162,33 @@ export class RichTextElement extends Element {
           const remainingWidth = maxWidth - currentX;
 
           if (currentX > 0 && line.width > remainingWidth) {
-            const charsFitting = this.binarySearchCharsFitting(subText, remainingWidth, resolvedFontSize, resolvedFontFamily, resolvedFontWeight);
-            const textFitting = subText.slice(0, charsFitting);
-            const textRemaining = subText.slice(charsFitting);
+            const { fitting, remaining } = textMeasurer.measureWithAvailableWidth({
+              text: subText,
+              fontSize: resolvedFontSize,
+              fontFamily: resolvedFontFamily,
+              fontWeight: resolvedFontWeight,
+              lineHeight: resolvedSegmentLineHeight,
+              availableWidth: remainingWidth,
+              maxWidth: maxWidth
+            });
 
-            if (textFitting) {
-              const fitMeasurement = textMeasurer.measure({
-                text: textFitting,
-                fontSize: resolvedFontSize,
-                fontFamily: resolvedFontFamily,
-                fontWeight: resolvedFontWeight,
-                lineHeight: resolvedSegmentLineHeight
-              });
-
+            if (fitting.lines.length > 0 && fitting.width > 0) {
+              const fitLine = fitting.lines[0]!;
               const fitSegment: RichTextSegment = {
                 ...segment,
-                text: textFitting,
+                text: fitLine.text,
                 _left: currentX,
                 _top: 0
               };
               laidOutSegments.push(fitSegment);
               measuredSegments.push({
-                width: fitMeasurement.width,
-                height: fitMeasurement.height,
-                metrics: fitMeasurement.lines[0]?.metrics ?? {} as TextMetrics
+                width: fitLine.width,
+                height: fitLine.height,
+                metrics: fitLine.metrics
               });
-              totalWidth = Math.max(totalWidth, currentX + fitMeasurement.width);
-              currentX += fitMeasurement.width;
-              currentLineHeight = Math.max(currentLineHeight, fitMeasurement.height);
+              totalWidth = Math.max(totalWidth, currentX + fitLine.width);
+              currentX += fitLine.width;
+              currentLineHeight = Math.max(currentLineHeight, fitLine.height);
             }
 
             lines.push({
@@ -1203,47 +1202,36 @@ export class RichTextElement extends Element {
             currentX = 0;
             currentLineHeight = resolvedSegmentLineHeight;
 
-            if (textRemaining) {
-              const remainMeasurement = textMeasurer.measure({
-                text: textRemaining,
-                fontSize: resolvedFontSize,
-                fontFamily: resolvedFontFamily,
-                fontWeight: resolvedFontWeight,
-                lineHeight: resolvedSegmentLineHeight,
-                maxWidth: maxWidth
-              });
-
-              for (let m = 0; m < remainMeasurement.lines.length; m++) {
-                const remainLine = remainMeasurement.lines[m]!;
-                if (currentX + remainLine.width > maxWidth && currentX > 0) {
-                  lines.push({
-                    startIndex: lineStartIndex,
-                    endIndex: laidOutSegments.length - 1,
-                    height: currentLineHeight,
-                    y: currentY
-                  });
-                  lineStartIndex = laidOutSegments.length;
-                  currentY += currentLineHeight;
-                  currentX = 0;
-                  currentLineHeight = resolvedSegmentLineHeight;
-                }
-
-                const remainSegment: RichTextSegment = {
-                  ...segment,
-                  text: remainLine.text,
-                  _left: currentX,
-                  _top: 0
-                };
-                laidOutSegments.push(remainSegment);
-                measuredSegments.push({
-                  width: remainLine.width,
-                  height: remainLine.height,
-                  metrics: remainLine.metrics
+            for (let m = 0; m < remaining.lines.length; m++) {
+              const remainLine = remaining.lines[m]!;
+              if (currentX + remainLine.width > maxWidth && currentX > 0) {
+                lines.push({
+                  startIndex: lineStartIndex,
+                  endIndex: laidOutSegments.length - 1,
+                  height: currentLineHeight,
+                  y: currentY
                 });
-                totalWidth = Math.max(totalWidth, currentX + remainLine.width);
-                currentX += remainLine.width;
-                currentLineHeight = Math.max(currentLineHeight, remainLine.height);
+                lineStartIndex = laidOutSegments.length;
+                currentY += currentLineHeight;
+                currentX = 0;
+                currentLineHeight = resolvedSegmentLineHeight;
               }
+
+              const remainSegment: RichTextSegment = {
+                ...segment,
+                text: remainLine.text,
+                _left: currentX,
+                _top: 0
+              };
+              laidOutSegments.push(remainSegment);
+              measuredSegments.push({
+                width: remainLine.width,
+                height: remainLine.height,
+                metrics: remainLine.metrics
+              });
+              totalWidth = Math.max(totalWidth, currentX + remainLine.width);
+              currentX += remainLine.width;
+              currentLineHeight = Math.max(currentLineHeight, remainLine.height);
             }
           } else {
             if (currentX + line.width > maxWidth && currentX > 0) {
@@ -1266,13 +1254,11 @@ export class RichTextElement extends Element {
               _top: 0
             };
             laidOutSegments.push(lineSegment);
-
             measuredSegments.push({
               width: line.width,
               height: line.height,
               metrics: line.metrics
             });
-
             totalWidth = Math.max(totalWidth, currentX + line.width);
             currentX += line.width;
             currentLineHeight = Math.max(currentLineHeight, line.height);
@@ -1321,41 +1307,6 @@ export class RichTextElement extends Element {
       right: this._finalWidth,
       bottom: this._finalHeight,
     };
-  }
-
-  private binarySearchCharsFitting(
-    text: string,
-    maxWidth: number,
-    fontSize: number,
-    fontFamily: string,
-    fontWeight: string | number
-  ): number {
-    if (!text || maxWidth <= 0) return 0;
-
-    const ctx = textMeasurer.getContext();
-    if (!ctx) return text.length;
-
-    const fontString = `${fontWeight && fontWeight !== 'normal' ? fontWeight + ' ' : ''}${fontSize}px ${fontFamily}`;
-    ctx.font = fontString;
-    ctx.textBaseline = 'top';
-
-    let low = 0;
-    let high = text.length;
-
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      const testText = text.slice(0, mid);
-      const metrics = ctx.measureText(testText);
-      const width = metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft;
-
-      if (width <= maxWidth) {
-        low = mid;
-      } else {
-        high = mid - 1;
-      }
-    }
-
-    return low;
   }
 }
 
