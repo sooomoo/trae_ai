@@ -649,6 +649,7 @@ export class Element {
 
 export abstract class ShapeElement extends Element {
   _path2D?: Path2D;
+  fillRule?: CanvasFillRule;
   lineDash?: number[];
   lineCap?: 'butt' | 'round' | 'square';
   lineJoin?: 'miter' | 'round' | 'bevel';
@@ -677,6 +678,7 @@ export class RectElement extends ShapeElement {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    fillRule?: CanvasFillRule;
     lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
@@ -698,6 +700,7 @@ export class RectElement extends ShapeElement {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.fillRule = options.fillRule;
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
@@ -831,6 +834,7 @@ export class PathElement extends ShapeElement {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    fillRule?: CanvasFillRule;
     lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
@@ -850,6 +854,7 @@ export class PathElement extends ShapeElement {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.fillRule = options.fillRule;
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
@@ -1256,6 +1261,7 @@ export class GroupElement extends ShapeElement {
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
     borderRadius?: number | number[];
+    fillRule?: CanvasFillRule;
     lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
@@ -1277,6 +1283,7 @@ export class GroupElement extends ShapeElement {
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
     this.borderRadius = options.borderRadius;
+    this.fillRule = options.fillRule;
     this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;

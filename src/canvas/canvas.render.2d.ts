@@ -303,7 +303,7 @@ export class Renderer2D implements Renderer {
 
     if (fill) {
       this.ctx.fillStyle = fill;
-      this.ctx.fill(path);
+      this.ctx.fill(path, element.fillRule);
     }
 
     if (stroke) {
@@ -592,7 +592,7 @@ export class Renderer2D implements Renderer {
 
     if (fill && fill !== 'none') {
       this.ctx.fillStyle = fill;
-      this.ctx.fill(path);
+      this.ctx.fill(path, element.fillRule);
     }
 
     if (stroke) {

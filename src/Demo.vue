@@ -653,41 +653,25 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleText);
 
-  // Clip fillRule comparison demo
+  // fillRule comparison demo - 使用 PathElement 的 fill 属性展示 nonzero vs evenodd
   const fillRuleTitle = new TextElement({
     left: 560,
     top: 650,
-    text: 'fillRule 对比 (注: clip()不支持fillRule)',
-    fill: '#e74c3c',
+    text: 'fillRule 对比 (PathElement fill)',
+    fill: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(fillRuleTitle);
 
-  // Nonzero fillRule - 同心圆环
-  const nonzeroBg = new RectElement({
+  // Nonzero fillRule - 同心圆环路径
+  const nonzeroPath = new PathElement({
     left: 560,
     top: 670,
-    width: 100,
-    height: 100,
-    fill: '#f00',
-    stroke: '#bdc3c7',
-    strokeWidth: 1
-  });
-  canvas.addElement(nonzeroBg);
-
-  const nonzeroContent = new RectElement({
-    left: 560,
-    top: 670,
-    width: 100,
-    height: 100,
+    data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
     fill: '#3498db',
-    clip: {
-      type: 'path',
-      data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
-      fillRule: 'nonzero'
-    }
+    fillRule: 'nonzero'
   });
-  canvas.addElement(nonzeroContent);
+  canvas.addElement(nonzeroPath);
 
   const nonzeroText = new TextElement({
     left: 560,
@@ -698,21 +682,15 @@ function createBasicDemo() {
   });
   canvas.addElement(nonzeroText);
 
-  // Evenodd fillRule - 同心圆环 
-
-  const evenoddContent = new RectElement({
+  // Evenodd fillRule - 同心圆环路径
+  const evenoddPath = new PathElement({
     left: 680,
     top: 670,
-    width: 100,
-    height: 100,
-    fill: '#3498db',
-    clip: {
-      type: 'path',
-      data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
-      fillRule: 'evenodd'
-    }
+    data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
+    fill: '#e74c3c',
+    fillRule: 'evenodd'
   });
-  canvas.addElement(evenoddContent);
+  canvas.addElement(evenoddPath);
 
   const evenoddText = new TextElement({
     left: 680,

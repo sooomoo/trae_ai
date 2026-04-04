@@ -34,6 +34,7 @@ export class FlexGroupElement extends GroupElement {
         transformOrigin?: { x: number; y: number };
         clip?: Clip;
         borderRadius?: number | number[];
+        fillRule?: CanvasFillRule;
         lineDash?: number[];
         lineCap?: 'butt' | 'round' | 'square';
         lineJoin?: 'miter' | 'round' | 'bevel';
@@ -57,6 +58,7 @@ export class FlexGroupElement extends GroupElement {
             transformOrigin: options.transformOrigin,
             clip: options.clip,
             borderRadius: options.borderRadius,
+            fillRule: options.fillRule,
             lineDash: options.lineDash,
             lineCap: options.lineCap,
             lineJoin: options.lineJoin,
