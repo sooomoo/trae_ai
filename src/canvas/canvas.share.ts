@@ -1162,8 +1162,7 @@ export class RichTextElement extends Element {
           const remainingWidth = maxWidth - currentX;
 
           if (currentX > 0 && line.width > remainingWidth) {
-            const availableWidth = maxWidth - currentX;
-            const charsFitting = this.binarySearchCharsFitting(subText, availableWidth, resolvedFontSize, resolvedFontFamily, resolvedFontWeight);
+            const charsFitting = this.binarySearchCharsFitting(subText, remainingWidth, resolvedFontSize, resolvedFontFamily, resolvedFontWeight);
             const textFitting = subText.slice(0, charsFitting);
             const textRemaining = subText.slice(charsFitting);
 
