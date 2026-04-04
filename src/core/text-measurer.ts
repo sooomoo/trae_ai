@@ -50,6 +50,10 @@ export class TextMeasurer {
     }
   }
 
+  getContext(): OffscreenCanvasRenderingContext2D | null {
+    return this.ctx;
+  }
+
   setDefaultFont(font: string): void {
     this.defaultFont = font;
     if (this.ctx) {

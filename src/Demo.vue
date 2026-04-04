@@ -61,8 +61,7 @@ function createBasicDemo() {
   });
   canvas.addElement(richTextTitle);
 
-  const richTextHtml = `这是普通文本<b>这是加粗文本</b>，<i>这是斜体</i>，<u>这是下划线</u>，
-<s>这是删除线</s>，
+  const richTextHtml = `这是普通文本<b>这是加粗文本</b>，<i>这是斜体</i>，<u>这是下划线</u>，<s>这是删除线</s>，
 <span style="color: red">这是红色</span>，<span style="background: pink">这是黄色背景</span>，
 <span style="font-size: 40px">大字体</span>，<span style="font-weight: bold">粗体</span>，
 <span style="font-style: italic">斜体</span>`;
@@ -73,7 +72,7 @@ function createBasicDemo() {
   const richText = new RichTextElement({
     left: 100,
     top: 50,
-    width: 300,
+    width: 280,
     segments: segments, 
     fill: '#000'
   });

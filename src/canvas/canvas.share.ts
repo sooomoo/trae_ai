@@ -1159,8 +1159,40 @@ export class RichTextElement extends Element {
 
         for (let k = 0; k < measurement.lines.length; k++) {
           const line = measurement.lines[k]!;
+          const remainingWidth = maxWidth - currentX;
 
-          if (currentX + line.width > maxWidth && currentX > 0) {
+          if (currentX > 0 && line.width > remainingWidth) {
+            const availableWidth = maxWidth - currentX;
+            const charsFitting = this.binarySearchCharsFitting(subText, availableWidth, resolvedFontSize, resolvedFontFamily, resolvedFontWeight);
+            const textFitting = subText.slice(0, charsFitting);
+            const textRemaining = subText.slice(charsFitting);
+
+            if (textFitting) {
+              const fitMeasurement = textMeasurer.measure({
+                text: textFitting,
+                fontSize: resolvedFontSize,
+                fontFamily: resolvedFontFamily,
+                fontWeight: resolvedFontWeight,
+                lineHeight: resolvedSegmentLineHeight
+              });
+
+              const fitSegment: RichTextSegment = {
+                ...segment,
+                text: textFitting,
+                _left: currentX,
+                _top: 0
+              };
+              laidOutSegments.push(fitSegment);
+              measuredSegments.push({
+                width: fitMeasurement.width,
+                height: fitMeasurement.height,
+                metrics: fitMeasurement.lines[0]?.metrics ?? {} as TextMetrics
+              });
+              totalWidth = Math.max(totalWidth, currentX + fitMeasurement.width);
+              currentX += fitMeasurement.width;
+              currentLineHeight = Math.max(currentLineHeight, fitMeasurement.height);
+            }
+
             lines.push({
               startIndex: lineStartIndex,
               endIndex: laidOutSegments.length - 1,
@@ -1171,25 +1203,81 @@ export class RichTextElement extends Element {
             currentY += currentLineHeight;
             currentX = 0;
             currentLineHeight = resolvedSegmentLineHeight;
+
+            if (textRemaining) {
+              const remainMeasurement = textMeasurer.measure({
+                text: textRemaining,
+                fontSize: resolvedFontSize,
+                fontFamily: resolvedFontFamily,
+                fontWeight: resolvedFontWeight,
+                lineHeight: resolvedSegmentLineHeight,
+                maxWidth: maxWidth
+              });
+
+              for (let m = 0; m < remainMeasurement.lines.length; m++) {
+                const remainLine = remainMeasurement.lines[m]!;
+                if (currentX + remainLine.width > maxWidth && currentX > 0) {
+                  lines.push({
+                    startIndex: lineStartIndex,
+                    endIndex: laidOutSegments.length - 1,
+                    height: currentLineHeight,
+                    y: currentY
+                  });
+                  lineStartIndex = laidOutSegments.length;
+                  currentY += currentLineHeight;
+                  currentX = 0;
+                  currentLineHeight = resolvedSegmentLineHeight;
+                }
+
+                const remainSegment: RichTextSegment = {
+                  ...segment,
+                  text: remainLine.text,
+                  _left: currentX,
+                  _top: 0
+                };
+                laidOutSegments.push(remainSegment);
+                measuredSegments.push({
+                  width: remainLine.width,
+                  height: remainLine.height,
+                  metrics: remainLine.metrics
+                });
+                totalWidth = Math.max(totalWidth, currentX + remainLine.width);
+                currentX += remainLine.width;
+                currentLineHeight = Math.max(currentLineHeight, remainLine.height);
+              }
+            }
+          } else {
+            if (currentX + line.width > maxWidth && currentX > 0) {
+              lines.push({
+                startIndex: lineStartIndex,
+                endIndex: laidOutSegments.length - 1,
+                height: currentLineHeight,
+                y: currentY
+              });
+              lineStartIndex = laidOutSegments.length;
+              currentY += currentLineHeight;
+              currentX = 0;
+              currentLineHeight = resolvedSegmentLineHeight;
+            }
+
+            const lineSegment: RichTextSegment = {
+              ...segment,
+              text: line.text,
+              _left: currentX,
+              _top: 0
+            };
+            laidOutSegments.push(lineSegment);
+
+            measuredSegments.push({
+              width: line.width,
+              height: line.height,
+              metrics: line.metrics
+            });
+
+            totalWidth = Math.max(totalWidth, currentX + line.width);
+            currentX += line.width;
+            currentLineHeight = Math.max(currentLineHeight, line.height);
           }
-
-          const lineSegment: RichTextSegment = {
-            ...segment,
-            text: line.text,
-            _left: currentX,
-            _top: 0
-          };
-          laidOutSegments.push(lineSegment);
-
-          measuredSegments.push({
-            width: line.width,
-            height: line.height,
-            metrics: line.metrics
-          });
-
-          totalWidth = Math.max(totalWidth, currentX + line.width);
-          currentX += line.width;
-          currentLineHeight = Math.max(currentLineHeight, line.height);
         }
       }
     }
@@ -1234,6 +1322,41 @@ export class RichTextElement extends Element {
       right: this._finalWidth,
       bottom: this._finalHeight,
     };
+  }
+
+  private binarySearchCharsFitting(
+    text: string,
+    maxWidth: number,
+    fontSize: number,
+    fontFamily: string,
+    fontWeight: string | number
+  ): number {
+    if (!text || maxWidth <= 0) return 0;
+
+    const ctx = textMeasurer.getContext();
+    if (!ctx) return text.length;
+
+    const fontString = `${fontWeight && fontWeight !== 'normal' ? fontWeight + ' ' : ''}${fontSize}px ${fontFamily}`;
+    ctx.font = fontString;
+    ctx.textBaseline = 'top';
+
+    let low = 0;
+    let high = text.length;
+
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      const testText = text.slice(0, mid);
+      const metrics = ctx.measureText(testText);
+      const width = metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft;
+
+      if (width <= maxWidth) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+
+    return low;
   }
 }
 
