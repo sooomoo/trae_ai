@@ -653,21 +653,21 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleText);
 
-  // fillRule comparison demo - 使用 PathElement 的 fill 属性展示 nonzero vs evenodd
+  // fillRule comparison demo - 使用五角星路径展示 nonzero vs evenodd
   const fillRuleTitle = new TextElement({
     left: 560,
     top: 650,
-    text: 'fillRule 对比 (PathElement fill)',
+    text: 'fillRule 对比 (五角星)',
     fill: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(fillRuleTitle);
 
-  // Nonzero fillRule - 同心圆环路径
+  // Nonzero fillRule - 五角星
   const nonzeroPath = new PathElement({
     left: 560,
     top: 670,
-    data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
+    data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
     fill: '#3498db',
     fillRule: 'nonzero'
   });
@@ -682,11 +682,11 @@ function createBasicDemo() {
   });
   canvas.addElement(nonzeroText);
 
-  // Evenodd fillRule - 同心圆环路径
+  // Evenodd fillRule - 五角星
   const evenoddPath = new PathElement({
     left: 680,
     top: 670,
-    data: 'M 50 20 A 30 30 0 1 1 50 80 A 30 30 0 1 1 50 20 Z M 50 30 A 20 20 0 1 0 50 70 A 20 20 0 1 0 50 30 Z',
+    data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
     fill: '#e74c3c',
     fillRule: 'evenodd'
   });
