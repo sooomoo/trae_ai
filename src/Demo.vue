@@ -121,8 +121,9 @@ function createBasicDemo() {
     height: 100,
     borderRadius: 10,
     fill: '#f0f0f0',
-    stroke: '#2980b9',
-    strokeWidth: 1
+    stroke: '#0f0',
+    strokeWidth: 1,
+    lineDash: [5, 5]
   });
   canvas.addElement(rect2);
   // Create text element

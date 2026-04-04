@@ -646,6 +646,9 @@ export class Element {
 
 export abstract class ShapeElement extends Element {
   _path2D?: Path2D;
+  lineDash?: number[];
+  lineCap?: 'butt' | 'round' | 'square';
+  lineJoin?: 'miter' | 'round' | 'bevel';
 }
 
 export class RectElement extends ShapeElement {
@@ -669,6 +672,9 @@ export class RectElement extends ShapeElement {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    lineDash?: number[];
+    lineCap?: 'butt' | 'round' | 'square';
+    lineJoin?: 'miter' | 'round' | 'bevel';
   }) {
     super(ElementType.RECT, options.id);
     this.left = options.left ?? 0;
@@ -685,6 +691,9 @@ export class RectElement extends ShapeElement {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.lineDash = options.lineDash;
+    this.lineCap = options.lineCap;
+    this.lineJoin = options.lineJoin;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -709,8 +718,6 @@ export class RectElement extends ShapeElement {
 
 export class LineElement extends ShapeElement {
   points: [number, number][];
-  lineCap?: 'butt' | 'round' | 'square';
-  lineJoin?: 'miter' | 'round' | 'bevel';
   closePath?: boolean;
 
   constructor(options: {
@@ -721,6 +728,7 @@ export class LineElement extends ShapeElement {
     stroke?: string;
     strokeWidth?: number;
     opacity?: number;
+    lineDash?: number[];
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
     closePath?: boolean;
@@ -737,6 +745,7 @@ export class LineElement extends ShapeElement {
     this.stroke = options.stroke;
     this.strokeWidth = options.strokeWidth;
     this.opacity = options.opacity;
+    this.lineDash = options.lineDash;
     this.lineCap = options.lineCap;
     this.lineJoin = options.lineJoin;
     this.translate = options.translate;
@@ -809,6 +818,9 @@ export class PathElement extends ShapeElement {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    lineDash?: number[];
+    lineCap?: 'butt' | 'round' | 'square';
+    lineJoin?: 'miter' | 'round' | 'bevel';
   }) {
     super(ElementType.PATH, options.id);
     this.left = options.left ?? 0;
@@ -823,6 +835,9 @@ export class PathElement extends ShapeElement {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.lineDash = options.lineDash;
+    this.lineCap = options.lineCap;
+    this.lineJoin = options.lineJoin;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -1224,6 +1239,9 @@ export class GroupElement extends ShapeElement {
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
     borderRadius?: number | number[];
+    lineDash?: number[];
+    lineCap?: 'butt' | 'round' | 'square';
+    lineJoin?: 'miter' | 'round' | 'bevel';
   }) {
     super(ElementType.GROUP, options.id);
     this.left = options.left ?? 0;
@@ -1240,6 +1258,9 @@ export class GroupElement extends ShapeElement {
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
     this.borderRadius = options.borderRadius;
+    this.lineDash = options.lineDash;
+    this.lineCap = options.lineCap;
+    this.lineJoin = options.lineJoin;
     if (options.children) {
       this.children = options.children;
     }

@@ -34,6 +34,9 @@ export class FlexGroupElement extends GroupElement {
         transformOrigin?: { x: number; y: number };
         clip?: Clip;
         borderRadius?: number | number[];
+        lineDash?: number[];
+        lineCap?: 'butt' | 'round' | 'square';
+        lineJoin?: 'miter' | 'round' | 'bevel';
     }) {
         super({
             id: options.id,
@@ -52,6 +55,9 @@ export class FlexGroupElement extends GroupElement {
             transformOrigin: options.transformOrigin,
             clip: options.clip,
             borderRadius: options.borderRadius,
+            lineDash: options.lineDash,
+            lineCap: options.lineCap,
+            lineJoin: options.lineJoin,
         });
         this.flexDirection = options.flexDirection || 'row';
         this.justifyContent = options.justifyContent || 'flex-start';

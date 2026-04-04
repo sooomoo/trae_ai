@@ -1,5 +1,5 @@
 import { type Renderable, type Renderer, type RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, RichTextElement, RichTextSegment } from './canvas.share';
+import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, RichTextElement, RichTextSegment, ShapeElement } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 import { pathParser } from '../core/path-parser';
@@ -309,6 +309,7 @@ export class Renderer2D implements Renderer {
     if (stroke) {
       this.ctx.strokeStyle = stroke;
       this.ctx.lineWidth = strokeWidth;
+      this.applyShapeStrokeProps(element as ShapeElement, shouldSnap);
       this.ctx.stroke(path);
     }
   }
@@ -518,7 +519,7 @@ export class Renderer2D implements Renderer {
     let left = element._renderX ?? element.left ?? 0;
     let top = element._renderY ?? element.top ?? 0;
 
-    const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
+    const { stroke = '#000000', strokeWidth = 1 } = element;
 
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
     if (shouldSnap) {
@@ -528,11 +529,32 @@ export class Renderer2D implements Renderer {
 
     this.ctx.strokeStyle = stroke;
     this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
-    this.ctx.lineCap = lineCap;
-    this.ctx.lineJoin = lineJoin;
+    this.applyShapeStrokeProps(element as ShapeElement, shouldSnap);
 
     this.ctx.translate(left, top);
     this.ctx.stroke(path);
+  }
+
+  /**
+   * Apply stroke properties (lineDash, lineCap, lineJoin) from ShapeElement to context
+   */
+  private applyShapeStrokeProps(element: ShapeElement, shouldSnap: boolean): void {
+    if (!this.ctx) return;
+
+    if (element.lineCap) {
+      this.ctx.lineCap = element.lineCap;
+    }
+
+    if (element.lineJoin) {
+      this.ctx.lineJoin = element.lineJoin;
+    }
+
+    if (element.lineDash && element.lineDash.length > 0) {
+      const dashArray = shouldSnap
+        ? element.lineDash.map(v => this.pixelSnap(v))
+        : element.lineDash;
+      this.ctx.setLineDash(dashArray);
+    }
   }
 
   /**
@@ -568,6 +590,7 @@ export class Renderer2D implements Renderer {
     if (stroke) {
       this.ctx.strokeStyle = stroke;
       this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
+      this.applyShapeStrokeProps(element as ShapeElement, shouldSnap);
       this.ctx.stroke(path);
     }
   }
