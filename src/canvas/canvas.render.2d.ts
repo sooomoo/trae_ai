@@ -272,7 +272,7 @@ export class Renderer2D implements Renderer {
         return;
     }
 
-    this.ctx.clip(clip.fillRule);
+    this.ctx.clip();
   }
 
   /**

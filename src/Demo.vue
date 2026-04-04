@@ -653,6 +653,86 @@ function createBasicDemo() {
   });
   canvas.addElement(clipCircleText);
 
+  // Clip fillRule comparison demo
+  const fillRuleTitle = new TextElement({
+    left: 560,
+    top: 650,
+    text: 'fillRule 对比',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(fillRuleTitle);
+
+  // Nonzero fillRule (default) - 五角星
+  const nonzeroBg = new RectElement({
+    left: 560,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#ecf0f1',
+    stroke: '#bdc3c7',
+    strokeWidth: 1
+  });
+  canvas.addElement(nonzeroBg);
+
+  const nonzeroContent = new RectElement({
+    left: 560,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#3498db',
+    clip: {
+      type: 'path',
+      data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
+      fillRule: 'nonzero'
+    }
+  });
+  canvas.addElement(nonzeroContent);
+
+  const nonzeroText = new TextElement({
+    left: 560,
+    top: 780,
+    text: 'nonzero',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(nonzeroText);
+
+  // Evenodd fillRule - 五角星
+  const evenoddBg = new RectElement({
+    left: 680,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#ecf0f1',
+    stroke: '#bdc3c7',
+    strokeWidth: 1
+  });
+  canvas.addElement(evenoddBg);
+
+  const evenoddContent = new RectElement({
+    left: 680,
+    top: 670,
+    width: 100,
+    height: 100,
+    fill: '#e74c3c',
+    clip: {
+      type: 'path',
+      data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
+      fillRule: 'evenodd'
+    }
+  });
+  canvas.addElement(evenoddContent);
+
+  const evenoddText = new TextElement({
+    left: 680,
+    top: 780,
+    text: 'evenodd',
+    fill: '#7f8c8d',
+    font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  });
+  canvas.addElement(evenoddText);
+
 
   demosCreated.value.add('basic');
 }
