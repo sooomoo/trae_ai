@@ -28,6 +28,14 @@ export function pixelSnapFloor(size: number, dpr: number): number {
 export function pixelSnapCeil(size: number, dpr: number): number {
   return Math.ceil(size * dpr) / dpr;
 }
+
+
+export interface Renderable {
+  elements: Element[];
+  translate: { x: number; y: number }
+  scale: { x: number; y: number }
+}
+
 /**
  * Renderer interface for canvas rendering
  * All renderers must implement these methods
@@ -38,6 +46,7 @@ export interface Renderer {
    * @param canvas The canvas element to render to
    * @param options Initialization options
    */
+  
   init(canvas: HTMLCanvasElement | OffscreenCanvas, options: RendererInitOptions): Promise<void>;
 
   /**
@@ -45,22 +54,6 @@ export interface Renderer {
    * @param font New font to use
    */
   changeDefaultFont(font: string): void;
-
-  /**
-   * Translate the canvas context
-   * @param x X translation
-   * @param y Y translation
-   * @returns The renderer instance for chaining chaining
-   */
-  setTranslate(x: number, y: number): void;
-
-  /**
-   * Scale the canvas context
-   * @param scaleX X scale factor
-   * @param scaleY Y scale factor
-   * @returns The renderer instance for chaining chaining
-   */
-  setScale(scaleX: number, scaleY: number): void;
 
   /**
    * Clear the canvas
@@ -72,7 +65,7 @@ export interface Renderer {
    * @param elements Flat array of elements obtained through DFS traversal of UI tree
    * The first element is the root node, and the last element is the rightmost node of the tallest subtree
    */
-  render(elements: Element[]): void;
+  render(elements: Renderable[]): void;
 
   /**
    * Resize the canvas

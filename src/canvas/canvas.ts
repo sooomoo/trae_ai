@@ -1,17 +1,9 @@
 import {
-  Element,
   type AnyElement,
-  ElementType,
-  ImageElement,
-  TextElement,
-  LineElement,
-  PathElement,
-  RectElement,
-  RichTextElement,
   type RichTextSegment,
   type Viewport,
-  scaleAABBByViewport,
-  GroupElement
+  ElementTree,
+  type CanvasRef
 } from './canvas.share';
 
 export {
@@ -30,53 +22,17 @@ export {
 } from './canvas.share';
 export { FlexGroupElement } from './layout.flex';
 import { Renderer2D } from './canvas.render.2d';
-import { pixelSnapFloor, pixelSnap, round2, type Renderer } from './canvas.render';
-import { getEasing, type EasingName } from './canvas.ease';
-import { lerpColor, isColorValue } from '../core/color';
-import { fontParser } from '../core/font-parser';
-import { pathParser } from '../core/path-parser';
+import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
 import { textMeasurer } from '../core/text-measurer';
 
-interface Animation {
-  elementId: string;
-  property: string;
-  from: number | string;
-  to: number | string;
-  duration: number;
-  startTime: number;
-  ease: EasingName;
-  id: string;
-  valueType: 'number' | 'color';
-  reverse: boolean;
-  forever: boolean;
-  isReversing: boolean;
-}
+export type Layer = 'background' | 'content' | 'popover';
 
-const layoutProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
-  'text', 'font', 'fontFamily', 'fontWeight', 'lineHeight', 'maxLines',
-  'src', 'image', 'segments', 'parentId'
-]);
-const renderProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
-  'left', 'top', 'points', 'commands', 'objectFit', 'slice']);
-const paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'clip', 'textAlign', 'verticalAlign',
-  'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
-  'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
-]);
-export class Canvas {
-  private canvas: HTMLCanvasElement;
+export class Canvas implements CanvasRef {
+  private _canvas: HTMLCanvasElement;
   private renderer: Renderer | null = null;
   private initialized: boolean = false;
-  private elements: Map<string, AnyElement> = new Map();
   private eventListeners: Map<string, ((event: any) => void)[]> = new Map();
-  private imageCache: Map<string, HTMLImageElement> = new Map();
 
-  private animations: Map<string, Animation> = new Map();
-  private needsUpdateLayout: boolean = true;
-  private needsUpdateRenders: boolean = true;
-  private needsPaint: boolean = true;
-  private rootElements: string[] = [];
-  private renderableElementsCache: Element[] = [];
-  private viewportElementsCache: Element[] = [];
   private animationFrameId: number | null = null;
   private hoveredElement: AnyElement | null = null;
   private _width: number = 0;
@@ -85,25 +41,32 @@ export class Canvas {
   private boundMouseMoveHandler: (event: MouseEvent) => void = () => { };
   private detectFontTimer: number | null = null;
   private latestFont: string = "";
-  private dpr: number = window.devicePixelRatio;
+  private _dpr: number = window.devicePixelRatio;
   private dprInterval: number | null = null;
-  private viewport: Viewport = { left: 0, top: 0, right: 0, bottom: 0, zoomFactor: 1.1, prevScale: 1, prevAnchor: { x: 0, y: 0 } };
+  private _viewport: Viewport = { left: 0, top: 0, right: 0, bottom: 0, zoomFactor: 1.1, prevScale: 1, prevAnchor: { x: 0, y: 0 } };
 
+  private readonly _backtree: ElementTree;
+  private readonly _contentTree: ElementTree;
+  private readonly _popoverTree: ElementTree;
 
-  getElement(id: string): AnyElement | null {
-    return this.elements.get(id) || null;
+  get dpr(): number {
+    return this._dpr;
   }
-
+  get viewport(): Viewport {
+    return this._viewport;
+  }
+  get canvas(): HTMLCanvasElement {
+    return this._canvas;
+  }
   get width(): number {
     return this._width;
   }
-
   get height(): number {
     return this._height;
   }
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
-    this.canvas = canvas;
+    this._canvas = canvas;
 
     this.listenFontChange();
     this.listenDprChange();
@@ -111,8 +74,11 @@ export class Canvas {
     console.log('Using font:', this.latestFont);
     textMeasurer.setDefaultFont(this.latestFont);
     this.renderer = new Renderer2D();
-    this.renderer.init(this.canvas, { dpr: window.devicePixelRatio, font: this.latestFont, width: width, height: height });
+    this.renderer.init(this._canvas, { dpr: window.devicePixelRatio, font: this.latestFont, width: width, height: height });
 
+    this._backtree = new ElementTree(this);
+    this._contentTree = new ElementTree(this);
+    this._popoverTree = new ElementTree(this);
     this.initialized = true;
 
     this.setupEventListeners();
@@ -121,9 +87,9 @@ export class Canvas {
   }
 
   private listenFontChange() {
-    this.latestFont = getComputedStyle(this.canvas).font;
+    this.latestFont = getComputedStyle(this._canvas).font;
     const detectFont = () => {
-      const font = getComputedStyle(this.canvas).font;
+      const font = getComputedStyle(this._canvas).font;
       if (font !== this.latestFont) {
         this.latestFont = font;
         textMeasurer.setDefaultFont(font);
@@ -139,10 +105,10 @@ export class Canvas {
   private listenDprChange() {
     this.dprInterval = setInterval(() => {
       const currentDpr = window.devicePixelRatio;
-      if (currentDpr !== this.dpr) {
-        this.dpr = currentDpr;
+      if (currentDpr !== this._dpr) {
+        this._dpr = currentDpr;
         if (!this.initialized) return;
-        this.renderer?.resize(this._width, this._height, this.dpr);
+        this.renderer?.resize(this._width, this._height, this._dpr);
       }
     }, 100);
   }
@@ -150,23 +116,23 @@ export class Canvas {
   private setupEventListeners(): void {
     this.boundClickHandler = this.handleClick.bind(this);
     this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
-    this.canvas.addEventListener('click', this.boundClickHandler);
-    this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
+    this._canvas.addEventListener('click', this.boundClickHandler);
+    this._canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
   }
 
   zoomByMouseWheel(event: WheelEvent): void {
     event.preventDefault();
     const pos = this.getMousePosition(event);
-    const delta = event.deltaY > 0 ? 1 / this.viewport.zoomFactor : this.viewport.zoomFactor;
+    const delta = event.deltaY > 0 ? 1 / this._viewport.zoomFactor : this._viewport.zoomFactor;
     this.zoom(delta, pos.x, pos.y);
   }
 
   enableWheelZoom(): void {
-    this.canvas.addEventListener('wheel', this.zoomByMouseWheel.bind(this), { passive: false });
+    this._canvas.addEventListener('wheel', this.zoomByMouseWheel.bind(this), { passive: false });
   }
 
   private getMousePosition(event: MouseEvent): { x: number; y: number } {
-    const rect = this.canvas.getBoundingClientRect();
+    const rect = this._canvas.getBoundingClientRect();
     return {
       x: (event.clientX - rect.left),
       y: (event.clientY - rect.top)
@@ -174,20 +140,22 @@ export class Canvas {
   }
 
   private findElementAtPoint(x: number, y: number): AnyElement | null {
-    for (let i = this.viewportElementsCache.length - 1; i >= 0; i--) {
-      const element = this.viewportElementsCache[i]!;
-      if (this.isPointInElement(x, y, element as AnyElement)) {
-        return element as AnyElement;
+    const arr = [this._popoverTree.reanderable, this._contentTree.reanderable, this._backtree.reanderable];
+    for (const tree of arr) {
+      for (const element of tree.elements) {
+        if (this.isPointInElement(x, y, element as AnyElement)) {
+          return element as AnyElement;
+        }
       }
     }
     return null;
   }
 
   private isPointInElement(x: number, y: number, element: AnyElement): boolean {
-    const left = element.aabb?.x || element.left || 0;
-    const top = element.aabb?.y || element.top || 0;
-    const right = element.aabb?.right || 0;
-    const bottom = element.aabb?.bottom || 0;
+    const left = element._aabb?.x || element.left || 0;
+    const top = element._aabb?.y || element.top || 0;
+    const right = element._aabb?.right || 0;
+    const bottom = element._aabb?.bottom || 0;
 
     return x >= left && x <= right && y >= top && y <= bottom;
   }
@@ -227,22 +195,15 @@ export class Canvas {
 
   private startRenderLoop(): void {
     const renderLoop = (timestamp: number) => {
-      this.updateAnimations(timestamp);
+      this._backtree.update(timestamp);
+      this._contentTree.update(timestamp);
+      this._popoverTree.update(timestamp);
 
-      if (this.needsUpdateLayout) {
-        this.updateLayouts();
-        this.updateRenders();
-        this.needsUpdateLayout = false;
-        this.needsPaint = true;
-      } else if (this.needsUpdateRenders) {
-        this.updateRenders();
-        this.needsUpdateRenders = false;
-        this.needsPaint = true;
-      }
-
-      if (this.needsPaint) {
-        this.renderer?.render(this.viewportElementsCache);
-        this.needsPaint = false
+      if (this._backtree.needsUpdatePaint || this._contentTree.needsUpdatePaint || this._popoverTree.needsUpdatePaint) {
+        this.renderer?.render([this._backtree.reanderable, this._contentTree.reanderable, this._popoverTree.reanderable]);
+        this._backtree.needsUpdatePaint = false;
+        this._contentTree.needsUpdatePaint = false;
+        this._popoverTree.needsUpdatePaint = false;
       }
       this.animationFrameId = requestAnimationFrame(renderLoop);
     };
@@ -250,564 +211,11 @@ export class Canvas {
     this.animationFrameId = requestAnimationFrame(renderLoop);
   }
 
-  private updateAnimations(timestamp: number) {
-    const animationsToRemove: string[] = [];
-
-    let checkProp = ''
-    for (const [animId, anim] of this.animations) {
-      const element = this.elements.get(anim.elementId);
-      if (!element) {
-        animationsToRemove.push(animId);
-        continue
-      }
-
-      const elapsed = timestamp - anim.startTime;
-      const progress = Math.min(elapsed / anim.duration, 1);
-      const easedProgress = getEasing(anim.ease).getValue(progress);
-
-      let currentValue: number | string;
-      if (anim.valueType === 'color') {
-        currentValue = lerpColor(anim.from as string, anim.to as string, easedProgress);
-      } else {
-        currentValue = (anim.from as number) + ((anim.to as number) - (anim.from as number)) * easedProgress;
-      }
-
-      checkProp = anim.property
-      if (anim.property.includes('.')) {
-        const [parentProp, childProp] = anim.property.split('.');
-        checkProp = parentProp!
-        if (!(element as any)[checkProp]) {
-          (element as any)[checkProp] = {};
-        }
-        (element as any)[checkProp][childProp!] = currentValue;
-      } else {
-        (element as any)[checkProp] = currentValue;
-      }
-      element.__isAnimating = true;
-
-      if (!this.needsUpdateLayout && layoutProps.has(checkProp)) {
-        this.needsUpdateLayout = true;
-      }
-      if (!this.needsUpdateRenders && renderProps.has(checkProp)) {
-        this.needsUpdateRenders = true;
-      }
-      if (!this.needsPaint && paintProps.has(checkProp)) {
-        this.needsPaint = true;
-      }
-
-      if (progress >= 1) {
-        if (anim.reverse && anim.forever) {
-          const temp = anim.from;
-          anim.from = anim.to;
-          anim.to = temp;
-          anim.isReversing = !anim.isReversing;
-          anim.startTime = timestamp;
-        } else if (anim.reverse && !anim.isReversing) {
-          const temp = anim.from;
-          anim.from = anim.to;
-          anim.to = temp;
-          anim.isReversing = true;
-          anim.startTime = timestamp;
-        } else if (anim.forever) {
-          anim.startTime = timestamp;
-        } else {
-          animationsToRemove.push(animId);
-          if (element) {
-            element.__isAnimating = false;
-          }
-        }
-      }
-    }
-
-    for (const animId of animationsToRemove) {
-      this.animations.delete(animId);
-    }
-  }
-
-  private isNotInViewport(element: Element): boolean {
-    const aabb = element.aabb;
-    return aabb !== undefined && (
-      aabb.x + aabb.width <= 0 ||
-      aabb.x >= this._width ||
-      aabb.y + aabb.height <= 0 ||
-      aabb.y >= this._height
-    );
-  }
-
-  private updateLayouts(): void {
-    const renderable: Element[] = [];
-    const stack: Element[] = [];
-
-    const roots = this.rootElements.map(id => this.elements.get(id)).filter(el => el !== undefined) as Element[];
-
-    for (let i = roots.length - 1; i >= 0; i--) {
-      const root = roots[i]!;
-      root.__parent = undefined;
-      stack.push(root);
-    }
-
-    while (stack.length > 0) {
-      const element = stack.pop()!;
-
-      if (element.type === ElementType.TEXT) {
-        this.measureTextElement(element as TextElement);
-      } else if (element.type === ElementType.RICH_TEXT) {
-        this.measureRichTextElement(element as RichTextElement);
-      } else if (element.type === ElementType.GROUP) {
-        const groupElement = element as GroupElement;
-        if (groupElement.layout) {
-          const availableSize = {
-            width: groupElement.width || this._width,
-            height: groupElement.height || this._height
-          }
-          groupElement.layout(groupElement, availableSize, groupElement.children);
-        }
-      }
-
-      renderable.push(element);
-
-      if (element.children && element.children.length > 0) {
-        for (let j = element.children.length - 1; j >= 0; j--) {
-          const child = element.children[j]!;
-          child.__parent = element;
-          stack.push(child);
-        }
-      }
-    }
-
-    this.renderableElementsCache = renderable;
-  }
-
-  private measureTextElement(element: TextElement): void {
-    const {
-      text = '',
-      font,
-      fontSize,
-      fontFamily,
-      fontWeight,
-      lineHeight,
-      maxLines,
-      width: specifiedWidth,
-      height: specifiedHeight
-    } = element;
-
-    const parsedFont = fontParser.parse(font);
-    const resolvedFontSize = fontSize ?? parsedFont.fontSize;
-    const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
-    const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
-    const resolvedLineHeight = lineHeight ?? parsedFont.lineHeight;
-
-    const measurement = textMeasurer.measure({
-      text,
-      fontSize: resolvedFontSize,
-      fontFamily: resolvedFontFamily,
-      fontWeight: resolvedFontWeight,
-      lineHeight: resolvedLineHeight,
-      maxWidth: specifiedWidth || Infinity, 
-      maxLines
-    });
-
-    element.__measurements = {
-      width: measurement.width,
-      height: measurement.height,
-      lines: measurement.lines,
-      lineHeight: measurement.lineHeight
-    };
-
-    let renderWidth: number;
-    let renderHeight: number;
-
-    if (specifiedWidth !== undefined) {
-      renderWidth = specifiedWidth;
-    } else {
-      renderWidth = measurement.width;
-    }
-
-    if (specifiedHeight !== undefined) {
-      renderHeight = specifiedHeight;
-    } else if (maxLines !== undefined && lineHeight !== undefined) {
-      renderHeight = Math.min(measurement.height, maxLines * lineHeight);
-    } else {
-      renderHeight = measurement.height;
-    }
-
-    element.__renderSize = { width: renderWidth, height: renderHeight };
-  }
-
-  private measureRichTextElement(element: RichTextElement): void {
-    const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = element;
-
-    if (!segments || segments.length === 0) {
-      element.__measurements = { width: 0, height: 0, lineHeight: elementLineHeight || 16.8, segments: [] };
-      element.__renderSize = { width: 0, height: 0 };
-      return;
-    }
-
-    const resolvedLineHeight = elementLineHeight || 16.8;
-    const maxWidth = specifiedWidth || Infinity;
-    const measuredSegments: { width: number; height: number; metrics: TextMetrics }[] = [];
-    let totalWidth = 0;
-    let totalHeight = 0;
-
-    for (const segment of segments) {
-      const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
-      const parsedFont = fontParser.parse(font);
-      const resolvedFontSize = fontSize ?? parsedFont.fontSize;
-      const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
-      const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
-      const resolvedSegmentLineHeight = lineHeight ?? resolvedLineHeight;
-
-      const measurement = textMeasurer.measure({
-        text,
-        fontSize: resolvedFontSize,
-        fontFamily: resolvedFontFamily,
-        fontWeight: resolvedFontWeight,
-        lineHeight: resolvedSegmentLineHeight,
-        maxWidth: maxWidth
-      });
-
-      if (measurement.lines.length > 0) {
-        measuredSegments.push({
-          width: measurement.width,
-          height: measurement.height,
-          metrics: measurement.lines[0]!.metrics
-        });
-        totalWidth = Math.max(totalWidth, measurement.width);
-        totalHeight += measurement.height;
-      }
-    }
-
-    if (measuredSegments.length > 0 && totalHeight === 0) {
-      totalHeight = resolvedLineHeight;
-    }
-
-    element.__measurements = {
-      width: totalWidth,
-      height: totalHeight,
-      lineHeight: resolvedLineHeight,
-      segments: measuredSegments
-    };
-
-    const renderWidth = specifiedWidth ?? totalWidth;
-    const renderHeight = element.height ?? totalHeight;
-
-    element.__renderSize = { width: renderWidth, height: renderHeight };
-  }
-
-  private buildRectPath(element: RectElement): void {
-    const { width, height, borderRadius } = element;
-    if (!width || !height) {
-      element.__path2D = undefined;
-      element.__relativeAABB = undefined;
-      return;
-    }
-
-    const x = 0;
-    const y = 0;
-    const w = pixelSnap(width, this.dpr);
-    const h = pixelSnap(height, this.dpr);
-
-    const path = new Path2D();
-
-    if (!borderRadius || borderRadius === 0) {
-      path.rect(x, y, w, h);
-    } else {
-      const radii = Array.isArray(borderRadius) ? borderRadius.map(r => pixelSnap(r, this.dpr)) : pixelSnap(borderRadius, this.dpr);
-      path.roundRect(x, y, w, h, radii);
-    }
-
-    element.__path2D = path;
-    element.__relativeAABB = {
-      minX: x,
-      minY: y,
-      maxX: x + w,
-      maxY: y + h,
-      width: w,
-      height: h
-    };
-  }
-
-  private buildLinePath(element: LineElement): void {
-    const { points } = element;
-    if (!points || points.length < 2) {
-      element.__path2D = undefined;
-      element.__relativeAABB = undefined;
-      return;
-    }
-
-    const path = new Path2D();
-    const [firstX, firstY] = points[0]!;
-    const snappedFirstX = pixelSnap(firstX, this.dpr);
-    const snappedFirstY = pixelSnap(firstY, this.dpr);
-
-    let minX = snappedFirstX;
-    let minY = snappedFirstY;
-    let maxX = snappedFirstX;
-    let maxY = snappedFirstY;
-
-    path.moveTo(snappedFirstX, snappedFirstY);
-
-    for (let i = 1; i < points.length; i++) {
-      const [px, py] = points[i]!;
-      const snappedX = pixelSnap(px, this.dpr);
-      const snappedY = pixelSnap(py, this.dpr);
-      path.lineTo(snappedX, snappedY);
-      minX = Math.min(minX, snappedX);
-      minY = Math.min(minY, snappedY);
-      maxX = Math.max(maxX, snappedX);
-      maxY = Math.max(maxY, snappedY);
-    }
-
-    element.__path2D = path;
-    element.__relativeAABB = {
-      minX,
-      minY,
-      maxX,
-      maxY,
-      width: maxX - minX,
-      height: maxY - minY
-    };
-  }
-
-  private buildPathElementPath(element: PathElement): void {
-    const { data } = element;
-    if (!data) {
-      element.__path2D = undefined;
-      element.__relativeAABB = undefined;
-      return;
-    }
-
-    const { path2D, aabb } = pathParser.parse(data, this.dpr);
-
-    element.__path2D = path2D;
-    if (aabb) {
-      element.__relativeAABB = aabb;
-    } else {
-      element.__relativeAABB = undefined;
-    }
-  }
-
-  private updateRenders(): void {
-    const cache = this.renderableElementsCache;
-    const viewportElements: Element[] = [];
-
-    for (let i = 0; i < cache.length; i++) {
-      const element = cache[i]!;
-      const parent = element.__parent;
-
-      const parentRenderX = parent?.__renderX ?? parent?.left ?? 0;
-      const parentRenderY = parent?.__renderY ?? parent?.top ?? 0;
-
-      let absoluteLeft = parentRenderX + (element.left || 0);
-      let absoluteTop = parentRenderY + (element.top || 0);
-
-      element.__renderX = absoluteLeft;
-      element.__renderY = absoluteTop;
-      this.calculateAABB(element);
-      element.isInViewport = !this.isNotInViewport(element);
-      if (element.isInViewport) {
-        viewportElements.push(element);
-      }
-      element.__hasAnimatingAncestor = element.__isAnimating || parent?.__hasAnimatingAncestor || parent?.__isAnimating || false;
-
-      const parentClipStack = parent?.__clipStack ?? [];
-      const currentClipStack = element.clip
-        ? [...parentClipStack, { clip: element.clip, element }]
-        : parentClipStack;
-      element.__clipStack = currentClipStack;
-    }
-    this.viewportElementsCache = viewportElements;
-  }
-
-  private calculateAABB(element: Element): void {
-    let width: number;
-    let height: number;
-    let minX: number;
-    let minY: number;
-    let maxX: number;
-    let maxY: number;
-
-    if (element.type === ElementType.TEXT && (element as TextElement).__renderSize) {
-      const textEl = element as TextElement;
-      width = textEl.__renderSize!.width;
-      height = textEl.__renderSize!.height;
-      minX = element.__renderX ?? 0;
-      minY = element.__renderY ?? 0;
-      maxX = minX + width;
-      maxY = minY + height;
-    } else if (element.type === ElementType.RICH_TEXT && (element as RichTextElement).__renderSize) {
-      const richEl = element as RichTextElement;
-      width = richEl.__renderSize!.width;
-      height = richEl.__renderSize!.height;
-      minX = element.__renderX ?? 0;
-      minY = element.__renderY ?? 0;
-      maxX = minX + width;
-      maxY = minY + height;
-    } else if (element.type === ElementType.RECT) {
-      const rectEl = element as RectElement;
-      if (!rectEl.width || !rectEl.height) {
-        width = rectEl.width ?? 10;
-        height = rectEl.height ?? 10;
-        minX = element.__renderX ?? 0;
-        minY = element.__renderY ?? 0;
-        maxX = minX + width;
-        maxY = minY + height;
-      } else {
-        this.buildRectPath(rectEl);
-        const rectBounds = rectEl.__relativeAABB!;
-        const offsetX = element.__renderX ?? 0;
-        const offsetY = element.__renderY ?? 0;
-        minX = offsetX + rectBounds.minX;
-        minY = offsetY + rectBounds.minY;
-        maxX = offsetX + rectBounds.maxX;
-        maxY = offsetY + rectBounds.maxY;
-        width = rectBounds.width;
-        height = rectBounds.height;
-      }
-    } else if (element.type === ElementType.LINE) {
-      const lineEl = element as LineElement;
-      if (!lineEl.points || lineEl.points.length < 2) {
-        width = element.width ?? 10;
-        height = element.height ?? 10;
-        minX = element.__renderX ?? 0;
-        minY = element.__renderY ?? 0;
-        maxX = minX + width;
-        maxY = minY + height;
-      } else {
-        this.buildLinePath(lineEl);
-        const lineBounds = lineEl.__relativeAABB!;
-        const offsetX = element.__renderX ?? 0;
-        const offsetY = element.__renderY ?? 0;
-        minX = offsetX + lineBounds.minX;
-        minY = offsetY + lineBounds.minY;
-        maxX = offsetX + lineBounds.maxX;
-        maxY = offsetY + lineBounds.maxY;
-        width = lineBounds.width;
-        height = lineBounds.height;
-      }
-    } else if (element.type === ElementType.PATH) {
-      const pathEl = element as PathElement;
-      if (!pathEl.data) {
-        width = element.width ?? 10;
-        height = element.height ?? 10;
-        minX = element.__renderX ?? 0;
-        minY = element.__renderY ?? 0;
-        maxX = minX + width;
-        maxY = minY + height;
-      } else {
-        this.buildPathElementPath(pathEl);
-        const pathBounds = pathEl.__relativeAABB!;
-        const offsetX = element.__renderX ?? 0;
-        const offsetY = element.__renderY ?? 0;
-        minX = offsetX + pathBounds.minX;
-        minY = offsetY + pathBounds.minY;
-        maxX = offsetX + pathBounds.maxX;
-        maxY = offsetY + pathBounds.maxY;
-        width = pathBounds.width;
-        height = pathBounds.height;
-      }
-    } else {
-      width = element.width ?? 10;
-      height = element.height ?? 10;
-      minX = element.__renderX ?? 0;
-      minY = element.__renderY ?? 0;
-      maxX = minX + width;
-      maxY = minY + height;
-    }
-
-    if (element.translate) {
-      minX += element.translate.x;
-      minY += element.translate.y;
-      maxX += element.translate.x;
-      maxY += element.translate.y;
-    }
-
-    const originX = minX + (element.transformOrigin?.x ?? 0);
-    const originY = minY + (element.transformOrigin?.y ?? 0);
-    if (element.scale) {
-      const corners = [
-        { x: minX, y: minY },
-        { x: maxX, y: minY },
-        { x: minX, y: maxY },
-        { x: maxX, y: maxY }
-      ];
-
-      let newMinX = Infinity;
-      let newMinY = Infinity;
-      let newMaxX = -Infinity;
-      let newMaxY = -Infinity;
-
-      for (const corner of corners) {
-        const scaledX = originX + (corner.x - originX) * element.scale.x;
-        const scaledY = originY + (corner.y - originY) * element.scale.y;
-        newMinX = Math.min(newMinX, scaledX);
-        newMinY = Math.min(newMinY, scaledY);
-        newMaxX = Math.max(newMaxX, scaledX);
-        newMaxY = Math.max(newMaxY, scaledY);
-      }
-
-      minX = newMinX;
-      minY = newMinY;
-      maxX = newMaxX;
-      maxY = newMaxY;
-    }
-
-    if (element.rotate) {
-      const corners = [
-        { x: minX, y: minY },
-        { x: maxX, y: minY },
-        { x: minX, y: maxY },
-        { x: maxX, y: maxY }
-      ];
-
-      const angle = (element.rotate * Math.PI) / 180;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-
-      let newMinX = Infinity;
-      let newMinY = Infinity;
-      let newMaxX = -Infinity;
-      let newMaxY = -Infinity;
-
-      for (const corner of corners) {
-        const dx = corner.x - originX;
-        const dy = corner.y - originY;
-        const rotatedX = originX + dx * cos - dy * sin;
-        const rotatedY = originY + dx * sin + dy * cos;
-        newMinX = Math.min(newMinX, rotatedX);
-        newMinY = Math.min(newMinY, rotatedY);
-        newMaxX = Math.max(newMaxX, rotatedX);
-        newMaxY = Math.max(newMaxY, rotatedY);
-      }
-
-      minX = newMinX;
-      minY = newMinY;
-      maxX = newMaxX;
-      maxY = newMaxY;
-    }
-
-    element.aabb ||= { x: 0, y: 0, right: 0, bottom: 0, width: 0, height: 0 };
-    width = maxX - minX;
-    height = maxY - minY;
-    element.aabb.x = minX
-    element.aabb.y = minY
-    element.aabb.right = maxX
-    element.aabb.bottom = maxY
-    element.aabb.width = width
-    element.aabb.height = height
-    // �?AABB 进行视口变换，转换到屏幕坐标系用于鼠标命中检�?
-    element.aabb = scaleAABBByViewport(element.aabb, this.viewport);
-  }
-
-  getCanvasElement(): HTMLCanvasElement {
-    return this.canvas;
-  }
-
   destroy(): void {
     if (!this.initialized) return;
 
-    this.canvas.removeEventListener('click', this.handleClick.bind(this));
-    this.canvas.removeEventListener('mousemove', this.handleMouseMove.bind(this));
+    this._canvas.removeEventListener('click', this.handleClick.bind(this));
+    this._canvas.removeEventListener('mousemove', this.handleMouseMove.bind(this));
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
@@ -823,237 +231,110 @@ export class Canvas {
     if (this.dprInterval) clearInterval(this.dprInterval);
     this.dprInterval = null;
     this.detectFontTimer = null;
-    this.dprInterval = null;
-    this.elements.clear();
-    this.animations.clear();
+    this.dprInterval = null; 
     this.eventListeners.clear();
     this.initialized = false;
   }
 
   resize(width: number, height: number): void {
     if (!this.initialized || !this.renderer) return;
-    this.dpr = window.devicePixelRatio;
-    this._width = pixelSnapFloor(width, this.dpr); // 此处向下取整，确保像素整�?
-    this._height = pixelSnapFloor(height, this.dpr); // 此处向下取整，确保像素整�?
-    this._width = round2(this._width); // 保留2位小�? 超过2位小数会导致画布偶尔出现模糊，主要是 style.width 无法支持更多的小数位
-    this._height = round2(this._height); // 保留2位小�? 超过2位小数会导致画布偶尔出现模糊，主要是 style.height 无法支持更多的小数位
+    this._dpr = window.devicePixelRatio;
+    this._width = pixelSnapFloor(width, this._dpr); // 此处向下取整，确保像素整数
+    this._height = pixelSnapFloor(height, this._dpr); // 此处向下取整，确保像素整数
+    this._width = round2(this._width); // 保留2位小数, 超过2位小数会导致画布偶尔出现模糊，主要是 style.width 无法支持更多的小数位
+    this._height = round2(this._height); // 保留2位小数, 超过2位小数会导致画布偶尔出现模糊，主要是 style.height 无法支持更多的小数位
     console.log('Canvas resized to:', this._width, this._height);
-    this.canvas.style.width = `${this._width}px`;
-    this.canvas.style.height = `${this._height}px`;
-    this.renderer.resize(this._width, this._height, this.dpr);
-    this.viewport.right = this._width;
-    this.viewport.bottom = this._height;
-  }
-
-  getViewport(): Viewport {
-    return { ...this.viewport };
+    this._canvas.style.width = `${this._width}px`;
+    this._canvas.style.height = `${this._height}px`;
+    this.renderer.resize(this._width, this._height, this._dpr);
+    this._viewport.right = this._width;
+    this._viewport.bottom = this._height;
   }
 
   resetViewport(): void {
-    this.viewport.left = 0;
-    this.viewport.top = 0;
-    this.viewport.right = this._width;
-    this.viewport.bottom = this._height;
-    this.viewport.prevScale = 1;
-    this.viewport.zoomFactor = 1.1;
+    this._viewport.left = 0;
+    this._viewport.top = 0;
+    this._viewport.right = this._width;
+    this._viewport.bottom = this._height;
+    this._viewport.prevScale = 1;
+    this._viewport.zoomFactor = 1.1;
 
-    this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
-    this.renderer?.setScale(this.viewport.prevScale, this.viewport.prevScale);
-    this.needsUpdateRenders = true;
-    this.needsPaint = true;
+    this._backtree.resetTransform();
+    this._contentTree.resetTransform();
+    this._popoverTree.resetTransform();
   }
 
   zoom(scale: number, anchorX?: number, anchorY?: number): void {
     const ax = anchorX ?? 0;
     const ay = anchorY ?? 0;
 
-    this.viewport.left = ax + scale * (this.viewport.left - ax);
-    this.viewport.top = ay + scale * (this.viewport.top - ay);
-    this.viewport.right = ax + scale * (this.viewport.right - ax);
-    this.viewport.bottom = ay + scale * (this.viewport.bottom - ay);
-    this.viewport.prevAnchor = { x: ax, y: ay };
-    this.viewport.prevScale *= scale
-    this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
-    this.renderer?.setScale(this.viewport.prevScale, this.viewport.prevScale);
-
-    this.needsUpdateRenders = true;
-    this.needsPaint = true;
+    this._viewport.left = ax + scale * (this._viewport.left - ax);
+    this._viewport.top = ay + scale * (this._viewport.top - ay);
+    this._viewport.right = ax + scale * (this._viewport.right - ax);
+    this._viewport.bottom = ay + scale * (this._viewport.bottom - ay);
+    this._viewport.prevAnchor = { x: ax, y: ay };
+    this._viewport.prevScale *= scale
+    this._contentTree.setTranslate(this._viewport.left, this._viewport.top);
+    this._contentTree.setScale(this._viewport.prevScale, this._viewport.prevScale);
   }
 
   zoomIn(anchorX?: number, anchorY?: number): void {
-    this.zoom(this.viewport.zoomFactor, anchorX, anchorY);
+    this.zoom(this._viewport.zoomFactor, anchorX, anchorY);
   }
 
   zoomOut(anchorX?: number, anchorY?: number): void {
-    this.zoom(1 / this.viewport.zoomFactor, anchorX, anchorY);
+    this.zoom(1 / this._viewport.zoomFactor, anchorX, anchorY);
   }
 
   pan(deltaX: number, deltaY: number): void {
-    this.viewport.left += deltaX;
-    this.viewport.top += deltaY;
-    this.viewport.right += deltaX;
-    this.viewport.bottom += deltaY;
-    this.renderer?.setTranslate(this.viewport.left, this.viewport.top);
-    this.needsUpdateRenders = true;
-    this.needsPaint = true;
+    this._viewport.left += deltaX;
+    this._viewport.top += deltaY;
+    this._viewport.right += deltaX;
+    this._viewport.bottom += deltaY;
+    this._contentTree.setTranslate(this._viewport.left, this._viewport.top);
   }
 
-  addElement(element: AnyElement, parent?: Element): void {
+  addElement(element: AnyElement, layer: Layer = 'content'): void {
     if (!this.initialized) return;
-
-    if (element.type === ElementType.IMAGE) {
-      const imageElement = element as ImageElement;
-
-      if (this.imageCache.has(imageElement.src)) {
-        const cachedImage = this.imageCache.get(imageElement.src)!;
-        imageElement.image = cachedImage;
-        if (!imageElement.width && !imageElement.height) {
-          imageElement.width = cachedImage.width;
-          imageElement.height = cachedImage.height;
-        } else if (imageElement.width && !imageElement.height) {
-          imageElement.height = cachedImage.height * (imageElement.width / cachedImage.width);
-        } else if (!imageElement.width && imageElement.height) {
-          imageElement.width = cachedImage.width * (imageElement.height / cachedImage.height);
-        }
-        this.needsUpdateLayout = true;
-      } else {
-        const img = new Image();
-        img.src = imageElement.src;
-        img.onload = () => {
-          this.imageCache.set(imageElement.src, img);
-          imageElement.image = img;
-          if (!imageElement.width && !imageElement.height) {
-            imageElement.width = img.width;
-            imageElement.height = img.height;
-          } else if (imageElement.width && !imageElement.height) {
-            imageElement.height = img.height * (imageElement.width / img.width);
-          } else if (!imageElement.width && imageElement.height) {
-            imageElement.width = img.width * (imageElement.height / img.height);
-          }
-          this.needsUpdateLayout = true;
-        };
-      }
+    if (layer === 'background') {
+      this._backtree.addElement(element);
+    } else if (layer === 'content') {
+      this._contentTree.addElement(element);
+    } else if (layer === 'popover') {
+      this._popoverTree.addElement(element);
     }
-
-    if (parent) {
-      element.parentId = parent.id;
-      element.__parent = parent;
-      if (parent.type === ElementType.GROUP) {
-        (parent as GroupElement).addChild(element);
-      }
-    } else {
-      this.rootElements.push(element.id);
-    }
-
-    this.elements.set(element.id, element);
-    this.needsUpdateLayout = true;
   }
 
-  removeElement(elementId: string): void {
+  removeElement(elemOrId: string | AnyElement): void {
     if (!this.initialized) return;
 
-    const element = this.elements.get(elementId);
-    if (element) {
-      if (!element.parentId) {
-        const index = this.rootElements.indexOf(elementId);
-        if (index > -1) {
-          this.rootElements.splice(index, 1);
-        }
-      }
-
-      const parent = element.__parent;
-      if (parent && parent.type === ElementType.GROUP) {
-        (parent as GroupElement).removeChild(elementId);
-      }
-    }
-
-    this.elements.delete(elementId);
-
-    for (const [animId, anim] of this.animations) {
-      if (anim.elementId === elementId) {
-        this.animations.delete(animId);
-      }
-    }
-
-    for (const elem of this.elements.values()) {
-      if (elem.children) {
-        const index = elem.children.findIndex(c => c.id === elementId);
-        if (index !== -1) {
-          elem.children.splice(index, 1);
-        }
-      }
-    }
-    this.needsUpdateLayout = true;
+    this._backtree.removeElement(elemOrId);
+    this._contentTree.removeElement(elemOrId);
+    this._popoverTree.removeElement(elemOrId);
   }
 
   clearAllElements(): void {
     if (!this.initialized) return;
 
-    this.elements.clear();
-    this.rootElements = [];
-    this.animations.clear();
-    this.renderableElementsCache = [];
-    this.needsUpdateRenders = true;
-    this.needsUpdateLayout = true;
-    this.needsPaint = true;
+    this._backtree.clearAllElements();
+    this._contentTree.clearAllElements();
+    this._popoverTree.clearAllElements();
   }
 
-  updateElement(elementId: string, properties: Partial<AnyElement>): void {
-    if (!this.initialized) return;
-
-    const element = this.elements.get(elementId);
-    if (!element) return;
-
-    const updatedElement = { ...element, ...properties };
-    this.elements.set(elementId, updatedElement as any);
-
-    const keys = Object.keys(properties);
-    if (keys.some(key => layoutProps.has(key))) {
-      this.needsUpdateLayout = true;
-    } else if (keys.some(key => renderProps.has(key))) {
-      this.needsUpdateRenders = true;
-    } else {
-      this.needsPaint = true;
-    }
+  getElement(elementId: string): AnyElement | undefined {
+    return this._popoverTree.getElement(elementId) || this._contentTree.getElement(elementId) || this._backtree.getElement(elementId);
   }
 
   animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
-    if (!this.initialized) return;
-
-    const valueType: 'number' | 'color' = isColorValue(from) && isColorValue(to) ? 'color' : 'number';
-
-    const animation: Animation = {
-      elementId,
-      property,
-      from,
-      to,
-      duration,
-      startTime: performance.now(),
-      ease: ease as EasingName,
-      id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      valueType,
-      reverse,
-      forever,
-      isReversing: false
-    };
-
-    this.animations.set(animation.id, animation);
+    const elem = this.getElement(elementId);
+    if (!elem) return;
+    elem.animate(property, from, to, duration, ease, reverse, forever);
   }
 
   animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
-    if (!this.initialized) return;
-
-    if (property === 'rotate') {
-      const fromValue = from as number;
-      const toValue = to as number;
-      this.animate(elementId, 'rotate', fromValue, toValue, duration, ease, reverse, forever);
-    } else {
-      const fromObj = from as { x: number; y: number };
-      const toObj = to as { x: number; y: number };
-
-      this.animate(elementId, `${property}.x`, fromObj.x, toObj.x, duration, ease, reverse, forever);
-      this.animate(elementId, `${property}.y`, fromObj.y, toObj.y, duration, ease, reverse, forever);
-    }
+    const elem = this.getElement(elementId);
+    if (!elem) return;
+    elem.animateTransform(property, from, to, duration, ease, reverse, forever);
   }
 
   addEventListener(event: string, listener: (event: any) => void): void {
@@ -1069,10 +350,6 @@ export class Canvas {
     if (index > -1) {
       listeners.splice(index, 1);
     }
-  }
-
-  getCanvas(): HTMLCanvasElement {
-    return this.canvas;
   }
 }
 

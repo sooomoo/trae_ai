@@ -1,123 +1,29 @@
-import { Element, GroupElement, type Clip } from "./canvas.share";
+import { GroupElement, type AnyElement, type Clip } from "./canvas.share";
 
-
-// Flex layout options
-export interface FlexLayoutOptions {
-    flexDirection?: 'row' | 'column';
-    justifyContent?: 'flex-start' | 'flex-end' | 'center' | 'space-between' | 'space-around';
-    alignItems?: 'flex-start' | 'flex-end' | 'center' | 'stretch';
-    flexWrap?: 'nowrap' | 'wrap';
-}
-
-export function performFlexLayout(element: GroupElement, availableSize: { width: number; height: number }, children: Element[]): void {
-    if (!children || children.length === 0) return;
- 
-    let layoutOptions = element.layoutOptions as FlexLayoutOptions;
-    console.log('layoutOptions', layoutOptions);
-    if (!layoutOptions) {
-        layoutOptions = {};
-    }
-
-    const flexDirection = layoutOptions.flexDirection || 'row';
-    const justifyContent = layoutOptions.justifyContent || 'flex-start';
-    const alignItems = layoutOptions.alignItems || 'center';
-
-    const availableWidth = element.width || availableSize.width;
-    const availableHeight = element.height || availableSize.height;
-
-    if (flexDirection === 'row') {
-        let totalChildWidth = 0;
-        for (const child of children) {
-            if (child.width) {
-                totalChildWidth += child.width;
-            }
-        }
-
-        let spacing = 0;
-        if (justifyContent === 'space-between' && children.length > 1) {
-            spacing = (availableWidth - totalChildWidth) / (children.length - 1);
-        } else if (justifyContent === 'space-around' && children.length > 0) {
-            spacing = (availableWidth - totalChildWidth) / (children.length * 2);
-        }
-        console.log('spacing', spacing, availableWidth, justifyContent, totalChildWidth, children.length);
-
-        let x = 0;
-        if (justifyContent === 'center') {
-            x = (availableWidth - totalChildWidth) / 2;
-        } else if (justifyContent === 'flex-end') {
-            x = availableWidth - totalChildWidth;
-        } else if (justifyContent === 'space-around') {
-            x = spacing;
-        }
-
-        for (const child of children) {
-            child.left = x;
-            child.top = 0;
-
-            if (alignItems === 'center') {
-                child.top = (availableHeight - (child.height || 0)) / 2;
-            } else if (alignItems === 'flex-end') {
-                child.top = availableHeight - (child.height || 0);
-            }
-
-            if (justifyContent === 'space-around') {
-                x += (child.width || 0) + spacing * 2;
-            } else {
-                x += (child.width || 0) + spacing;
-            }
-        }
-    } else {
-        let totalChildHeight = 0;
-        for (const child of children) {
-            if (child.height) {
-                totalChildHeight += child.height;
-            }
-        }
-
-        let spacing = 0;
-        if (justifyContent === 'space-between' && children.length > 1) {
-            spacing = (availableHeight - totalChildHeight) / (children.length - 1);
-        } else if (justifyContent === 'space-around' && children.length > 0) {
-            spacing = (availableHeight - totalChildHeight) / (children.length * 2);
-        }
-
-        let y = 0;
-        if (justifyContent === 'center') {
-            y = (availableHeight - totalChildHeight) / 2;
-        } else if (justifyContent === 'flex-end') {
-            y = availableHeight - totalChildHeight;
-        } else if (justifyContent === 'space-around') {
-            y = spacing;
-        }
-
-        for (const child of children) {
-            child.left = 0;
-            child.top = y;
-
-            if (alignItems === 'center') {
-                child.left = (availableWidth - (child.width || 0)) / 2;
-            } else if (alignItems === 'flex-end') {
-                child.left = availableWidth - (child.width || 0);
-            }
-
-            if (justifyContent === 'space-around') {
-                y += (child.height || 0) + spacing * 2;
-            } else {
-                y += (child.height || 0) + spacing;
-            }
-        }
-    }
-}
+export type FlexDirection = 'row' | 'column';
+export type FlexJustifyContent = 'flex-start' | 'flex-end' | 'center' | 'space-between' | 'space-around';
+export type FlexAlignItems = 'flex-start' | 'flex-end' | 'center' | 'stretch';
+export type FlexFlexWrap = 'nowrap' | 'wrap';
 
 export class FlexGroupElement extends GroupElement {
+    flexDirection?: FlexDirection;
+    justifyContent?: FlexJustifyContent;
+    alignItems?: FlexAlignItems;
+    flexWrap?: FlexFlexWrap;
+    gap?: number;
+
     constructor(options: {
         id?: string;
         left?: number;
         top?: number;
         width?: number;
         height?: number;
-        layoutOptions?: FlexLayoutOptions;
-        children?: Element[];
+        flexDirection?: FlexDirection;
+        justifyContent?: FlexJustifyContent;
+        alignItems?: FlexAlignItems;
+        flexWrap?: FlexFlexWrap;
+        gap?: number;
+        children?: AnyElement[];
         fill?: string;
         stroke?: string;
         strokeWidth?: number;
@@ -127,6 +33,7 @@ export class FlexGroupElement extends GroupElement {
         rotate?: number;
         transformOrigin?: { x: number; y: number };
         clip?: Clip;
+        borderRadius?: number | number[];
     }) {
         super({
             id: options.id,
@@ -134,8 +41,6 @@ export class FlexGroupElement extends GroupElement {
             top: options.top,
             width: options.width,
             height: options.height,
-            layout: performFlexLayout,
-            layoutOptions: options.layoutOptions,
             children: options.children,
             fill: options.fill,
             stroke: options.stroke,
@@ -145,7 +50,115 @@ export class FlexGroupElement extends GroupElement {
             scale: options.scale,
             rotate: options.rotate,
             transformOrigin: options.transformOrigin,
-            clip: options.clip
+            clip: options.clip,
+            borderRadius: options.borderRadius,
         });
+        this.flexDirection = options.flexDirection || 'row';
+        this.justifyContent = options.justifyContent || 'flex-start';
+        this.alignItems = options.alignItems || 'center';
+        this.flexWrap = options.flexWrap || 'nowrap';
+        this.gap = options.gap || 0;
+    }
+
+    measure(aw: number, ah: number): void {
+        if (!this.children || this.children.length === 0) return;
+
+        const flexDirection = this.flexDirection || 'row';
+        const justifyContent = this.justifyContent || 'flex-start';
+        const alignItems = this.alignItems || 'center';
+        const flexWrap = this.flexWrap || 'nowrap';
+        const gap = this.gap || 0;
+
+        const availableWidth = this.width || aw;
+        const availableHeight = this.height || ah;
+
+        if (flexDirection === 'row') {
+            let totalChildWidth = 0;
+            for (const child of this.children) {
+                if (child._finalWidth) {
+                    totalChildWidth += child._finalWidth;
+                }
+            }
+
+            let spacing = 0;
+            if (justifyContent === 'space-between' && this.children.length > 1) {
+                spacing = (availableWidth - totalChildWidth) / (this.children.length - 1);
+            } else if (justifyContent === 'space-around' && this.children.length > 0) {
+                spacing = (availableWidth - totalChildWidth) / (this.children.length * 2);
+            }
+            console.log('spacing', totalChildWidth, spacing, availableWidth, justifyContent, totalChildWidth, this.children.length);
+
+            let x = 0;
+            if (justifyContent === 'center') {
+                x = (availableWidth - totalChildWidth) / 2;
+            } else if (justifyContent === 'flex-end') {
+                x = availableWidth - totalChildWidth;
+            } else if (justifyContent === 'space-around') {
+                x = spacing;
+            }
+
+            for (const child of this.children) {
+                child.left = x;
+                child.top = 0;
+
+                if (alignItems === 'center') {
+                    child.top = (availableHeight - (child._finalHeight || 0)) / 2;
+                } else if (alignItems === 'flex-end') {
+                    child.top = availableHeight - (child._finalHeight || 0);
+                }
+
+                if (justifyContent === 'space-around') {
+                    x += (child._finalWidth || 0) + spacing * 2;
+                } else {
+                    x += (child._finalWidth || 0) + spacing;
+                }
+            }
+        } else {
+            let totalChildHeight = 0;
+            for (const child of this.children) {
+                if (child._finalHeight) {
+                    totalChildHeight += child._finalHeight;
+                }
+            }
+
+            let spacing = 0;
+            if (justifyContent === 'space-between' && this.children.length > 1) {
+                spacing = (availableHeight - totalChildHeight) / (this.children.length - 1);
+            } else if (justifyContent === 'space-around' && this.children.length > 0) {
+                spacing = (availableHeight - totalChildHeight) / (this.children.length * 2);
+            }
+
+            let y = 0;
+            if (justifyContent === 'center') {
+                y = (availableHeight - totalChildHeight) / 2;
+            } else if (justifyContent === 'flex-end') {
+                y = availableHeight - totalChildHeight;
+            } else if (justifyContent === 'space-around') {
+                y = spacing;
+            }
+
+            for (const child of this.children) {
+                child.left = 0;
+                child.top = y;
+
+                if (alignItems === 'center') {
+                    child.left = (availableWidth - (child._finalWidth || 0)) / 2;
+                } else if (alignItems === 'flex-end') {
+                    child.left = availableWidth - (child._finalWidth || 0);
+                }
+
+                if (justifyContent === 'space-around') {
+                    y += (child._finalHeight || 0) + spacing * 2;
+                } else {
+                    y += (child._finalHeight || 0) + spacing;
+                }
+            }
+        }
+
+        this._finalWidth = availableWidth;
+        this._finalHeight = availableHeight;
+        this._applyDefaultClip();
+        this._buildPath();
+        this._buildDefaultRelativeAABB();
     }
 }

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Canvas, RectElement, TextElement, LineElement, PathElement, ImageElement, RichTextElement, GroupElement, parseRichText } from './canvas/canvas'; 
+import { Canvas, RectElement, TextElement, LineElement, PathElement, ImageElement, RichTextElement, GroupElement, parseRichText, FlexGroupElement } from './canvas/canvas';
 import { CanvasContainer } from './canvas/canvas.container';
-import { performFlexLayout, type FlexLayoutOptions } from './canvas/layout.flex';
 
 // Canvas ref
 const canvasContainerRef = ref<HTMLDivElement | null>(null);
@@ -24,17 +23,22 @@ onMounted(() => {
 
   // Create canvas instance based on container size
   canvas = canvasContainer.canvas;
-  
+
   canvas.addEventListener('click', (_event) => {
-    console.log('click', _event); 
+    console.log('click', _event);
   });
 
-  canvas.addEventListener('mouseenter', (_event) => { 
+  canvas.addEventListener('mouseenter', (_event) => {
   });
 
-  canvas.addEventListener('mouseleave', (_event) => { 
+  canvas.addEventListener('mouseleave', (_event) => {
   });
-  canvas.enableWheelZoom();
+  canvas.canvas.addEventListener('wheel', (evt: WheelEvent) => {
+    if (evt.ctrlKey) {
+      evt.preventDefault();
+      canvas?.zoomByMouseWheel(evt);
+    }
+  });
 });
 
 onUnmounted(() => {
@@ -48,7 +52,7 @@ function createBasicDemo() {
   if (!canvas || demosCreated.value.has('basic')) return;
 
   // Create a colored rectangle with rounded corners
-  const rect = new RectElement({
+  const animatedRect = new RectElement({
     id: 'animatedRect',
     left: 100,
     top: 50,
@@ -59,7 +63,8 @@ function createBasicDemo() {
     stroke: '#2980b9',
     strokeWidth: 2
   });
-  canvas.addElement(rect);
+  canvas.addElement(animatedRect);
+  animatedRect.animate('left', 100, 500, 2000, 'easeInOutCubic', true, true);
 
   const rect2 = new RectElement({
     left: 120,
@@ -84,11 +89,12 @@ function createBasicDemo() {
   });
   canvas.addElement(text);
 
+
   // Create text element
   const text3 = new TextElement({
     left: 60,
     top: 320,
-    width: 300,
+    width: 290,
     text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其"镶嵌演化"模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
     fill: '#000',
     maxLines: 3,
@@ -275,8 +281,8 @@ function createBasicDemo() {
     points: [[400, 30], [600, 150], [700, 80], [500, 250]],
     stroke: '#e74c3c',
     strokeWidth: 3,
-    lineCap: 'round',
-    lineJoin: 'round'
+    // lineCap: 'round',
+    // lineJoin: 'round', 
   });
   canvas.addElement(line);
 
@@ -594,7 +600,7 @@ function createBasicDemo() {
   // RichText Demo
   const richTextTitle = new TextElement({
     left: 1100,
-    top:  0,
+    top: 0,
     text: 'RichText Demo',
     fill: '#000',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
@@ -637,18 +643,15 @@ function createFlexDemo() {
   canvas.addElement(flexSectionTitle);
 
   // Create flex layout container - row with space-around
-  const flexContainerRow = new GroupElement({
+  const flexContainerRow = new FlexGroupElement({
     left: 100,
     top: 410,
     width: 600,
     height: 80,
-    fill: '#ecf0f1', 
-    layoutOptions: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      alignItems: 'center'
-    } as FlexLayoutOptions,
-    layout: performFlexLayout, 
+    fill: '#333',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center'
   });
   canvas.addElement(flexContainerRow);
 
@@ -662,23 +665,19 @@ function createFlexDemo() {
       fill: `hsl(${i * 90}, 70%, 50%)`,
       borderRadius: 5
     });
-    canvas.addElement(flexItem, flexContainerRow);
+    flexContainerRow.addChild(flexItem);
   }
 
   // Create flex layout container - column with center
-  const flexContainerCol = new GroupElement({
+  const flexContainerCol = new FlexGroupElement({
     left: 100,
     top: 510,
     width: 600,
     height: 100,
-    fill: '#bdc3c7', 
-    layoutOptions: {
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'center'
-    },
-    layout: performFlexLayout, 
-    children: []
+    fill: '#bdc3c7',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'center'
   });
   canvas.addElement(flexContainerCol);
 
@@ -691,7 +690,7 @@ function createFlexDemo() {
     fill: '#1abc9c',
     borderRadius: 3
   });
-  canvas.addElement(flexColItem1, flexContainerCol);
+  flexContainerCol.addChild(flexColItem1);
 
   const flexColItem2 = new RectElement({
     left: 0,
@@ -701,7 +700,7 @@ function createFlexDemo() {
     fill: '#16a085',
     borderRadius: 3
   });
-  canvas.addElement(flexColItem2, flexContainerCol);
+  flexContainerCol.addChild(flexColItem2);
 
   const flexColItem3 = new RectElement({
     left: 0,
@@ -711,31 +710,21 @@ function createFlexDemo() {
     fill: '#148f77',
     borderRadius: 3
   });
-  canvas.addElement(flexColItem3, flexContainerCol);
+  flexContainerCol.addChild(flexColItem3);
 
   demosCreated.value.add('flex');
 }
 
 function createRelativeDemo() {
   if (!canvas || demosCreated.value.has('relative')) return;
-
-  // Relative Layout Demo Section
-  const relativeSectionTitle = new TextElement({
-    left: 800,
-    top: 100,
-    text: 'Relative Layout Demo',
-    fill: '#2c3e50',
-    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-  canvas.addElement(relativeSectionTitle);
-
+ 
   // Create relative layout container
   const relativeContainer = new GroupElement({
     left: 780,
     top: 130,
     width: 300,
     height: 450,
-    fill: '#d5dbdb', 
+    fill: '#d5dbdb',
     children: []
   });
   canvas.addElement(relativeContainer);
@@ -750,55 +739,58 @@ function createRelativeDemo() {
     fill: '#e67e22',
     borderRadius: 5
   });
-  canvas.addElement(relativeItem1, relativeContainer);
+  relativeContainer.addChild(relativeItem1);
 
-  const relativeItem2 = new RectElement({
-    left: 110,
-    top: 30,
-    width: 80,
-    height: 60,
-    fill: '#d35400',
-    borderRadius: 5
-  });
-  canvas.addElement(relativeItem2, relativeContainer);
+  relativeItem1.animate('top', 10, 150, 1500, 'easeInOutSine', true, true);
 
-  const relativeItem3 = new RectElement({
-    left: 210,
-    top: 50,
-    width: 80,
-    height: 60,
-    fill: '#a84300',
-    borderRadius: 5
-  });
-  canvas.addElement(relativeItem3, relativeContainer);
+  // const relativeItem2 = new RectElement({
+  //   left: 110,
+  //   top: 30,
+  //   width: 80,
+  //   height: 60,
+  //   fill: '#d35400',
+  //   borderRadius: 5
+  // });
+  // relativeContainer.addChild(relativeItem2);
 
-  const relativeText1 = new TextElement({
-    id: 'relativeText1',
-    left: 30,
-    top: 80,
-    text: 'Item 1',
-    fill: '#000',
-    font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-  canvas.addElement(relativeText1, relativeContainer);
+  // const relativeItem3 = new RectElement({
+  //   left: 210,
+  //   top: 50,
+  //   width: 80,
+  //   height: 60,
+  //   fill: '#a84300',
+  //   borderRadius: 5
+  // });
+  // relativeContainer.addChild(relativeItem3);
 
-  const relativeText2 = new TextElement({
-    left: 130,
-    top: 100,
-    text: 'Item 2',
-    fill: '#000',
-    font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-  canvas.addElement(relativeText2, relativeContainer);
+  // const relativeText1 = new TextElement({
+  //   id: 'relativeText1',
+  //   left: 30,
+  //   top: 80,
+  //   text: 'Item 1',
+  //   fill: '#000',
+  //   font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  // });
+  // relativeContainer.addChild(relativeText1);
+  // relativeText1.animate('top', 80, 220, 1500, 'easeInOutSine', true, true);
 
-  const relativeText3 = new TextElement({
-    left: 230,
-    top: 120,
-    text: 'Item 3',
-    fill: '#000',
-    font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-  canvas.addElement(relativeText3, relativeContainer);
+  // const relativeText2 = new TextElement({
+  //   left: 130,
+  //   top: 100,
+  //   text: 'Item 2',
+  //   fill: '#000',
+  //   font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  // });
+  // relativeContainer.addChild(relativeText2);
+
+  // const relativeText3 = new TextElement({
+  //   left: 230,
+  //   top: 120,
+  //   text: 'Item 3',
+  //   fill: '#000',
+  //   font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  // });
+  // relativeContainer.addChild(relativeText3);
 
   demosCreated.value.add('relative');
 }
@@ -816,20 +808,18 @@ function createAnimationDemo() {
   });
   canvas.addElement(layoutAnimSectionTitle);
 
-  const layoutAnimContainer = new GroupElement({
+  const layoutAnimContainer = new FlexGroupElement({
     id: 'layoutAnimContainer',
     left: 100,
     top: 650,
     width: 400,
     height: 100,
     fill: '#3498db',
-    layoutOptions: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      alignItems: 'center'
-    },
-    layout: performFlexLayout,
-    children: []
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    gap: 10,
+    flexWrap: 'nowrap'
   });
   canvas.addElement(layoutAnimContainer);
 
@@ -842,7 +832,7 @@ function createAnimationDemo() {
       fill: `hsl(${i * 72}, 70%, 60%)`,
       borderRadius: 8
     });
-    canvas.addElement(layoutAnimItem, layoutAnimContainer);
+    layoutAnimContainer.addChild(layoutAnimItem);
 
     const layoutAnimText = new TextElement({
       left: 0,
@@ -851,65 +841,67 @@ function createAnimationDemo() {
       fill: '#ffffff',
       font: '20px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
     });
-    canvas.addElement(layoutAnimText, layoutAnimContainer);
+    layoutAnimContainer.addChild(layoutAnimText);
   }
 
+  layoutAnimContainer.animate('left', 100, 600, 3000, 'easeInOutCubic', true, true);
   demosCreated.value.add('animation');
 }
 
 function createEventDemo() {
   if (!canvas || demosCreated.value.has('event')) return;
 
-  const eventSectionTitle = new TextElement({
-    left: 600,
-    top: 50,
-    text: 'Event Demo - Click, Hover',
-    fill: '#2c3e50',
-    font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
-  });
-  canvas.addElement(eventSectionTitle);
+  // const eventSectionTitle = new TextElement({
+  //   left: 600,
+  //   top: 50,
+  //   text: 'Event Demo - Click, Hover',
+  //   fill: '#2c3e50',
+  //   font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+  // });
+  // canvas.addElement(eventSectionTitle);
 
-  const eventRect = new RectElement({
+  const eventRect = new FlexGroupElement({
     id: 'eventRect',
     left: 600,
-    top: 100,
+    top: 80,
     width: 200,
     height: 100,
     fill: '#3498db',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+    flexWrap: 'nowrap',
     borderRadius: 10
   });
   canvas.addElement(eventRect);
 
-  const eventText = new TextElement({
-    left: 650,
-    top: 140,
+  const eventText = new TextElement({ 
     text: 'Click Me!',
-    fill: '#ffffff',
-    font: '20px "阿里巴巴普惠体 3.0", "Courier New", monospace'
+    fill: '#f00',
   });
-  canvas.addElement(eventText, eventRect);
+  eventRect.addChild(eventText);
 
-  canvas.addEventListener('click', (event) => {
-    console.log(event);
+  // canvas.addEventListener('click', (event) => {
+  //   console.log(event);
 
-    if (event.element.id === 'eventRect') {
-      canvas?.updateElement('eventRect', { fill: '#e74c3c' });
-      canvas?.updateElement(eventText.id, { text: 'Clicked!' });
-    }
-  });
+  //   if (event.element.id === 'eventRect') {
+  //     eventRect.update({ fill: '#e74c3c' });
+  //     eventText.update({ text: 'Clicked!' });
+  //   }
+  // });
 
-  canvas.addEventListener('mouseenter', (event) => {
-    if (event.element.id === 'eventRect') {
-      canvas?.updateElement('eventRect', { fill: '#2ecc71' });
-    }
-  });
+  // canvas.addEventListener('mouseenter', (event) => {
+  //   if (event.element.id === 'eventRect') {
+  //     eventRect.update({ fill: '#2ecc71' });
+  //   }
+  // });
 
-  canvas.addEventListener('mouseleave', (event) => {
-    if (event.element.id === 'eventRect') {
-      canvas?.updateElement('eventRect', { fill: '#3498db' });
-      canvas?.updateElement(eventText.id, { text: 'Click Me!' });
-    }
-  });
+  // canvas.addEventListener('mouseleave', (event) => {
+  //   if (event.element.id === 'eventRect') {
+  //     eventRect.update({ fill: '#3498db' }); 
+  //   }
+  // });
 
   demosCreated.value.add('event');
 }
@@ -926,7 +918,7 @@ function createClearDemo() {
   });
   canvas.addElement(clearSectionTitle);
 
-  const clearButton = new RectElement({
+  const clearButton = new GroupElement({
     id: 'clearButton',
     left: 50,
     top: 790,
@@ -944,9 +936,9 @@ function createClearDemo() {
     fill: '#ffffff',
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(clearButtonText, clearButton);
+  clearButton.addChild(clearButtonText);
 
-  const addButton = new RectElement({
+  const addButton = new GroupElement({
     id: 'addButton',
     left: 220,
     top: 790,
@@ -964,7 +956,7 @@ function createClearDemo() {
     fill: '#ffffff',
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
-  canvas.addElement(addButtonText, addButton);
+  addButton.addChild(addButtonText);
 
   canvas.addEventListener('click', (event) => {
     if (event.element.id === 'clearButton') {
@@ -982,13 +974,6 @@ function createClearDemo() {
 
 function startAnimations() {
   if (!canvas) return;
-
-  canvas?.animate('animatedRect', 'left', 100, 500, 2000, 'easeInOutCubic', true, true);
-
-  canvas?.animate('relativeItem1', 'top', 10, 150, 1500, 'easeInOutSine', true, true);
-  canvas?.animate('relativeText1', 'top', 80, 220, 1500, 'easeInOutSine', true, true);
-
-  canvas?.animate('layoutAnimContainer', 'left', 100, 600, 3000, 'easeInOutCubic', true, true);
 }
 
 function createAllDemos() {
@@ -1059,7 +1044,7 @@ function createStressTest() {
     top: 0,
     width: 1100,
     height: 800,
-    fill: 'transparent', 
+    fill: 'transparent',
     children: []
   });
   canvas.addElement(stressContainer);
@@ -1092,7 +1077,7 @@ function createStressTest() {
         borderRadius: 4,
       });
 
-      canvas.addElement(stressRect, stressContainer);
+      stressContainer.addChild(stressRect);
       stressTestElementIds.push(stressRect.id);
     }
   }

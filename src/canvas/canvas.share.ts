@@ -1,4 +1,11 @@
+import { isColorValue, lerpColor } from '../core/color';
+import { fontParser } from '../core/font-parser';
 import { newShortId } from '../core/id';
+import { pathParser } from '../core/path-parser';
+import { Cache } from '../core/cache';
+import { textMeasurer, type TextMeasureResult } from '../core/text-measurer';
+import { getEasing, type EasingName } from './canvas.ease';
+import type { Renderable } from './canvas.render';
 
 export enum ElementType {
   RECT = 'rect',
@@ -78,9 +85,498 @@ export interface RichTextSegment {
   lineHeight?: number;
 }
 
-export class Element {
+export const measureProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
+  'text', 'font', 'fontFamily', 'fontWeight', 'lineHeight', 'maxLines',
+  'src', 'image', 'segments', 'parentId'
+]);
+
+export const layoutProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
+  'left', 'top', 'points', 'commands', 'objectFit', 'slice']);
+
+export const paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'clip', 'textAlign', 'verticalAlign',
+  'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
+  'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
+]);
+
+export interface CanvasRef {
+  get dpr(): number;
+  get width(): number;
+  get height(): number;
+  get viewport(): Viewport;
+}
+
+interface Animation {
+  elementId: string;
+  property: string;
+  from: number | string;
+  to: number | string;
+  duration: number;
+  startTime: number;
+  ease: EasingName;
   id: string;
-  type: ElementType;
+  valueType: 'number' | 'color';
+  reverse: boolean;
+  forever: boolean;
+  isReversing: boolean;
+}
+
+export const imageCache = new Cache<HTMLImageElement>();
+
+export class ElementTree {
+  private elements: Map<string, AnyElement> = new Map();
+  private animations: Map<string, Animation> = new Map();
+  private rootElements: string[] = [];
+  private renderableElementsCache: AnyElement[] = [];
+  needsUpdateMeasure: boolean = true;
+  needsUpdateLayout: boolean = true;
+  needsUpdatePaint: boolean = true;
+  private readonly _canvasRef: CanvasRef;
+  readonly reanderable: Renderable = { elements: [], translate: { x: 0, y: 0 }, scale: { x: 1, y: 1 } }
+
+  get dpr(): number {
+    return this._canvasRef.dpr;
+  }
+
+  constructor(canvasRef: CanvasRef) {
+    this._canvasRef = canvasRef;
+  }
+
+  update(timestamp: number) {
+    this.updateAnimations(timestamp);
+
+    if (this.needsUpdateMeasure) {
+      this.updateMeasure();
+      this.updateLayout();
+      this.needsUpdateMeasure = false;
+      this.needsUpdatePaint = true;
+    } else if (this.needsUpdateLayout) {
+      this.updateLayout();
+      this.needsUpdateLayout = false;
+      this.needsUpdatePaint = true;
+    }
+  }
+
+  resetTransform() {
+    this.reanderable.translate = { x: 0, y: 0 };
+    this.reanderable.scale = { x: 1, y: 1 };
+    this.needsUpdateLayout = true;
+  }
+  setTranslate(x: number, y: number) {
+    this.reanderable.translate = { x, y };
+    this.needsUpdateLayout = true;
+  }
+  setScale(x: number, y: number) {
+    this.reanderable.scale = { x, y };
+    this.needsUpdateLayout = true;
+  }
+
+  private updateAnimations(timestamp: number) {
+    const animationsToRemove: string[] = [];
+
+    let checkProp = ''
+    for (const [animId, anim] of this.animations) {
+      const element = this.elements.get(anim.elementId);
+      if (!element) {
+        animationsToRemove.push(animId);
+        continue
+      }
+
+      const elapsed = timestamp - anim.startTime;
+      const progress = Math.min(elapsed / anim.duration, 1);
+      const easedProgress = getEasing(anim.ease).getValue(progress);
+
+      let currentValue: number | string;
+      if (anim.valueType === 'color') {
+        currentValue = lerpColor(anim.from as string, anim.to as string, easedProgress);
+      } else {
+        currentValue = (anim.from as number) + ((anim.to as number) - (anim.from as number)) * easedProgress;
+      }
+
+      checkProp = anim.property
+      if (anim.property.includes('.')) {
+        const [parentProp, childProp] = anim.property.split('.');
+        checkProp = parentProp!
+        if (!(element as any)[checkProp]) {
+          (element as any)[checkProp] = {};
+        }
+        (element as any)[checkProp][childProp!] = currentValue;
+      } else {
+        (element as any)[checkProp] = currentValue;
+      }
+      element._isAnimating = true;
+
+      if (measureProps.has(checkProp)) {
+        this.needsUpdateMeasure = true;
+      }
+      if (layoutProps.has(checkProp)) {
+        this.needsUpdateLayout = true;
+      }
+      if (paintProps.has(checkProp)) {
+        this.needsUpdatePaint = true;
+      }
+
+      if (progress >= 1) {
+        if (anim.reverse && anim.forever) {
+          const temp = anim.from;
+          anim.from = anim.to;
+          anim.to = temp;
+          anim.isReversing = !anim.isReversing;
+          anim.startTime = timestamp;
+        } else if (anim.reverse && !anim.isReversing) {
+          const temp = anim.from;
+          anim.from = anim.to;
+          anim.to = temp;
+          anim.isReversing = true;
+          anim.startTime = timestamp;
+        } else if (anim.forever) {
+          anim.startTime = timestamp;
+        } else {
+          animationsToRemove.push(animId);
+          if (element) {
+            element._isAnimating = false;
+          }
+        }
+      }
+    }
+
+    for (const animId of animationsToRemove) {
+      this.animations.delete(animId);
+    }
+  }
+
+  private updateMeasure(): void {
+    const renderable: AnyElement[] = [];
+    const queue: AnyElement[] = [];
+    const roots = this.rootElements.map(id => this.elements.get(id)).filter(el => el !== undefined); 
+    for (let i =roots.length - 1; i >= 0; i--) {
+      const root = roots[i]!;
+      root._parent = undefined;
+      queue.push(root);
+    }
+
+    while (queue.length > 0) {
+      const element = queue.pop()!;
+      if (isGroupElement(element) && element.children && element.children.length > 0) {
+        for (let j = element.children.length - 1; j >= 0; j--) {
+          const child = element.children[j]!;
+          child._parent = element;
+          queue.push(child);
+        }
+      }
+      renderable.push(element);
+    }
+
+    console.log('renderable', renderable)
+
+    for (let i = renderable.length - 1; i >= 0; i--) {
+      const element = renderable[i]!;
+      element.measure(element.width ?? this._canvasRef.width, element.height ?? this._canvasRef.height);
+    }
+
+    this.renderableElementsCache = renderable;
+  }
+
+  private updateLayout(): void {
+    const cache = this.renderableElementsCache;
+    const viewportElements: Element[] = [];
+
+    for (let i = 0; i < cache.length; i++) {
+      const element = cache[i]!;
+      const parent = element._parent;
+
+      const parentRenderX = parent?._renderX ?? 0;
+      const parentRenderY = parent?._renderY ?? 0;
+
+      let absoluteLeft = parentRenderX + (element.left || 0);
+      let absoluteTop = parentRenderY + (element.top || 0);
+
+      element._renderX = absoluteLeft;
+      element._renderY = absoluteTop;
+      this.calcAABB(element, absoluteLeft, absoluteTop);
+      element._isInViewport = !this.isNotInViewport(element);
+      if (element._isInViewport) {
+        viewportElements.push(element);
+      }
+      element._hasAnimatingAncestor = element._isAnimating || parent?._hasAnimatingAncestor || parent?._isAnimating || false;
+
+      const parentClipStack = parent?._clipStack ?? [];
+      const currentClipStack = element.clip
+        ? [...parentClipStack, { clip: element.clip, element }]
+        : parentClipStack;
+      element._clipStack = currentClipStack;
+    }
+    this.reanderable.elements = viewportElements;
+  }
+
+
+  calcAABB(element: AnyElement, renderX: number, renderY: number) {
+    const width = element._finalWidth ?? 0;
+    const height = element._finalHeight ?? 0;
+    let minX = renderX + element.left;
+    let minY = renderY + element.top;
+    let maxX = minX + width;
+    let maxY = minY + height;
+
+    if (element._relativeAABB) {
+      minX = renderX + element._relativeAABB.x;
+      minY = renderY + element._relativeAABB.y;
+      maxX = renderX + element._relativeAABB.right;
+      maxY = renderY + element._relativeAABB.bottom;
+    } else {
+      minX = renderX + minX;
+      minY = renderY + minY;
+      maxX = renderX + maxX;
+      maxY = renderY + maxY;
+    }
+
+    if (element.translate) {
+      minX += element.translate.x;
+      minY += element.translate.y;
+    }
+
+    const originX = minX + (element.transformOrigin?.x ?? 0);
+    const originY = minY + (element.transformOrigin?.y ?? 0);
+    if (element.scale) {
+      const corners = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: minX, y: maxY },
+        { x: maxX, y: maxY }
+      ];
+
+      let newMinX = Infinity;
+      let newMinY = Infinity;
+      let newMaxX = -Infinity;
+      let newMaxY = -Infinity;
+
+      for (const corner of corners) {
+        const scaledX = originX + (corner.x - originX) * element.scale.x;
+        const scaledY = originY + (corner.y - originY) * element.scale.y;
+        newMinX = Math.min(newMinX, scaledX);
+        newMinY = Math.min(newMinY, scaledY);
+        newMaxX = Math.max(newMaxX, scaledX);
+        newMaxY = Math.max(newMaxY, scaledY);
+      }
+
+      minX = newMinX;
+      minY = newMinY;
+      maxX = newMaxX;
+      maxY = newMaxY;
+    }
+
+    if (element.rotate) {
+      const corners = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: minX, y: maxY },
+        { x: maxX, y: maxY }
+      ];
+
+      const angle = (element.rotate * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      let newMinX = Infinity;
+      let newMinY = Infinity;
+      let newMaxX = -Infinity;
+      let newMaxY = -Infinity;
+
+      for (const corner of corners) {
+        const dx = corner.x - originX;
+        const dy = corner.y - originY;
+        const rotatedX = originX + dx * cos - dy * sin;
+        const rotatedY = originY + dx * sin + dy * cos;
+        newMinX = Math.min(newMinX, rotatedX);
+        newMinY = Math.min(newMinY, rotatedY);
+        newMaxX = Math.max(newMaxX, rotatedX);
+        newMaxY = Math.max(newMaxY, rotatedY);
+      }
+
+      minX = newMinX;
+      minY = newMinY;
+      maxX = newMaxX;
+      maxY = newMaxY;
+    }
+
+    element._aabb ||= { x: 0, y: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    element._aabb.x = minX
+    element._aabb.y = minY
+    element._aabb.right = maxX
+    element._aabb.bottom = maxY
+    element._aabb.width = maxX - minX
+    element._aabb.height = maxY - minY
+    // 对 AABB 进行视口变换，转换到屏幕坐标系用于鼠标命中检测
+    element._aabb = scaleAABBByViewport(element._aabb, this._canvasRef.viewport);
+  }
+
+  private isNotInViewport(element: AnyElement): boolean {
+    const aabb = element._aabb;
+    return aabb !== undefined && (
+      aabb.x + aabb.width <= 0 ||
+      aabb.x >= this._canvasRef.width ||
+      aabb.y + aabb.height <= 0 ||
+      aabb.y >= this._canvasRef.height
+    );
+  }
+
+  getElement(elementId: string): AnyElement | undefined {
+    return this.elements.get(elementId);
+  }
+
+  addElement(element: AnyElement, parent?: AnyElement): void {
+    if (isGroupElement(element)) {
+      element._setTreeRef(this);
+    } else {
+      element._tree = this
+    }
+    if (element.type === ElementType.IMAGE) {
+      const imageElement = element as ImageElement;
+
+      if (imageCache.has(imageElement.src)) {
+        const cachedImage = imageCache.get(imageElement.src)!;
+        imageElement.image = cachedImage;
+        if (!imageElement.width && !imageElement.height) {
+          imageElement.width = cachedImage.width;
+          imageElement.height = cachedImage.height;
+        } else if (imageElement.width && !imageElement.height) {
+          imageElement.height = cachedImage.height * (imageElement.width / cachedImage.width);
+        } else if (!imageElement.width && imageElement.height) {
+          imageElement.width = cachedImage.width * (imageElement.height / cachedImage.height);
+        }
+        this.needsUpdateMeasure = true;
+      } else {
+        const img = new Image();
+        img.src = imageElement.src;
+        img.onload = () => {
+          imageCache.set(imageElement.src, img);
+          imageElement.image = img;
+          if (!imageElement.width && !imageElement.height) {
+            imageElement.width = img.width;
+            imageElement.height = img.height;
+          } else if (imageElement.width && !imageElement.height) {
+            imageElement.height = img.height * (imageElement.width / img.width);
+          } else if (!imageElement.width && imageElement.height) {
+            imageElement.width = img.width * (imageElement.height / img.height);
+          }
+          this.needsUpdateMeasure = true;
+        };
+      }
+    }
+
+    if (parent) {
+      element.parentId = parent.id;
+      element._parent = parent;
+      if (isGroupElement(parent)) {
+        parent.children.push(element);
+      }
+    } else {
+      this.rootElements.push(element.id);
+    }
+
+    this.elements.set(element.id, element);
+    this.needsUpdateMeasure = true;
+  }
+
+  removeElement(elemOrId: string | AnyElement): void {
+    const elementId = typeof elemOrId === 'string' ? elemOrId : elemOrId.id;
+    const element = this.elements.get(elementId);
+    if (!element) return;
+
+    if (!element.parentId) {
+      const index = this.rootElements.indexOf(elementId);
+      if (index > -1) {
+        this.rootElements.splice(index, 1);
+      }
+    }
+
+    const parent = element._parent;
+    if (parent && parent.type === ElementType.GROUP) {
+      (parent as GroupElement).removeChild(elementId);
+    }
+
+    this.elements.delete(elementId);
+
+    for (const [animId, anim] of this.animations) {
+      if (anim.elementId === elementId) {
+        this.animations.delete(animId);
+      }
+    }
+
+    for (const elem of this.elements.values()) {
+      if (isGroupElement(elem)) {
+        const index = elem.children.findIndex(c => c.id === elementId);
+        if (index !== -1) {
+          elem.children.splice(index, 1);
+        }
+      }
+    }
+    this.needsUpdateMeasure = true;
+  }
+
+  clearAllElements(): void {
+    this.elements.clear();
+    this.rootElements = [];
+    this.animations.clear();
+    this.renderableElementsCache = [];
+    this.reanderable.elements = [];
+    this.needsUpdateMeasure = true;
+  }
+
+  updateElement(elementId: string, properties: Partial<AnyElement>): void {
+    const element = this.elements.get(elementId);
+    if (!element) return;
+
+    Object.assign(element, properties);
+    this.elements.set(elementId, element);
+
+    const keys = Object.keys(properties);
+    if (keys.some(key => measureProps.has(key))) {
+      this.needsUpdateMeasure = true;
+    } else if (keys.some(key => layoutProps.has(key))) {
+      this.needsUpdateLayout = true;
+    } else {
+      this.needsUpdatePaint = true;
+    }
+  }
+
+  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+    const valueType: 'number' | 'color' = isColorValue(from) && isColorValue(to) ? 'color' : 'number';
+    const animation: Animation = {
+      elementId,
+      property,
+      from,
+      to,
+      duration,
+      startTime: performance.now(),
+      ease: ease as EasingName,
+      id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      valueType,
+      reverse,
+      forever,
+      isReversing: false
+    };
+
+    this.animations.set(animation.id, animation);
+  }
+
+  animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+    if (property === 'rotate') {
+      const fromValue = from as number;
+      const toValue = to as number;
+      this.animate(elementId, 'rotate', fromValue, toValue, duration, ease, reverse, forever);
+    } else {
+      const fromObj = from as { x: number; y: number };
+      const toObj = to as { x: number; y: number };
+
+      this.animate(elementId, `${property}.x`, fromObj.x, toObj.x, duration, ease, reverse, forever);
+      this.animate(elementId, `${property}.y`, fromObj.y, toObj.y, duration, ease, reverse, forever);
+    }
+  }
+}
+
+export class Element {
+  readonly id: string;
+  readonly type: ElementType;
   left: number = 0;
   top: number = 0;
   width?: number;
@@ -94,42 +590,66 @@ export class Element {
   scale?: { x: number; y: number };
   rotate?: number;
   transformOrigin?: { x: number; y: number };
-  aabb?: AABB;
   clip?: Clip;
-  isInViewport?: boolean = false;
-  __renderX?: number;
-  __renderY?: number;
-  __isAnimating?: boolean = false;
-  __hasAnimatingAncestor?: boolean = false;
-  __clipStack?: ClipWithRef[];
-  __parent?: Element;
-  children?: Element[];
-  __finalWidth?: number;
-  __finalHeight?: number;
+  _aabb?: AABB;
+  _relativeAABB?: AABB;
+  _isInViewport?: boolean = false;
+  _renderX?: number;
+  _renderY?: number;
+  _isAnimating?: boolean = false;
+  _hasAnimatingAncestor?: boolean = false;
+  _clipStack?: ClipWithRef[];
+  _parent?: Element;
+  _finalWidth?: number;
+  _finalHeight?: number;
+  _tree?: ElementTree;
 
   constructor(type: ElementType, id?: string) {
     this.id = id || `${type}_${newShortId()}`;
     this.type = type;
   }
 
-  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
-    if (this.width !== undefined && this.height !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = this.height;
-    } else {
-      this.__finalWidth = availableWidth;
-      this.__finalHeight = availableHeight;
+  measure(availableWidth: number, availableHeight: number) {
+    this._finalWidth = this.width ?? availableWidth;
+    this._finalHeight = this.height ?? availableHeight;
+    this._buildDefaultRelativeAABB();
+  }
+  _buildDefaultRelativeAABB() {
+    if (!this._finalWidth || !this._finalHeight) {
+      return;
     }
-    return { width: this.__finalWidth, height: this.__finalHeight };
+    this._relativeAABB = {
+      x: 0,
+      y: 0,
+      width: this._finalWidth,
+      height: this._finalHeight,
+      right: this._finalWidth,
+      bottom: this._finalHeight,
+    };
+  }
+
+  update(properties: Partial<AnyElement>): void {
+    Object.assign(this, properties);
+    this._tree?.updateElement(this.id, properties);
+  }
+
+  animate(property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+    this._tree?.animate(this.id, property, from, to, duration, ease, reverse, forever);
+  }
+
+  animateTransform(property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+    this._tree?.animateTransform(this.id, property, from, to, duration, ease, reverse, forever);
   }
 }
 
-export class RectElement extends Element {
+export class ShapeElement extends Element {
+  _path2D?: Path2D;
+}
+
+export class RectElement extends ShapeElement {
   width: number;
   height: number;
   borderRadius?: number | number[];
-  __path2D?: Path2D;
-  __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
 
   constructor(options: {
     id?: string;
@@ -165,10 +685,23 @@ export class RectElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(_availableWidth: number, _availableHeight: number): { width: number; height: number } {
-    this.__finalWidth = this.width;
-    this.__finalHeight = this.height;
-    return { width: this.__finalWidth, height: this.__finalHeight };
+  measure(availableWidth: number, availableHeight: number) {
+    this._finalWidth = this.width ?? availableWidth;
+    this._finalHeight = this.height ?? availableHeight;
+    this._relativeAABB = {
+      x: 0,
+      y: 0,
+      width: this._finalWidth,
+      height: this._finalHeight,
+      right: this._finalWidth,
+      bottom: this._finalHeight,
+    };
+    this._path2D = new Path2D();
+    if (this.borderRadius) {
+      this._path2D.roundRect(0, 0, this._finalWidth, this._finalHeight, this.borderRadius);
+    } else {
+      this._path2D.rect(0, 0, this._finalWidth, this._finalHeight);
+    }
   }
 }
 
@@ -187,18 +720,12 @@ export class TextElement extends Element {
   verticalAlign?: 'top' | 'middle' | 'bottom' = 'top';
   lineHeight?: number;
   maxLines?: number;
-  __measurements?: {
-    width: number;
-    height: number;
-    lines: { text: string; width: number; height: number; baseline: number }[];
-    lineHeight: number;
-  };
-  __renderSize?: { width: number; height: number };
+  _measurements?: TextMeasureResult;
 
   constructor(options: {
     id?: string;
-    left: number;
-    top: number;
+    left?: number;
+    top?: number;
     width?: number;
     height?: number;
     text: string;
@@ -223,8 +750,8 @@ export class TextElement extends Element {
     clip?: Clip;
   }) {
     super(ElementType.TEXT, options.id);
-    this.left = options.left;
-    this.top = options.top;
+    this.left = options.left ?? 0;
+    this.top = options.top ?? 0;
     this.text = options.text;
     this.font = options.font;
     this.fontSize = options.fontSize;
@@ -249,27 +776,71 @@ export class TextElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
-    if (this.width !== undefined && this.height !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = this.height;
-    } else if (this.width !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = availableHeight;
+  measure(availableWidth: number, availableHeight: number) {
+    const {
+      text = '',
+      font,
+      fontSize,
+      fontFamily,
+      fontWeight,
+      lineHeight,
+      maxLines,
+    } = this;
+
+    const specifiedWidth = this.width ?? availableWidth
+    const specifiedHeight = this.height ?? availableHeight
+
+    const parsedFont = fontParser.parse(font);
+    const resolvedFontSize = fontSize ?? parsedFont.fontSize;
+    const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
+    const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
+    const resolvedLineHeight = lineHeight ?? parsedFont.lineHeight;
+
+    this._measurements = textMeasurer.measure({
+      text,
+      fontSize: resolvedFontSize,
+      fontFamily: resolvedFontFamily,
+      fontWeight: resolvedFontWeight,
+      lineHeight: resolvedLineHeight,
+      maxWidth: specifiedWidth || Infinity,
+      maxLines
+    });
+
+    let renderWidth: number;
+    let renderHeight: number;
+
+    if (this.width !== undefined) {
+      renderWidth = this.width;
     } else {
-      this.__finalWidth = availableWidth;
-      this.__finalHeight = availableHeight;
+      renderWidth = this._measurements.width;
     }
-    return { width: this.__finalWidth!, height: this.__finalHeight! };
+
+    if (this.height !== undefined) {
+      renderHeight = this.height;
+    } else if (maxLines !== undefined && lineHeight !== undefined) {
+      renderHeight = Math.min(this._measurements.height, maxLines * lineHeight);
+    } else {
+      renderHeight = this._measurements.height;
+    }
+
+    this._finalWidth = renderWidth;
+    this._finalHeight = renderHeight;
+    this._relativeAABB = {
+      x: 0,
+      y: 0,
+      width: renderWidth,
+      height: renderHeight,
+      right: renderWidth,
+      bottom: renderHeight,
+    };
   }
 }
 
-export class LineElement extends Element {
+export class LineElement extends ShapeElement {
   points: [number, number][];
   lineCap?: 'butt' | 'round' | 'square';
   lineJoin?: 'miter' | 'round' | 'bevel';
-  __path2D?: Path2D;
-  __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
+  closePath?: boolean;
 
   constructor(options: {
     id?: string;
@@ -281,6 +852,7 @@ export class LineElement extends Element {
     opacity?: number;
     lineCap?: 'butt' | 'round' | 'square';
     lineJoin?: 'miter' | 'round' | 'bevel';
+    closePath?: boolean;
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
@@ -301,34 +873,56 @@ export class LineElement extends Element {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.closePath = options.closePath;
   }
 
-  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
-    if (this.width !== undefined && this.height !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = this.height;
-    } else if (this.points && this.points.length > 0) {
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const [x, y] of this.points) {
-        minX = Math.min(minX, x);
-        minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
-      }
-      this.__finalWidth = maxX - minX;
-      this.__finalHeight = maxY - minY;
-    } else {
-      this.__finalWidth = availableWidth;
-      this.__finalHeight = availableHeight;
+  measure(availableWidth: number, availableHeight: number) {
+    if (!this.points || this.points.length === 0) {
+      this._finalWidth = availableWidth;
+      this._finalHeight = availableHeight;
+      this._relativeAABB = {
+        x: this.left,
+        y: this.top,
+        width: 0,
+        height: 0,
+        right: 0,
+        bottom: 0,
+      };
+      this._path2D = new Path2D();
+      this._path2D.moveTo(0, 0);
+      return;
     }
-    return { width: this.__finalWidth!, height: this.__finalHeight! };
+    let maxX = -Infinity, maxY = -Infinity, minX = Infinity, minY = Infinity;
+    for (const [x, y] of this.points) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+    this._finalWidth = maxX;
+    this._finalHeight = maxY;
+    this._relativeAABB = {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+      right: maxX,
+      bottom: maxY,
+    };
+    const [start, ...rest] = this.points;
+    this._path2D = new Path2D();
+    this._path2D.moveTo(start![0], start![1]);
+    for (const [x, y] of rest) {
+      this._path2D.lineTo(x, y);
+    }
+    if (this.closePath) {
+      this._path2D.closePath();
+    }
   }
 }
 
-export class PathElement extends Element {
+export class PathElement extends ShapeElement {
   data: string;
-  __path2D?: Path2D;
-  __relativeAABB?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
 
   constructor(options: {
     id?: string;
@@ -360,18 +954,24 @@ export class PathElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
-    if (this.width !== undefined && this.height !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = this.height;
-    } else if (this.__relativeAABB) {
-      this.__finalWidth = this.__relativeAABB.width;
-      this.__finalHeight = this.__relativeAABB.height;
+  measure(availableWidth: number, availableHeight: number) {
+    if (this.data) {
+      const { path2D, aabb } = pathParser.parse(this.data, this._tree?.dpr ?? 1, true);
+      this._path2D = path2D;
+      this._finalWidth = aabb?.width ?? availableWidth;
+      this._finalHeight = aabb?.height ?? availableHeight;
+      this._relativeAABB = {
+        x: aabb?.minX ?? 0,
+        y: aabb?.minY ?? 0,
+        width: aabb?.width ?? 0,
+        height: aabb?.height ?? 0,
+        right: aabb?.maxX ?? 0,
+        bottom: aabb?.maxY ?? 0,
+      }
     } else {
-      this.__finalWidth = availableWidth;
-      this.__finalHeight = availableHeight;
+      this._finalWidth = this.width ?? availableWidth;
+      this._finalHeight = this.height ?? availableHeight;
     }
-    return { width: this.__finalWidth!, height: this.__finalHeight! };
   }
 }
 
@@ -423,18 +1023,22 @@ export class ImageElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
-    if (this.width !== undefined && this.height !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = this.height;
-    } else if (this.image) {
-      this.__finalWidth = this.image.width;
-      this.__finalHeight = this.image.height;
+  measure(availableWidth: number, availableHeight: number) {
+    if (!this.image) {
+      this._finalWidth = this.width ?? availableWidth;
+      this._finalHeight = this.height ?? availableHeight;
     } else {
-      this.__finalWidth = availableWidth;
-      this.__finalHeight = availableHeight;
+      this._finalWidth = this.width ?? this.image.width;
+      this._finalHeight = this.height ?? this.image.height;
     }
-    return { width: this.__finalWidth!, height: this.__finalHeight! };
+    this._relativeAABB = {
+      x: 0,
+      y: 0,
+      width: this._finalWidth,
+      height: this._finalHeight,
+      right: this._finalWidth,
+      bottom: this._finalHeight,
+    }
   }
 }
 
@@ -442,7 +1046,7 @@ export class RichTextElement extends Element {
   segments: RichTextSegment[];
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
-  __measurements?: {
+  _measurements?: {
     width: number;
     height: number;
     lineHeight: number;
@@ -452,7 +1056,6 @@ export class RichTextElement extends Element {
       metrics: TextMetrics;
     }[];
   };
-  __renderSize?: { width: number; height: number };
 
   constructor(options: {
     id?: string;
@@ -486,18 +1089,78 @@ export class RichTextElement extends Element {
     this.clip = options.clip;
   }
 
-  measure(_availableWidth: number, availableHeight: number): { width: number; height: number } {
-    this.__finalWidth = this.width;
-    this.__finalHeight = this.height ?? availableHeight;
-    return { width: this.__finalWidth!, height: this.__finalHeight };
+  measure(availableWidth: number, availableHeight: number) {
+    this.measureRichTextElement(this);
+    this._finalWidth = this.width ?? availableWidth;
+    this._finalHeight = this.height ?? availableHeight;
+  }
+
+
+  private measureRichTextElement(element: RichTextElement): void {
+    const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = element;
+    if (!segments || segments.length === 0) {
+      element._measurements = { width: 0, height: 0, lineHeight: elementLineHeight || 16.8, segments: [] };
+      element._finalWidth = 0;
+      element._finalHeight = 0;
+      return;
+    }
+
+    const resolvedLineHeight = elementLineHeight || 16.8;
+    const maxWidth = specifiedWidth || Infinity;
+    const measuredSegments: { width: number; height: number; metrics: TextMetrics }[] = [];
+    let totalWidth = 0;
+    let totalHeight = 0;
+
+    for (const segment of segments) {
+      const { text, font, fontSize, fontFamily, fontWeight, lineHeight } = segment;
+      const parsedFont = fontParser.parse(font);
+      const resolvedFontSize = fontSize ?? parsedFont.fontSize;
+      const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
+      const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
+      const resolvedSegmentLineHeight = lineHeight ?? resolvedLineHeight;
+
+      const measurement = textMeasurer.measure({
+        text,
+        fontSize: resolvedFontSize,
+        fontFamily: resolvedFontFamily,
+        fontWeight: resolvedFontWeight,
+        lineHeight: resolvedSegmentLineHeight,
+        maxWidth: maxWidth
+      });
+
+      if (measurement.lines.length > 0) {
+        measuredSegments.push({
+          width: measurement.width,
+          height: measurement.height,
+          metrics: measurement.lines[0]!.metrics
+        });
+        totalWidth = Math.max(totalWidth, measurement.width);
+        totalHeight += measurement.height;
+      }
+    }
+
+    if (measuredSegments.length > 0 && totalHeight === 0) {
+      totalHeight = resolvedLineHeight;
+    }
+
+    element._measurements = {
+      width: totalWidth,
+      height: totalHeight,
+      lineHeight: resolvedLineHeight,
+      segments: measuredSegments
+    };
+
+    const renderWidth = specifiedWidth ?? totalWidth;
+    const renderHeight = element.height ?? totalHeight;
+
+    element._finalWidth = renderWidth;
+    element._finalHeight = renderHeight;
   }
 }
 
-export class GroupElement extends Element {
-  children: Element[] = [];
-  layoutOptions?: any;
-  layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: Element[]) => void;
-  private _canvasRef?: any;
+export class GroupElement extends ShapeElement {
+  children: AnyElement[] = [];
+  borderRadius?: number | number[];
 
   constructor(options: {
     id?: string;
@@ -505,9 +1168,7 @@ export class GroupElement extends Element {
     top?: number;
     width?: number;
     height?: number;
-    layout?: (element: GroupElement, availableSize: { width: number; height: number }, children: Element[]) => void;
-    layoutOptions?: any;
-    children?: Element[];
+    children?: AnyElement[];
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
@@ -517,14 +1178,13 @@ export class GroupElement extends Element {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    borderRadius?: number | number[];
   }) {
     super(ElementType.GROUP, options.id);
     this.left = options.left ?? 0;
     this.top = options.top ?? 0;
     this.width = options.width;
     this.height = options.height;
-    this.layout = options.layout;
-    this.layoutOptions = options.layoutOptions;
     this.fill = options.fill;
     this.stroke = options.stroke;
     this.strokeWidth = options.strokeWidth;
@@ -534,73 +1194,74 @@ export class GroupElement extends Element {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.borderRadius = options.borderRadius;
     if (options.children) {
       this.children = options.children;
     }
   }
 
-  setCanvasRef(canvas: any): void {
-    this._canvasRef = canvas;
+  measure(availableWidth: number, availableHeight: number) {
+    super.measure(availableWidth, availableHeight);
+    this._applyDefaultClip();
+    this._buildPath();
   }
 
-  addChild(child: Element): void {
+  _applyDefaultClip() {
+    if (!this.clip) {
+      if (this.borderRadius) {
+        this.clip = { elementId: this.id, type: 'roundedRect', x: 0, y: 0, width: this._finalWidth, height: this._finalHeight, borderRadius: this.borderRadius } as ClipRoundedRect;
+      } else {
+        this.clip = { elementId: this.id, type: 'rect', x: 0, y: 0, width: this._finalWidth, height: this._finalHeight } as ClipRect;
+      }
+    }
+  }
+  _buildPath() {
+    this._path2D = new Path2D();
+    if (!this._finalWidth || !this._finalHeight) {
+      return;
+    }
+    if (this.borderRadius) {
+      this._path2D.roundRect(0, 0, this._finalWidth, this._finalHeight, this.borderRadius);
+    } else {
+      this._path2D.rect(0, 0, this._finalWidth, this._finalHeight);
+    }
+  }
+
+  addChild(child: AnyElement): void {
     child.parentId = this.id;
-    this.children.push(child);
-    this._notifyLayoutUpdate();
+    if (this._tree) {
+      this._tree?.addElement(child, this);
+    } else {
+      this.children.push(child);
+    }
+    child._tree = this._tree;
   }
 
   removeChild(child: Element): void;
   removeChild(childId: string): void;
   removeChild(childOrId: Element | string): void {
     const childId = typeof childOrId === 'string' ? childOrId : childOrId.id;
-    const index = this.children.findIndex(c => c.id === childId);
-    if (index !== -1) {
-      this.children.splice(index, 1);
-      this._notifyLayoutUpdate();
-    }
-  }
-
-  updateChild(childId: string, properties: Partial<Element>): void {
-    const child = this.children.find(c => c.id === childId);
-    if (child) {
-      Object.assign(child, properties);
-      this._notifyLayoutUpdate();
-    }
-  }
-
-  getChild(childId: string): Element | undefined {
-    return this.children.find(c => c.id === childId);
-  }
-
-  getChildren(): Element[] {
-    return [...this.children];
-  }
-
-  private _notifyLayoutUpdate(): void {
-    if (this._canvasRef) {
-      this._canvasRef.needsUpdateLayout = true;
-    }
-  }
-
-  measure(availableWidth: number, availableHeight: number): { width: number; height: number } {
-    if (this.width !== undefined && this.height !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = this.height;
-    } else if (this.width !== undefined) {
-      this.__finalWidth = this.width;
-      this.__finalHeight = availableHeight;
+    if (this._tree) {
+      this._tree?.removeElement(childId);
     } else {
-      this.__finalWidth = availableWidth;
-      this.__finalHeight = availableHeight;
+      const index = this.children.findIndex(c => c.id === childId);
+      if (index !== -1) {
+        this.children.splice(index, 1);
+      }
     }
+  }
 
-    if (this.layout && this.children.length > 0) {
-      this.layout(this, { width: this.__finalWidth, height: this.__finalHeight }, this.children);
+  _setTreeRef(tree: ElementTree): void {
+    this._tree = tree;
+    for (const child of this.children) {
+      if (isGroupElement(child)) {
+        child._setTreeRef(tree);
+      }
     }
-
-    return { width: this.__finalWidth!, height: this.__finalHeight! };
   }
 }
+
+export const isGroupElement = (element: Element): element is GroupElement => element.type === ElementType.GROUP;
 
 export type AnyElement = RectElement | TextElement | LineElement | PathElement | ImageElement | RichTextElement | GroupElement;
 

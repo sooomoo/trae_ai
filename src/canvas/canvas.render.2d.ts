@@ -1,23 +1,13 @@
-import { type Renderer, type RendererInitOptions } from './canvas.render';
+import { type Renderable, type Renderer, type RendererInitOptions } from './canvas.render';
 import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, RichTextElement, RichTextSegment } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 import { pathParser } from '../core/path-parser';
+import type { TextMeasurement } from '../core/text-measurer';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
 type ContextType = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-interface TextMeasurement {
-  text: string;
-  width: number;
-  metrics: TextMetrics;
-}
-
-interface CachedTextResult {
-  measurements: TextMeasurement[];
-  maxLines: number | undefined;
-}
-
+ 
 /**
  * 2D Renderer implementation using Canvas 2D context
  */
@@ -31,14 +21,10 @@ export class Renderer2D implements Renderer {
 
   public get width(): number { return this._width; }
   public get height(): number { return this._height; }
-  private textWrapCache: Cache<CachedTextResult>;
   private elementCache: Cache<OffscreenCanvas>;
-  private _lastRenderElements: Element[] = [];
-  private _translate: { x: number; y: number } = { x: 0, y: 0 };
-  private _scale: { x: number; y: number } = { x: 1, y: 1 };
+  private _lastRenderElements: Renderable[] = [];
 
   constructor() {
-    this.textWrapCache = new Cache<CachedTextResult>({ defaultTTL: 30000, cleanupInterval: 15000 });
     this.elementCache = new Cache<OffscreenCanvas>({ defaultTTL: 30000, cleanupInterval: 15000 });
   }
 
@@ -65,28 +51,6 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Translate the canvas context
-   * @param x X translation
-   * @param y Y translation
-   * @returns The renderer instance for chaining chaining
-   */
-  setTranslate(x: number, y: number): void {
-    this._translate.x = x;
-    this._translate.y = y;
-  }
-
-  /**
-   * Scale the canvas context
-   * @param scaleX X scale factor
-   * @param scaleY Y scale factor
-   * @returns The renderer instance for chaining chaining
-   */
-  setScale(scaleX: number, scaleY: number): void {
-    this._scale.x = scaleX;
-    this._scale.y = scaleY;
-  }
-
-  /**
    * Change the default font for the renderer
    * @param font New font to use
    */
@@ -110,7 +74,6 @@ export class Renderer2D implements Renderer {
   clear(): void {
     if (!this.ctx || !this.canvas) return;
 
-    this.ctx.resetTransform();
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
@@ -118,7 +81,6 @@ export class Renderer2D implements Renderer {
    * Clear all caches
    */
   clearCaches(): void {
-    this.textWrapCache.clear();
     this.elementCache.clear();
   }
 
@@ -149,7 +111,6 @@ export class Renderer2D implements Renderer {
    * Destroy the renderer
    */
   destroy(): void {
-    this.textWrapCache.destroy();
     this.elementCache.destroy();
     this.canvas = null;
     this.ctx = null;
@@ -158,72 +119,81 @@ export class Renderer2D implements Renderer {
   /**
    * Render elements
    */
-  render(elements: Element[]): void {
+  render(elements: Renderable[]): void {
     this._lastRenderElements = elements;
-    if (!this.ctx) return;
-    this.clear();
-    this.ctx.transform(this._scale.x * this.dpr, 0, 0, this._scale.y * this.dpr, this._translate.x * this.dpr, this._translate.y * this.dpr);
+    if (!this.ctx || !this.canvas) return;
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-    for (const element of elements) {
-      this.ctx.save();
+    for (const renderable of elements) {
+      this.ctx.resetTransform();
+      this.ctx.transform(renderable.scale.x * this.dpr, 0,
+        0, renderable.scale.y * this.dpr,
+        renderable.translate.x * this.dpr, renderable.translate.y * this.dpr);
 
-      if (element.opacity && element.opacity !== 1) {
-        this.ctx.globalAlpha = element.opacity;
-      }
+      for (const element of renderable.elements) {
+        this.ctx.save();
 
-      const isAnimating = element.__isAnimating || false;
-      const hasAnimatingAncestor = element.__hasAnimatingAncestor || false;
+        if (element.opacity && element.opacity !== 1) {
+          this.ctx.globalAlpha = element.opacity;
+        }
 
-      const clipStack = element.__clipStack || [];
-      for (const clipWithRef of clipStack) {
-        const clipElementHasAnimatingAncestor = clipWithRef.element.__hasAnimatingAncestor || false;
-        this.applyClip(clipWithRef.clip, clipWithRef.element, hasAnimatingAncestor || clipElementHasAnimatingAncestor);
-      }
+        const isAnimating = element._isAnimating || false;
+        const hasAnimatingAncestor = element._hasAnimatingAncestor || false;
 
-      if (element.clip) {
-        this.applyClip(element.clip, element, hasAnimatingAncestor);
-      }
+        const clipStack = element._clipStack || [];
+        for (const clipWithRef of clipStack) {
+          const clipElementHasAnimatingAncestor = clipWithRef.element._hasAnimatingAncestor || false;
+          this.applyClip(clipWithRef.clip, clipWithRef.element, hasAnimatingAncestor || clipElementHasAnimatingAncestor);
+        }
 
-      if (element.translate || element.scale || element.rotate || element.transformOrigin) {
-        this.applyTransform(element);
-      }
+        if (element.clip) {
+          this.applyClip(element.clip, element, hasAnimatingAncestor);
+        }
 
-      switch (element.type) {
-        case ElementType.RECT:
-          this.renderRect(element as RectElement, isAnimating, hasAnimatingAncestor);
-          break;
-        case ElementType.TEXT:
-          this.renderText(element as TextElement, isAnimating, hasAnimatingAncestor);
-          break;
-        case ElementType.LINE:
-          this.renderLine(element as LineElement, isAnimating, hasAnimatingAncestor);
-          break;
-        case ElementType.PATH:
-          this.renderPath(element as PathElement, isAnimating, hasAnimatingAncestor);
-          break;
-        case ElementType.IMAGE:
-          this.renderImage(element as ImageElement, isAnimating, hasAnimatingAncestor);
-          break;
-        case ElementType.RICH_TEXT:
-          this.renderRichText(element as any, isAnimating, hasAnimatingAncestor);
-          break;
-      }
-      this.ctx.restore();
-    }
+        if (element.translate || element.scale || element.rotate || element.transformOrigin) {
+          this.applyTransform(element);
+        }
 
-    this.ctx.resetTransform();
-    this.ctx.save();
-    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // 绘制AABB
-    this.ctx.strokeStyle = 'red';
-    this.ctx.lineWidth = 1;
-    this.ctx.setLineDash([4, 4]);
-    for (const element of elements) {
-      if (element.aabb) {
-        this.ctx.strokeRect(element.aabb.x, element.aabb.y, element.aabb.width, element.aabb.height);
+        switch (element.type) {
+          case ElementType.GROUP:
+          case ElementType.RECT:
+            this.renderRect(element as RectElement, isAnimating, hasAnimatingAncestor);
+            break;
+          case ElementType.TEXT:
+            this.renderText(element as TextElement, isAnimating, hasAnimatingAncestor);
+            break;
+          case ElementType.LINE:
+            this.renderLine(element as LineElement, isAnimating, hasAnimatingAncestor);
+            break;
+          case ElementType.PATH:
+            this.renderPath(element as PathElement, isAnimating, hasAnimatingAncestor);
+            break;
+          case ElementType.IMAGE:
+            this.renderImage(element as ImageElement, isAnimating, hasAnimatingAncestor);
+            break;
+          case ElementType.RICH_TEXT:
+            this.renderRichText(element as any, isAnimating, hasAnimatingAncestor);
+            break;
+        }
+        this.ctx.restore();
       }
     }
-    this.ctx.restore();
+
+    // // 绘制AABB
+    // this.ctx.save();
+    // this.ctx.resetTransform();
+    // this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // this.ctx.strokeStyle = 'red';
+    // this.ctx.lineWidth = 1;
+    // this.ctx.setLineDash([4, 4]);
+    // for (const renderable of elements) {
+    //   for (const element of renderable.elements) {
+    //     if (element._aabb) {
+    //       this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
+    //     }
+    //   }
+    // }
+    // this.ctx.restore();
   }
 
   /**
@@ -313,14 +283,14 @@ export class Renderer2D implements Renderer {
     let { fill, stroke, strokeWidth = 0 } = element;
     if (!fill && !stroke) return;
 
-    const path = element.__path2D;
+    const path = element._path2D;
     if (!path) {
       console.warn(`Rect element "${element.id}" has no Path2D.`);
       return;
     }
 
-    let left = element.__renderX ?? element.left ?? 0;
-    let top = element.__renderY ?? element.top ?? 0;
+    let left = element._renderX ?? element.left ?? 0;
+    let top = element._renderY ?? element.top ?? 0;
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
     if (shouldSnap) {
       left = this.pixelSnap(left);
@@ -348,13 +318,13 @@ export class Renderer2D implements Renderer {
   private renderText(element: TextElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    if (!element.__measurements) {
+    if (!element._measurements) {
       console.warn(`Text element "${element.id}" has no measurements. Please run updateLayouts first.`);
       return;
     }
 
-    let left = element.__renderX ?? element.left ?? 0;
-    let top = element.__renderY ?? element.top ?? 0;
+    let left = element._renderX ?? element.left ?? 0;
+    let top = element._renderY ?? element.top ?? 0;
 
     const {
       text: _text = '',
@@ -421,16 +391,8 @@ export class Renderer2D implements Renderer {
     this.ctx.textBaseline = textBaseline;
 
     let actualLineHeight: number;
-    const processedMeasurements = element.__measurements.lines.map(line => ({
-      text: line.text,
-      width: line.width,
-      metrics: {
-        width: line.width,
-        actualBoundingBoxAscent: line.height,
-        actualBoundingBoxDescent: 0
-      } as TextMetrics
-    }));
-    actualLineHeight = element.__measurements.lineHeight;
+    const processedMeasurements = element._measurements.lines || [];
+    actualLineHeight = element._measurements.lineHeight;
 
     const totalTextHeight = processedMeasurements.length * actualLineHeight;
 
@@ -546,14 +508,14 @@ export class Renderer2D implements Renderer {
   private renderLine(element: LineElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.points || element.points.length < 2) return;
 
-    const path = element.__path2D;
+    const path = element._path2D;
     if (!path) {
       console.warn(`Line element "${element.id}" has no Path2D.`);
       return;
     }
 
-    let left = element.__renderX ?? element.left ?? 0;
-    let top = element.__renderY ?? element.top ?? 0;
+    let left = element._renderX ?? element.left ?? 0;
+    let top = element._renderY ?? element.top ?? 0;
 
     const { stroke = '#000000', strokeWidth = 1, lineCap = 'butt', lineJoin = 'miter' } = element;
 
@@ -578,14 +540,14 @@ export class Renderer2D implements Renderer {
   private renderPath(element: PathElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    const path = element.__path2D;
+    const path = element._path2D;
     if (!path) {
       console.warn(`Path element "${element.id}" has no Path2D.`);
       return;
     }
 
-    let left = element.__renderX ?? element.left ?? 0;
-    let top = element.__renderY ?? element.top ?? 0;
+    let left = element._renderX ?? element.left ?? 0;
+    let top = element._renderY ?? element.top ?? 0;
 
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
     if (shouldSnap) {
@@ -615,8 +577,8 @@ export class Renderer2D implements Renderer {
   private renderImage(element: ImageElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.image) return;
 
-    let left = element.__renderX ?? element.left ?? 0;
-    let top = element.__renderY ?? element.top ?? 0;
+    let left = element._renderX ?? element.left ?? 0;
+    let top = element._renderY ?? element.top ?? 0;
     let width = element.width ?? element.image.width;
     let height = element.height ?? element.image.height;
 
@@ -794,8 +756,8 @@ export class Renderer2D implements Renderer {
   private renderRichText(element: RichTextElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.segments || element.segments.length === 0) return;
 
-    let left = element.__renderX ?? element.left ?? 0;
-    let top = element.__renderY ?? element.top ?? 0;
+    let left = element._renderX ?? element.left ?? 0;
+    let top = element._renderY ?? element.top ?? 0;
     const width = element.width ?? 200;
     const lineHeight = element.lineHeight ?? 20;
     const textAlign = element.textAlign ?? 'left';
