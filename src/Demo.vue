@@ -242,8 +242,8 @@ function createBasicDemo() {
 
   // Vertical align demo
   const vaTitle = new TextElement({
-    left: 900,
-    top: 650,
+    left: 100,
+    top: 830,
     text: 'Vertical Align Demo',
     fill: '#2c3e50',
     fontSize: 18,
@@ -251,8 +251,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaTitle);
   const vaTop = new RectElement({
-    left: 700,
-    top: 700,
+    left: 100,
+    top: 850,
     width: 120,
     height: 60,
     fill: '#e74c3c',
@@ -261,8 +261,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaTop);
   const vaTopText = new TextElement({
-    left: 700,
-    top: 700,
+    left: 100,
+    top: 850,
     text: 'Top',
     fill: '#000',
     fontSize: 14,
@@ -276,8 +276,8 @@ function createBasicDemo() {
 
 
   const vaMiddle = new RectElement({
-    left: 850,
-    top: 700,
+    left: 250,
+    top: 850,
     width: 120,
     height: 60,
     fill: '#3498db',
@@ -286,8 +286,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaMiddle);
   const vaMiddleText = new TextElement({
-    left: 850,
-    top: 700,
+    left: 250,
+    top: 850,
     text: 'Middle',
     fill: '#000',
     fontSize: 14,
@@ -300,8 +300,8 @@ function createBasicDemo() {
   canvas.addElement(vaMiddleText);
 
   const vaBottom = new RectElement({
-    left: 1000,
-    top: 700,
+    left: 450,
+    top: 850,
     width: 120,
     height: 60,
     fill: '#2ecc71',
@@ -310,8 +310,8 @@ function createBasicDemo() {
   });
   canvas.addElement(vaBottom);
   const vaBottomText = new TextElement({
-    left: 1000,
-    top: 700,
+    left: 450,
+    top: 850,
     text: 'Bottom',
     fill: '#000',
     fontSize: 14,
@@ -664,17 +664,16 @@ function createBasicDemo() {
   canvas.addElement(fillRuleTitle);
 
   // Nonzero fillRule (default) - 五角星
-  const nonzeroBg = new RectElement({
-    left: 560,
-    top: 670,
-    width: 100,
-    height: 100,
-    fill: '#ecf0f1',
-    stroke: '#bdc3c7',
-    strokeWidth: 1
-  });
-  canvas.addElement(nonzeroBg);
-
+  // const nonzeroBg = new RectElement({
+  //   left: 560,
+  //   top: 670,
+  //   width: 100,
+  //   height: 100,
+  //   fill: '#0f0',
+  //   stroke: '#bdc3c7',
+  //   strokeWidth: 1
+  // });
+  // canvas.addElement(nonzeroBg); 
   const nonzeroContent = new RectElement({
     left: 560,
     top: 670,
@@ -699,23 +698,23 @@ function createBasicDemo() {
   canvas.addElement(nonzeroText);
 
   // Evenodd fillRule - 五角星
-  const evenoddBg = new RectElement({
-    left: 680,
-    top: 670,
-    width: 100,
-    height: 100,
-    fill: '#ecf0f1',
-    stroke: '#bdc3c7',
-    strokeWidth: 1
-  });
-  canvas.addElement(evenoddBg);
+  // const evenoddBg = new RectElement({
+  //   left: 680,
+  //   top: 670,
+  //   width: 100,
+  //   height: 100,
+  //   fill: '#ecf0f1',
+  //   stroke: '#bdc3c7',
+  //   strokeWidth: 1
+  // });
+  // canvas.addElement(evenoddBg);
 
   const evenoddContent = new RectElement({
     left: 680,
     top: 670,
     width: 100,
     height: 100,
-    fill: '#e74c3c',
+    fill: '#68f',
     clip: {
       type: 'path',
       data: 'M 50 5 L 61 35 L 98 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 2 35 L 39 35 Z',
