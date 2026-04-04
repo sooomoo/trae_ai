@@ -518,5 +518,21 @@ export function parseRichText(html: string): RichTextSegment[] {
     pushText(currentText);
   }
 
-  return segments;
+  const processedSegments: RichTextSegment[] = [];
+  for (const segment of segments) {
+    if (!segment.text) continue;
+
+    const parts = segment.text.split('\n');
+    for (let i = 0; i < parts.length; i++) {
+      const text = parts[i]!;
+      if (text) {
+        processedSegments.push({ ...segment, text });
+      }
+      if (i < parts.length - 1) {
+        processedSegments.push({ ...segment, text: '\n' });
+      }
+    }
+  }
+
+  return processedSegments;
 }
