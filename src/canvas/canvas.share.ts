@@ -1145,8 +1145,7 @@ export class RichTextElement extends Element {
     const resolvedLineHeight = elementLineHeight || 16.8;
     const maxWidth = specifiedWidth || availableWidth;
 
-    const measuredLines: MeasuredLine[] = [];
-    let currentLineHeight = resolvedLineHeight;
+    const measuredLines: MeasuredLine[] = []; 
 
     let currentLine: MeasuredLine = { width: 0, segments: [] };
     measuredLines.push(currentLine);
@@ -1218,7 +1217,11 @@ export class RichTextElement extends Element {
         if (segment._metrics!.actualBoundingBoxAscent) segment._measuredHeight += segment._metrics!.actualBoundingBoxAscent
         lineHeight = Math.max(lineHeight, segment._measuredHeight);
       }
+      if (lineHeight === 0) {
+        lineHeight = resolvedLineHeight;
+      }
       line.height = lineHeight;
+
       let x = 0, myY = 0
       if (textBaseline === 'top') {
         myY = y;

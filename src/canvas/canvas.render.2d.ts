@@ -347,44 +347,23 @@ export class Renderer2D implements Renderer {
       maxLines: _maxLines
     } = element;
 
-    let parsedFontSize: number | undefined;
-    let parsedFontFamily = '';
-    let parsedFontWeight = '';
-    let parsedFontStyle = '';
-
-    const fontParts = font.split(' ');
-    for (let i = 0; i < fontParts.length; i++) {
-      const part = fontParts[i]!;
-      if (part.endsWith('px')) {
-        parsedFontSize = parseFloat(part);
-        parsedFontFamily = fontParts.slice(i + 1).join(' ');
-        const beforeParts = fontParts.slice(0, i);
-        for (const bp of beforeParts) {
-          if (bp === 'italic' || bp === 'oblique') {
-            parsedFontStyle = 'italic';
-          } else if (!isNaN(Number(bp)) || bp === 'bold' || bp === 'lighter' || bp === 'bolder' || bp === 'normal') {
-            parsedFontWeight = bp;
-          }
-        }
-        break;
-      }
-    }
-
-    const resolvedFontSize = userFontSize ?? parsedFontSize;
-    const resolvedFontFamily = userFontFamily || parsedFontFamily || this.defaultFont.split('px')[1] || 'sans-serif';
-    const resolvedFontWeight = userFontWeight ?? parsedFontWeight;
-    let resolvedFontStyle = userFontStyle ?? parsedFontStyle;
-    const resolvedLineHeight = element.lineHeight;
+    const fp = fontParser.parse(font || this.defaultFont);
+    const resolvedFontSize = userFontSize ?? fp.fontSize;
+    const resolvedFontFamily = userFontFamily || fp.fontFamily || 'sans-serif';
+    const resolvedFontWeight = userFontWeight ?? fp.fontWeight;
+    let resolvedFontStyle = userFontStyle ?? fp.fontStyle;
+    const resolvedLineHeight = fp.lineHeight;
 
     let finalFontSize = resolvedFontSize;
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
-    if (shouldSnap && finalFontSize) {
-      finalFontSize = this.pixelSnap(finalFontSize);
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
+    if ( finalFontSize) {
+      finalFontSize = snap(finalFontSize);
     }
 
     let finalLineHeight = resolvedLineHeight;
-    if (shouldSnap && finalLineHeight) {
-      finalLineHeight = this.pixelSnap(finalLineHeight);
+    if ( finalLineHeight) {
+      finalLineHeight = snap(finalLineHeight);
     }
 
     this.buildFont(finalFontSize, resolvedFontFamily, resolvedFontWeight);
@@ -401,20 +380,20 @@ export class Renderer2D implements Renderer {
     let x = left;
     let y = top;
 
-    if (verticalAlign === 'middle' && element.height) {
-      y = top + (element.height - totalTextHeight) / 2;
-    } else if (verticalAlign === 'bottom' && element.height) {
-      y = top + element.height - totalTextHeight;
+    if (verticalAlign === 'middle' && element._finalHeight!) {
+      y = top + (element._finalHeight! - totalTextHeight) / 2;
+    } else if (verticalAlign === 'bottom' && element._finalHeight!) {
+      y = top + element._finalHeight! - totalTextHeight;
     }
 
-    const effectiveWidth = element.width || this._width - left;
+    const effectiveWidth = element._finalWidth!;
     if (textAlign === 'center') {
       x = left + effectiveWidth / 2;
     } else if (textAlign === 'right') {
       x = left + effectiveWidth;
     }
 
-    let lineX = shouldSnap ? this.pixelSnap(x) : x;
+    let lineX = snap(x);
     let lineY = y;
 
     const decorationColor = textDecorationColor || fill || '#000000';
@@ -429,14 +408,11 @@ export class Renderer2D implements Renderer {
       const measurement = processedMeasurements[i]!;
       const line = measurement.text || '';
 
-      lineY = y + i * actualLineHeight;
-      if (shouldSnap) {
-        lineY = this.pixelSnap(lineY);
-      }
+      lineY = snap(y + i * actualLineHeight); 
 
       if (stroke) {
         this.ctx.strokeStyle = stroke;
-        this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
+        this.ctx.lineWidth = snap(strokeWidth);
         this.ctx.strokeText(line, lineX, lineY);
       }
 
@@ -475,33 +451,31 @@ export class Renderer2D implements Renderer {
     thickness: number,
     shouldSnap: boolean
   ): void {
-    this.ctx!.strokeStyle = color;
-    this.ctx!.lineWidth = shouldSnap ? this.pixelSnap(thickness) : thickness;
+    if (!this.ctx) return;
+    if (decoration !== 'underline' && decoration !== 'overline' && decoration !== 'line-through') return
+    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
+    this.ctx.strokeStyle = color;
+    this.ctx.lineWidth = snap(thickness);
 
-    const actualWidth = measurement.width;
-    let textHeight = measurement.metrics.actualBoundingBoxDescent + measurement.metrics.actualBoundingBoxAscent;
-
-    if (decoration === 'underline' || decoration === 'overline' || decoration === 'line-through') {
-      let decorationY: number;
-
-      if (decoration === 'underline') {
-        decorationY = y + textHeight * 1.1;
-      } else if (decoration === 'line-through') {
-        decorationY = y + textHeight * 0.5;
-      } else {
-        decorationY = y - textHeight * 0.1;
-      }
-
-      this.ctx!.beginPath();
-      if (shouldSnap) {
-        this.ctx!.moveTo(this.pixelSnap(x), this.pixelSnap(decorationY));
-        this.ctx!.lineTo(this.pixelSnap(x + actualWidth), this.pixelSnap(decorationY));
-      } else {
-        this.ctx!.moveTo(x, decorationY);
-        this.ctx!.lineTo(x + actualWidth, decorationY);
-      }
-      this.ctx!.stroke();
+    let decorationY: number;
+    let bottom = y;
+    if (this.ctx.textBaseline === 'top') {
+      bottom = y + measurement.height;
+    } else if (this.ctx.textBaseline === 'middle') {
+      bottom = y + measurement.height / 2;
     }
+    if (decoration === 'underline') {
+      decorationY = bottom + 1;
+    } else if (decoration === 'overline') {
+      decorationY = bottom - measurement.height - 1;
+    } else {
+      decorationY = bottom - measurement.height / 2;
+    }
+
+    this.ctx.beginPath();
+    this.ctx.moveTo(snap(x), snap(decorationY));
+    this.ctx.lineTo(snap(x + measurement.width), snap(decorationY));
+    this.ctx.stroke();
   }
 
   /**
@@ -561,7 +535,7 @@ export class Renderer2D implements Renderer {
     }
 
     if (element.miterLimit !== undefined) {
-      this.ctx.miterLimit = element.miterLimit;
+      this.ctx.miterLimit = shouldSnap ? this.pixelSnap(element.miterLimit) : element.miterLimit;
     }
   }
 
@@ -788,32 +762,22 @@ export class Renderer2D implements Renderer {
   private renderRichText(element: RichTextElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx || !element.segments || element.segments.length === 0) return;
 
-    let left = element._renderX ?? element.left ?? 0;
-    let top = element._renderY ?? element.top ?? 0;
-    const width = element.width ?? 200;
-    const lineHeight = element.lineHeight ?? 20;
+    const left = element._renderX ?? element.left ?? 0;
+    const top = element._renderY ?? element.top ?? 0;
     const textAlign = element.textAlign ?? 'left';
     const defaultFill = element.fill ?? '#000';
 
     const shouldSnap = !isAnimating && !hasAnimatingAncestor;
-    if (shouldSnap) {
-      left = this.pixelSnap(left);
-      top = this.pixelSnap(top);
-    }
-
     this.ctx.textBaseline = element.textBaseline ?? 'bottom';
     const defaultFontFamily = fontParser.parse(this.defaultFont).fontFamily;
     for (let i = 0; i < element._measuredSegments.length; i++) {
       const segment = element._measuredSegments[i]!;
-
       this.drawRichTextSegment(
         segment.text,
         left + (segment._left ?? 0),
         top + (segment._top ?? 0),
         segment,
         textAlign,
-        width,
-        left,
         defaultFill,
         defaultFontFamily,
         shouldSnap
@@ -830,29 +794,25 @@ export class Renderer2D implements Renderer {
     y: number,
     segment: RichTextSegment,
     _textAlign: 'left' | 'center' | 'right',
-    maxWidth: number,
-    _containerX: number,
     defaultFill: string,
     defaultFontFamily: string,
     shouldSnap: boolean
   ): void {
     if (!this.ctx || !text) return;
     this.ctx.save();
-    void maxWidth;
 
     const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
     const x2 = snap(x);
     const y2 = snap(y);
 
     const fontSize = segment.fontSize || 14;
-    const lineHeight = segment.lineHeight || fontSize * 1.5;
+    // const lineHeight = segment.lineHeight || fontSize * 1.5;
     const fontStyle = segment.fontStyle || 'normal';
-    void lineHeight;
 
     const buildFontString = (style: RichTextSegment): string => {
       const fontStyle = style.fontStyle || 'normal';
       const fontWeight = style.fontWeight || 'normal';
-      const fontSize = style.fontSize || 14;
+      const fontSize = snap(style.fontSize || 14);
       const fontFamily = style.fontFamily || defaultFontFamily;
       const result = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
       return result;
@@ -868,7 +828,7 @@ export class Renderer2D implements Renderer {
     } else if (this.ctx.textBaseline === 'middle') {
       bottom = y2 + fontHeight / 2;
     }
-    if (segment.backgroundColor) { 
+    if (segment.backgroundColor) {
       const bgHeight = snap(fontSize + 4);
       const bgY = snap(bottom - fontHeight - 2);
       this.ctx.fillStyle = segment.backgroundColor;
