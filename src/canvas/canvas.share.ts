@@ -1170,14 +1170,14 @@ export class RichTextElement extends Element {
           fontWeight: resolvedFontWeight,
           lineHeight: resolvedSegmentLineHeight,
           maxWidth: remainingWidth > 0 ? remainingWidth : maxWidth,
+          textBaseline: 'bottom',
         });
         if (measurement.lines.length === 0) {
           break;
         }
         const [firstLine, ...rest] = measurement.lines;
 
-        const w = firstLine!.metrics!.actualBoundingBoxRight - (firstLine!.metrics!.actualBoundingBoxLeft || 0);
-        const mxw = Math.max(w, firstLine!.metrics!.width);
+        const mxw = Math.max(0, firstLine!.metrics!.width);
         const newWidth = currentLine.width + mxw;
         if (newWidth > maxWidth && currentLine.width > 0) {
           currentLine = { width: 0, segments: [] };
@@ -1206,7 +1206,7 @@ export class RichTextElement extends Element {
     for (const line of measuredLines) {
       let lineHeight = 0
       for (const segment of line.segments) {
-        const segHeight = segment._metrics!.fontBoundingBoxDescent - segment._metrics!.fontBoundingBoxAscent;
+        const segHeight = segment._metrics!.fontBoundingBoxDescent + segment._metrics!.fontBoundingBoxAscent;
         lineHeight = Math.max(lineHeight, segHeight);
       }
       line.height = lineHeight;
@@ -1215,8 +1215,7 @@ export class RichTextElement extends Element {
       for (const segment of line.segments) {
         segment._left = x;
         segment._top = y;
-        const w = segment._metrics!.actualBoundingBoxRight - (segment._metrics!.actualBoundingBoxLeft || 0);
-        x += Math.max(w, segment._metrics!.width);
+        x += Math.max(0, segment._metrics!.width);
         finalSegments.push(segment);
       }
       y += this.lineGap;

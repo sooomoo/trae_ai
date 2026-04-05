@@ -25,6 +25,7 @@ interface TextMeasureCacheKey {
   lineHeight: number;
   maxWidth?: number;
   maxLines?: number;
+  textBaseline?: CanvasTextBaseline;
 }
 
 function cacheKeyToString(key: TextMeasureCacheKey): string {
@@ -70,6 +71,7 @@ export class TextMeasurer {
     lineHeight?: number;
     maxWidth?: number;
     maxLines?: number;
+    textBaseline?: CanvasTextBaseline;
   }): TextMeasureResult {
     const {
       text,
@@ -78,7 +80,8 @@ export class TextMeasurer {
       fontWeight = 'normal',
       lineHeight,
       maxWidth,
-      maxLines
+      maxLines,
+      textBaseline
     } = options;
 
     const resolvedLineHeight = lineHeight || fontSize * 1.2;
@@ -94,7 +97,8 @@ export class TextMeasurer {
       fontStyle: 'normal',
       lineHeight: resolvedLineHeight,
       maxWidth: maxWidth ? Math.round(maxWidth) : undefined,
-      maxLines
+      maxLines,
+      textBaseline
     };
 
     const cacheKeyStr = cacheKeyToString(cacheKey);
@@ -108,7 +112,8 @@ export class TextMeasurer {
       font: fontString,
       lineHeight: resolvedLineHeight,
       maxWidth,
-      maxLines
+      maxLines,
+      textBaseline
     });
     if (text === 'Color Animation Demo') {
       console.log('doMeasure', result)
@@ -129,15 +134,16 @@ export class TextMeasurer {
     lineHeight: number;
     maxWidth?: number;
     maxLines?: number;
+    textBaseline?: CanvasTextBaseline;
   }): TextMeasureResult {
-    const { text, font, lineHeight, maxWidth, maxLines } = options;
+    const { text, font, lineHeight, maxWidth, maxLines, textBaseline } = options;
 
     if (!this.ctx) {
       return { width: 0, height: 0, lines: [], lineHeight };
     }
 
     this.ctx.font = font;
-    this.ctx.textBaseline = 'top';
+    this.ctx.textBaseline = textBaseline || 'top';
 
     if (!maxWidth) {
       const metrics = this.ctx.measureText(text);
