@@ -24,6 +24,7 @@ export { FlexGroupElement } from './layout.flex';
 import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
 import { textMeasurer } from '../core/text-measurer';
+import type { EasingName } from './canvas.ease';
 
 export type Layer = 'background' | 'content' | 'popover';
 
@@ -326,13 +327,13 @@ export class Canvas implements CanvasRef {
     return this._popoverTree.getElement(elementId) || this._contentTree.getElement(elementId) || this._backtree.getElement(elementId);
   }
 
-  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
     const elem = this.getElement(elementId);
     if (!elem) return;
     elem.animate(property, from, to, duration, ease, reverse, forever);
   }
 
-  animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: string = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
     const elem = this.getElement(elementId);
     if (!elem) return;
     elem.animateTransform(property, from, to, duration, ease, reverse, forever);
