@@ -22,7 +22,7 @@ interface TextMeasureCacheKey {
   fontFamily: string;
   fontWeight: string;
   fontStyle: string;
-  lineHeight: number;
+  lineHeight?: number;
   maxWidth?: number;
   maxLines?: number;
   textBaseline?: CanvasTextBaseline;
@@ -84,7 +84,6 @@ export class TextMeasurer {
       textBaseline
     } = options;
 
-    const resolvedLineHeight = lineHeight || fontSize * 1.2;
 
     const fontString = this.buildFontString(fontSize, fontFamily, fontWeight);
 
@@ -95,7 +94,7 @@ export class TextMeasurer {
       fontFamily,
       fontWeight: String(fontWeight),
       fontStyle: 'normal',
-      lineHeight: resolvedLineHeight,
+      lineHeight: lineHeight,
       maxWidth: maxWidth ? Math.round(maxWidth) : undefined,
       maxLines,
       textBaseline
@@ -110,7 +109,7 @@ export class TextMeasurer {
     const result = this.doMeasure({
       text,
       font: fontString,
-      lineHeight: resolvedLineHeight,
+      lineHeight,
       maxWidth,
       maxLines,
       textBaseline
@@ -131,7 +130,7 @@ export class TextMeasurer {
   private doMeasure(options: {
     text: string;
     font: string;
-    lineHeight: number;
+    lineHeight?: number;
     maxWidth?: number;
     maxLines?: number;
     textBaseline?: CanvasTextBaseline;
@@ -139,7 +138,7 @@ export class TextMeasurer {
     const { text, font, lineHeight, maxWidth, maxLines, textBaseline } = options;
 
     if (!this.ctx) {
-      return { width: 0, height: 0, lines: [], lineHeight };
+      return { width: 0, height: 0, lines: [], lineHeight: 0 };
     }
 
     this.ctx.font = font;
@@ -147,13 +146,13 @@ export class TextMeasurer {
 
     if (!maxWidth) {
       const metrics = this.ctx.measureText(text);
-      const width = metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft;
-      const height = lineHeight;
+      const width = metrics.width;
+      const height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
       return {
         width,
         height,
         lines: [{ text, width, height, metrics, baseline: 0 }],
-        lineHeight
+        lineHeight: lineHeight || 0
       };
     }
 
@@ -163,13 +162,13 @@ export class TextMeasurer {
 
     while (remainingText.length > 0) {
       const fullMetrics = this.ctx.measureText(remainingText);
-      const fullWidth = fullMetrics.actualBoundingBoxRight - fullMetrics.actualBoundingBoxLeft;
+      const fullWidth = fullMetrics.width;
 
       if (fullWidth <= maxWidth) {
         lines.push({
           text: remainingText,
           width: fullWidth,
-          height: lineHeight,
+          height: fullMetrics.actualBoundingBoxAscent + fullMetrics.actualBoundingBoxDescent,
           metrics: fullMetrics,
           baseline: 0
         });
@@ -180,12 +179,12 @@ export class TextMeasurer {
       const splitIndex = this.binarySearchSplit(remainingText, maxWidth);
       const lineText = remainingText.slice(0, splitIndex);
       const lineMetrics = this.ctx.measureText(lineText);
-      const lineWidth = lineMetrics.actualBoundingBoxRight - lineMetrics.actualBoundingBoxLeft;
+      const lineWidth = lineMetrics.width;
 
       lines.push({
         text: lineText,
         width: lineWidth,
-        height: lineHeight,
+        height: lineMetrics.actualBoundingBoxAscent + lineMetrics.actualBoundingBoxDescent,
         metrics: lineMetrics,
         baseline: 0
       });
@@ -200,11 +199,11 @@ export class TextMeasurer {
             for (let j = lastLine.text.length - 1; j >= 0; j--) {
               const clipText = lastLine.text.slice(0, j);
               const clipMetrics = this.ctx.measureText(clipText);
-              const clipWidth = clipMetrics.actualBoundingBoxRight - clipMetrics.actualBoundingBoxLeft;
+              const clipWidth = clipMetrics.width;
               if (clipWidth <= availableWidth) {
                 lastLine.text = clipText + this.ellipsis;
                 const ellipsisMetrics = this.ctx.measureText(lastLine.text);
-                lastLine.width = ellipsisMetrics.actualBoundingBoxRight - ellipsisMetrics.actualBoundingBoxLeft;
+                lastLine.width = ellipsisMetrics.width;
                 break;
               }
             }
@@ -216,13 +215,13 @@ export class TextMeasurer {
       remainingText = remainingText.slice(splitIndex);
     }
 
-    const height = lines.length * lineHeight;
+    const height = lineHeight ?  lines.length * lineHeight : lines.reduce((acc, cur) => acc + cur.height, 0);
 
     return {
       width: totalWidth,
       height,
       lines,
-      lineHeight
+      lineHeight: lineHeight || 0
     };
   }
 

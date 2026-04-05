@@ -89,6 +89,8 @@ export interface RichTextSegment {
   _left?: number;
   _top?: number;
   _metrics?: TextMetrics;
+  _measuredHeight?: number;
+  _measuredWidth?: number;
 }
 
 export const measureProps = new Set<string>(['width', 'height', 'fontSize', 'children', 'layout', 'layoutOptions',
@@ -1086,6 +1088,7 @@ export class RichTextElement extends Element {
   _measuredSegments: RichTextSegment[] = [];
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
+  textBaseline?: CanvasTextBaseline;
   lineGap: number;
 
   constructor(options: {
@@ -1097,6 +1100,7 @@ export class RichTextElement extends Element {
     lineHeight?: number;
     lineGap?: number;
     textAlign?: 'left' | 'center' | 'right';
+    textBaseline?: CanvasTextBaseline;
     fill?: string;
     opacity?: number;
     translate?: { x: number; y: number };
@@ -1113,6 +1117,7 @@ export class RichTextElement extends Element {
     this.lineHeight = options.lineHeight;
     this.lineGap = options.lineGap || 0;
     this.textAlign = options.textAlign;
+    this.textBaseline = options.textBaseline;
     this.fill = options.fill;
     this.opacity = options.opacity;
     this.translate = options.translate;
@@ -1124,7 +1129,7 @@ export class RichTextElement extends Element {
 
   measure(availableWidth: number, availableHeight: number) {
     console.log('measure rich text element', this);
-    const { segments, width: specifiedWidth, lineHeight: elementLineHeight } = this;
+    const { segments, width: specifiedWidth, lineHeight: elementLineHeight, textBaseline } = this;
     if (!segments || segments.length === 0) {
       this._finalWidth = this.width ?? 0;
       this._finalHeight = this.height ?? 0;
@@ -1170,7 +1175,7 @@ export class RichTextElement extends Element {
           fontWeight: resolvedFontWeight,
           lineHeight: resolvedSegmentLineHeight,
           maxWidth: remainingWidth > 0 ? remainingWidth : maxWidth,
-          textBaseline: 'bottom',
+          textBaseline: textBaseline || 'bottom',
         });
         if (measurement.lines.length === 0) {
           break;
@@ -1203,24 +1208,37 @@ export class RichTextElement extends Element {
     const finalSegments: RichTextSegment[] = [];
     let y = 0;
     let measuredWidth = 0;
+    let prevlineHeight = 0
     for (const line of measuredLines) {
       let lineHeight = 0
       for (const segment of line.segments) {
-        const segHeight = segment._metrics!.fontBoundingBoxDescent + segment._metrics!.fontBoundingBoxAscent;
-        lineHeight = Math.max(lineHeight, segHeight);
+        segment._measuredWidth = segment._metrics!.width;
+        segment._measuredHeight = 0;
+        if (segment._metrics!.actualBoundingBoxDescent) segment._measuredHeight += segment._metrics!.actualBoundingBoxDescent
+        if (segment._metrics!.actualBoundingBoxAscent) segment._measuredHeight += segment._metrics!.actualBoundingBoxAscent
+        lineHeight = Math.max(lineHeight, segment._measuredHeight);
       }
       line.height = lineHeight;
-      let x = 0
-      y += lineHeight;
+      let x = 0, myY = 0
+      if (textBaseline === 'top') {
+        myY = y;
+      } else if (textBaseline === 'middle') {
+        myY = y + lineHeight / 2;
+      } else {
+        myY = y + lineHeight;
+      }
       for (const segment of line.segments) {
         segment._left = x;
-        segment._top = y;
+        segment._top = myY;
         x += Math.max(0, segment._metrics!.width);
         finalSegments.push(segment);
       }
+      y += lineHeight;
+      prevlineHeight = lineHeight;
       y += this.lineGap;
       measuredWidth = Math.max(measuredWidth, x);
     }
+    // y -= prevlineHeight;
     y -= this.lineGap;
 
     this._measuredSegments = finalSegments;

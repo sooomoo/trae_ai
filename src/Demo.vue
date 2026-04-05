@@ -90,15 +90,16 @@ function createBasicDemo() {
   console.log('Parsed segments:', segments);
 
   const richText = new RichTextElement({
-    left: 100,
+    left: 1100,
     top: 50,
     width: 292,
     segments: segments, 
     fill: '#000',
-    lineGap: 2,
+    lineGap: 4,
+    textBaseline: 'bottom',
   });
   canvas.addElement(richText); 
-  return
+  // return
  
   // Create a colored rectangle with rounded corners
   const animatedRect = new RectElement({

@@ -801,6 +801,7 @@ export class Renderer2D implements Renderer {
       top = this.pixelSnap(top);
     }
 
+    this.ctx.textBaseline = element.textBaseline ?? 'bottom';
     const defaultFontFamily = fontParser.parse(this.defaultFont).fontFamily;
     for (let i = 0; i < element._measuredSegments.length; i++) {
       const segment = element._measuredSegments[i]!;
@@ -858,10 +859,18 @@ export class Renderer2D implements Renderer {
     };
     this.ctx.font = buildFontString(segment);
 
-    if (segment.backgroundColor) {
-      const metrics = this.ctx.measureText(text);
+    const metrics = segment._metrics!;
+    let bottom = y2;
+    const fontHeight = segment._measuredHeight || (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent)
+
+    if (this.ctx.textBaseline === 'top') {
+      bottom = y2 + fontHeight;
+    } else if (this.ctx.textBaseline === 'middle') {
+      bottom = y2 + fontHeight / 2;
+    }
+    if (segment.backgroundColor) { 
       const bgHeight = snap(fontSize + 4);
-      const bgY = snap(y2 - metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent - 2);
+      const bgY = snap(bottom - fontHeight - 2);
       this.ctx.fillStyle = segment.backgroundColor;
       this.ctx.fillRect(snap(x - 1), bgY, snap(metrics.width + 2), bgHeight);
     }
@@ -873,28 +882,26 @@ export class Renderer2D implements Renderer {
       this.ctx.transform(1, 0, -0.25, 1, 0, 0);
     }
 
-    this.ctx.textBaseline = 'bottom';
     this.ctx.fillText(text, x2, y2);
 
-    if (segment.textDecoration && segment.textDecoration !== 'none') { 
-      const metrics = this.ctx.measureText(text);
+    if (segment.textDecoration && segment.textDecoration !== 'none') {
       this.ctx.strokeStyle = segment.textDecorationColor || segment.color || defaultFill;
       this.ctx.lineWidth = snap(1);
 
       let decorY: number;
       if (segment.textDecoration === 'underline') {
-        decorY = y2 + 1;
+        decorY = bottom + 1;
       } else if (segment.textDecoration === 'overline') {
-        decorY = y2 - fontSize + 2;
+        decorY = bottom - fontHeight - 1;
       } else {
-        decorY = y2 - fontSize / 2;
+        decorY = bottom - fontHeight / 2;
       }
       decorY = snap(decorY);
 
       this.ctx.beginPath();
       this.ctx.moveTo(snap(x2), decorY);
       this.ctx.lineTo(snap(x + metrics.width), decorY);
-      this.ctx.stroke(); 
+      this.ctx.stroke();
     }
     this.ctx.restore();
   }
