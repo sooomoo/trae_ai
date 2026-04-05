@@ -274,8 +274,6 @@ export class ElementTree {
       renderable.push(element);
     }
 
-    // console.log('renderable', renderable)
-
     for (let i = renderable.length - 1; i >= 0; i--) {
       const element = renderable[i]!;
       element.measure(element.width ?? this._canvasRef.width, element.height ?? this._canvasRef.height);
@@ -300,8 +298,20 @@ export class ElementTree {
 
       element._renderX = absoluteLeft;
       element._renderY = absoluteTop;
+      console.log(element, absoluteLeft, absoluteTop);
       this.calcAABB(element, absoluteLeft, absoluteTop);
-      element._isInViewport = !this.isNotInViewport(element);
+      if (parent && parent._isInViewport) {
+        // 有父元素，且父元素在视口内，则检查子元素是否在父元素AABB、及画布视口内
+        element._isInViewport = this.isInAABB(element, parent._aabb!) && this.isInViewport(element);
+      } else {
+        if (!parent) {
+          // 根元素，直接检查是否在视口内
+          element._isInViewport = this.isInViewport(element);
+        } else {
+          element._isInViewport = false
+        }
+      }
+      // element._isInViewport = this.isInViewport(element);
       if (element._isInViewport) {
         viewportElements.push(element);
       }
@@ -416,14 +426,23 @@ export class ElementTree {
     element._aabb = scaleAABBByViewport(element._aabb, this._canvasRef.viewport);
   }
 
-  private isNotInViewport(element: AnyElement): boolean {
+  private isInViewport(element: AnyElement): boolean {
     const aabb = element._aabb;
-    return aabb !== undefined && (
+    return !(aabb !== undefined && (
       aabb.x + aabb.width <= 0 ||
       aabb.x >= this._canvasRef.width ||
       aabb.y + aabb.height <= 0 ||
       aabb.y >= this._canvasRef.height
-    );
+    ));
+  }
+  private isInAABB(element: AnyElement, parentAABB: AABB): boolean {
+    const aabb = element._aabb;
+    return !(aabb !== undefined && (
+      aabb.x + aabb.width <= parentAABB.x ||
+      aabb.x >= parentAABB.right ||
+      aabb.y + aabb.height <= parentAABB.y ||
+      aabb.y >= parentAABB.bottom
+    ));
   }
 
   getElement(elementId: string): AnyElement | undefined {
@@ -1145,7 +1164,7 @@ export class RichTextElement extends Element {
     const resolvedLineHeight = elementLineHeight || 16.8;
     const maxWidth = specifiedWidth || availableWidth;
 
-    const measuredLines: MeasuredLine[] = []; 
+    const measuredLines: MeasuredLine[] = [];
 
     let currentLine: MeasuredLine = { width: 0, segments: [] };
     measuredLines.push(currentLine);

@@ -25,6 +25,7 @@ import { Renderer2D } from './canvas.render.2d';
 import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
 import { textMeasurer } from '../core/text-measurer';
 import type { EasingName } from './canvas.ease';
+import { ContinuniusAnimate } from '../core/continunius-animate';
 
 export type Layer = 'background' | 'content' | 'popover';
 
@@ -266,6 +267,23 @@ export class Canvas implements CanvasRef {
     this._popoverTree.resetTransform();
   }
 
+  // readonly continuniusAnimateTranslate = new ContinuniusAnimate((x, y) => {
+  //   this._contentTree.setTranslate(x, y);
+  // });
+  readonly continuniusAnimateScale = new ContinuniusAnimate(([ax, ay, scale]: number[]) => { 
+    //  const ax = this._viewport.prevAnchor.x ?? 0;
+    // const ay = this._viewport.prevAnchor.y ?? 0;
+    this._viewport.left = ax! + scale! * (0 - ax!);
+    this._viewport.top = ay! + scale! * (0 - ay!);
+    this._viewport.right = ax! + scale! * (this._width - ax!);
+    this._viewport.right = ax! + scale! * (this._width - ax!);
+    this._viewport.bottom = ay! + scale! * (this._height - ay!);
+    this._viewport.prevScale  = scale!
+    // console.log('this._viewport', this._viewport);
+    this._contentTree.setTranslate(this._viewport.left, this._viewport.top);
+    this._contentTree.setScale(this._viewport.prevScale, this._viewport.prevScale);
+  });
+
   zoom(scale: number, anchorX?: number, anchorY?: number): void {
     const ax = anchorX ?? 0;
     const ay = anchorY ?? 0;
@@ -278,6 +296,10 @@ export class Canvas implements CanvasRef {
     this._viewport.prevScale *= scale
     this._contentTree.setTranslate(this._viewport.left, this._viewport.top);
     this._contentTree.setScale(this._viewport.prevScale, this._viewport.prevScale);
+
+    // this.continuniusAnimateScale.setFrom(this._viewport.prevAnchor.x, this._viewport.prevAnchor.y, this._viewport.prevScale );
+    // const newScale = this._viewport.prevScale * scale;
+    // this.continuniusAnimateScale.animateTo(ax, ay, newScale);
   }
 
   zoomIn(anchorX?: number, anchorY?: number): void {

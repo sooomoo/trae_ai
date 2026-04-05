@@ -39,7 +39,7 @@ onMounted(() => {
       canvas?.zoomByMouseWheel(evt);
     }
   });
-  
+
   // // 网格背景
   // for (let x = 0; x < canvas.width; x += 20) {
   //   const line = new LineElement({
@@ -71,6 +71,43 @@ onUnmounted(() => {
 function createBasicDemo() {
   if (!canvas || demosCreated.value.has('basic')) return;
 
+  const groupChildVisibleCheck = new TextElement({
+    left: 1100,
+    top: 460,
+    text: 'Group Child Visible Check',
+    fill: '#000',
+  });
+
+  canvas.addElement(groupChildVisibleCheck);
+
+  const group = new GroupElement({ 
+    left: 1100,
+    top: 500,
+    width: 200,
+    height: 200,
+    fill: '#f0f0f0',
+  });
+  console.log(group);
+  canvas.addElement(group);
+  const child1 = new GroupElement({ 
+    id: 'child1',
+    left: 100,
+    top: 100,
+    width: 200,
+    height: 200,
+    fill: '#00f',
+  });
+  group.addChild(child1);
+  const child2 = new GroupElement({ 
+    id: 'child2',
+    left: 205,
+    top: 10,
+    width: 200,
+    height: 200,
+    fill: '#0f0',
+  });
+  group.addChild(child2);
+// return
   // RichText Demo
   const richTextTitle = new TextElement({
     left: 1100,
@@ -94,14 +131,14 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 1100,
     top: 50,
     width: 292,
-    segments: segments, 
+    segments: segments,
     fill: '#000',
     lineGap: 6,
     textBaseline: 'bottom',
   });
-  canvas.addElement(richText); 
+  canvas.addElement(richText);
   // return
- 
+
   // Create a colored rectangle with rounded corners
   const animatedRect = new RectElement({
     id: 'animatedRect',
@@ -340,7 +377,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     miterLimit: 10
   });
   canvas.addElement(line);
-  line.animate("lineDashOffset", 0, -10, 500, 'linear', false, true );
+  line.animate("lineDashOffset", 0, -10, 500, 'linear', false, true);
 
   // Create path element
   const path = new PathElement({
@@ -352,7 +389,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     lineDash: [4, 8]
   });
   canvas.addElement(path);
-  path.animate("lineDashOffset", 0, -12, 500, 'linear', false, true );
+  path.animate("lineDashOffset", 0, -12, 500, 'linear', false, true);
 
   // Create image element - 使用图片原始尺寸
   const image1 = new ImageElement({
@@ -814,7 +851,7 @@ function createFlexDemo() {
 
 function createRelativeDemo() {
   if (!canvas || demosCreated.value.has('relative')) return;
- 
+
   // Create relative layout container
   const relativeContainer = new GroupElement({
     left: 780,
@@ -973,7 +1010,7 @@ function createEventDemo() {
   });
   canvas.addElement(eventRect);
 
-  const eventText = new TextElement({ 
+  const eventText = new TextElement({
     text: 'Click Me!',
     fill: '#f00',
   });
@@ -996,7 +1033,7 @@ function createEventDemo() {
 
   canvas.addEventListener('mouseleave', (event) => {
     if (event.element.id === 'eventRect') {
-      eventRect.update({ fill: '#3498db' }); 
+      eventRect.update({ fill: '#3498db' });
     }
   });
 
@@ -1345,7 +1382,7 @@ h1 {
 
 .canvas-container {
   width: 100%;
-  height: 1000px; 
+  height: 1000px;
 }
 
 .fps-display {

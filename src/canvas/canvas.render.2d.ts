@@ -147,10 +147,6 @@ export class Renderer2D implements Renderer {
           this.applyClip(clipWithRef.clip, clipWithRef.element, hasAnimatingAncestor || clipElementHasAnimatingAncestor);
         }
 
-        if (element.clip) {
-          this.applyClip(element.clip, element, hasAnimatingAncestor);
-        }
-
         if (element.translate || element.scale || element.rotate || element.transformOrigin) {
           this.applyTransform(element);
         }
@@ -181,20 +177,20 @@ export class Renderer2D implements Renderer {
     }
 
     // // 绘制AABB
-    // this.ctx.save();
-    // this.ctx.resetTransform();
-    // this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // this.ctx.strokeStyle = 'red';
-    // this.ctx.lineWidth = 1;
-    // this.ctx.setLineDash([4, 4]);
-    // for (const renderable of elements) {
-    //   for (const element of renderable.elements) {
-    //     if (element._aabb) {
-    //       this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
-    //     }
-    //   }
-    // }
-    // this.ctx.restore();
+    this.ctx.save();
+    this.ctx.resetTransform();
+    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.strokeStyle = 'red';
+    this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([4, 4]);
+    for (const renderable of elements) {
+      for (const element of renderable.elements) {
+        if (element._aabb) {
+          this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
+        }
+      }
+    }
+    this.ctx.restore();
   }
 
   /**
@@ -203,8 +199,8 @@ export class Renderer2D implements Renderer {
   private applyTransform(element: Element): void {
     if (!this.ctx) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
+    const left = element._renderX ?? element.left ?? 0;
+    const top = element._renderY ?? element.top ?? 0;
 
     const originX = left + (element.transformOrigin?.x ?? 0);
     const originY = top + (element.transformOrigin?.y ?? 0);
@@ -233,8 +229,8 @@ export class Renderer2D implements Renderer {
   private applyClip(clip: Clip, element: Element, shouldSnap: boolean): void {
     if (!this.ctx) return;
 
-    const left = (element as any).__renderX ?? element.left ?? 0;
-    const top = (element as any).__renderY ?? element.top ?? 0;
+    const left = element._renderX ?? element.left ?? 0;
+    const top = element._renderY ?? element.top ?? 0;
 
     const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
 
@@ -242,6 +238,7 @@ export class Renderer2D implements Renderer {
 
     switch (clip.type) {
       case 'rect':
+        console.log(clip, element, left + clip.x, top + clip.y);
         this.ctx.rect(
           snap(left + clip.x),
           snap(top + clip.y),
