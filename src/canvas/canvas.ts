@@ -94,15 +94,18 @@ export class Canvas implements CanvasRef {
   }
 
   private listenFontChange() {
-    this.latestFont = getComputedStyle(this._canvas).font;
+    this.latestFont = getComputedStyle(this._canvas.parentElement || document.body).font;
     console.log('Initial font:', this.latestFont, fontParser.parse(this.latestFont));
     const detectFont = () => {
-      const font = getComputedStyle(this._canvas).font;
+      const font = getComputedStyle(this._canvas.parentElement || document.body).font;
       if (font !== this.latestFont) {
         this.latestFont = font;
         console.log('New font:', font, fontParser.parse(this.latestFont));
         textMeasurer.setDefaultFont(font);
         this.renderer?.changeDefaultFont(font);
+        this._backtree.needsUpdateLayout = true;
+        this._contentTree.needsUpdateLayout = true;
+        this._popoverTree.needsUpdateLayout = true;
       }
     }
 

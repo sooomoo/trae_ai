@@ -465,8 +465,7 @@ export class Renderer2D implements Renderer {
     let decorationY: number;
 
     const ascent = measurement.metrics.actualBoundingBoxAscent;
-    const descent = measurement.metrics.actualBoundingBoxDescent;
-    let tmpY = y + measurement.height / 2 + (ascent - descent) / 2;
+    const descent = measurement.metrics.actualBoundingBoxDescent; 
     if (decoration === 'underline') {
       decorationY = y + measurement.height -measurement.metrics.fontBoundingBoxDescent / 2;
     } else if (decoration === 'overline') {

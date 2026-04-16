@@ -48,7 +48,7 @@ const generateData = (count: number) => {
 }
 onMounted(async () => {
   // await new Promise(resolve => setTimeout(resolve, 5000));
-  tableData.value = generateData(10000);
+  tableData.value = generateData(100);
 })
 </script>
 

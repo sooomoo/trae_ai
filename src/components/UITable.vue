@@ -36,8 +36,8 @@ const scrollLeft = ref(0)
 
 const handleScroll = (e: Event) => {
     const target = e.target as HTMLElement
-    scrollTop.value = target.scrollTop
-    scrollLeft.value = target.scrollLeft
+    scrollTop.value = Math.round(target.scrollTop)
+    scrollLeft.value =  Math.round(target.scrollLeft)
     startIndex.value = Math.max(0, Math.floor(scrollTop.value / rowHeight) - buffer)
 
     if (!isRendering) {
@@ -207,8 +207,7 @@ watch(() => props.data, () => {
 watch(colorScheme, () => drawVisibleRows())
 
 const inputRef = ref<HTMLInputElement>()
-let scroller: ScrollDispatcher | null = null
-let group: GroupElement | null = null
+let scroller: ScrollDispatcher | null = null 
 let selectedCellId = ''
 let edittingCellId = ''
 const selectedCellFill = computed(() => {
@@ -226,11 +225,11 @@ const inactiveCellStroke = computed(() => {
 const animationDuration = 200
 const unselectSelectedCell = () => {
     if (selectedCellId !== '') {
-        const elem = canvasContainer.canvas.getElement(selectedCellId) as TextElement
+        const elem = canvasContainer!.canvas.getElement(selectedCellId) as TextElement
         if (elem) {
             elem.update({ color: colorScheme.value === 'light' ? '#101010' : '#f8f8f8' })
-            elem.animate('fill', elem.fill, inactiveCellFill.value, animationDuration)
-            elem.animate('stroke', elem.stroke, inactiveCellStroke.value, animationDuration)
+            elem.animate('fill', elem.fill!, inactiveCellFill.value, animationDuration)
+            elem.animate('stroke', elem.stroke!, inactiveCellStroke.value, animationDuration)
         }
     }
     selectedCellId = ''
@@ -298,8 +297,8 @@ onMounted(() => {
                 // inputRef.value.style.lineHeight = '18.9px'
                 inputRef.value.style.fontSize = `${elemt.fontSize}px`
                 //  inputRef.value.style.font = `14px / 18.9px "阿里巴巴普惠体 3.0", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif`
-                inputRef.value.style.textAlign = elemt.textAlign
-                inputRef.value.style.verticalAlign = elemt.verticalAlign
+                inputRef.value.style.textAlign = elemt.textAlign || 'center'
+                inputRef.value.style.verticalAlign = elemt.verticalAlign || 'middle'
                 // inputRef.value.style.color = 'red'
                 inputRef.value.value = elemt.text
                 inputRef.value.focus()
@@ -400,8 +399,9 @@ onUnmounted(() => {
     text-rendering: auto;
     font-variant-caps: normal;
     font-kerning: auto;
+    /* font-family: inherit;
     font-size: 14px;
-    font-family: inherit;
+    padding: 0; */
 }
 
 .ui-table .ui-table-header {
