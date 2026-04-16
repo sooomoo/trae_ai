@@ -1,10 +1,13 @@
-export interface RGB {
+// export interface RGB {
+//   r: number;
+//   g: number;
+//   b: number;
+// }
+
+export interface RGBA {
   r: number;
   g: number;
   b: number;
-}
-
-export interface RGBA extends RGB {
   a: number;
 }
 
@@ -15,14 +18,14 @@ export interface HSL {
 }
 
 export const isHSL = (color: any): color is HSL => 'h' in color && 's' in color && 'l' in color;
-export const IsRGB = (color: any): color is RGB => 'r' in color && 'g' in color && 'b' in color;
-export const IsRGBA = (color: any): color is RGBA => IsRGB(color) && 'a' in color;
+// export const IsRGB = (color: any): color is RGB => 'r' in color && 'g' in color && 'b' in color;
+export const IsRGBA = (color: any): color is RGBA => 'r' in color && 'g' in color && 'b' in color && 'a' in color;
 
-export function parseColor(color: string): RGB | RGBA | HSL | null {
-  if (!color) return null;
+export function parseColor(color: string): RGBA | HSL | null {
+  if (!color) return {r: 0, g: 0, b: 0, a: 0};
   if (color.startsWith('#')) {
     color = color.slice(1);
-    let r, g, b, a = 1;
+    let r, g, b, a = 255;
     switch (color.length) {
       case 8:
         r = parseInt(color.slice(0, 2), 16);
@@ -49,14 +52,14 @@ export function parseColor(color: string): RGB | RGBA | HSL | null {
       default:
         return null;
     }
-  } else if (color.startsWith('rgba')) {
+  } else if (color.startsWith('rgb')) {
     const rgbMatch = color.match(/^rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
     if (rgbMatch) {
       return {
         r: parseInt(rgbMatch[1]!, 10),
         g: parseInt(rgbMatch[2]!, 10),
         b: parseInt(rgbMatch[3]!, 10),
-        a: 1
+        a: 255
       };
     }
   } else if (color.startsWith('rgba')) {
@@ -66,7 +69,7 @@ export function parseColor(color: string): RGB | RGBA | HSL | null {
         r: parseInt(rgbaMatch[1]!, 10),
         g: parseInt(rgbaMatch[2]!, 10),
         b: parseInt(rgbaMatch[3]!, 10),
-        a: rgbaMatch[4] ? parseFloat(rgbaMatch[4]!) : 1
+        a: rgbaMatch[4] ? parseFloat(rgbaMatch[4]!) : 255
       };
     }
   } else if (color.startsWith('hsl')) {
@@ -83,19 +86,21 @@ export function parseColor(color: string): RGB | RGBA | HSL | null {
   return null;
 }
 
-export function rgbToString(color: RGB | RGBA | HSL): string {
-  if ('a' in color && color.a < 1) {
-    return `rgba(${Math.floor(color.r)}, ${Math.floor(color.g)}, ${Math.floor(color.b)}, ${color.a.toFixed(2)})`;
-  } else if (isHSL(color)) {
+export function toHex(n: number): string {
+  return Math.floor(n).toString(16).padStart(2, '0');
+}
+
+export function rgbToString(color: RGBA | HSL): string {
+  if (isHSL(color)) {
     return `hsl(${Math.floor(color.h)}, ${Math.floor(color.s)}, ${Math.floor(color.l)})`;
   }
-  const toHex = (n: number) => Math.floor(n).toString(16).padStart(2, '0');
-  return `#${toHex(color.r)}${toHex(color.g)}${toHex(color.b)}`;
+  return `#${toHex(color.r % 256)}${toHex(color.g % 256)}${toHex(color.b % 256)}${toHex(color.a % 256)}`;
 }
 
 export function lerpColor(from: string, to: string, progress: number): string {
   const fromColor = parseColor(from);
   const toColor = parseColor(to);
+  // console.log('lerpColor', from, fromColor, to, toColor, progress);
 
   if (!fromColor || !toColor) {
     return progress < 0.5 ? from : to;
@@ -105,12 +110,14 @@ export function lerpColor(from: string, to: string, progress: number): string {
     const s = fromColor.s + (toColor.s - fromColor.s) * progress;
     const l = fromColor.l + (toColor.l - fromColor.l) * progress;
     return rgbToString({ h, s, l });
-  } else if (IsRGB(fromColor) && IsRGB(toColor)) {
+  } else if (IsRGBA(fromColor) && IsRGBA(toColor)) {
     const r = fromColor.r + (toColor.r - fromColor.r) * progress;
     const g = fromColor.g + (toColor.g - fromColor.g) * progress;
     const b = fromColor.b + (toColor.b - fromColor.b) * progress;
     const a = ('a' in fromColor ? fromColor.a : 1) + (('a' in toColor ? toColor.a : 1) - ('a' in fromColor ? fromColor.a : 1)) * progress;
-    return rgbToString({ r, g, b, a });
+    const tmpColor = rgbToString({ r, g, b, a });
+    // console.log('lerpColor', r, g, b, a, tmpColor);
+    return tmpColor;
   }
   return '';
 }

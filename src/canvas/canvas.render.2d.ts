@@ -1,10 +1,11 @@
-import { type Renderable, type Renderer, type RendererInitOptions } from './canvas.render';
-import type { Element, RectElement, TextElement, LineElement, PathElement, ImageElement, Clip, RichTextElement, RichTextSegment, ShapeElement } from './canvas.share';
+import { round0, type Renderable, type Renderer, type RendererInitOptions } from './canvas.render';
+import type { Element, TextElement, ImageElement, Clip, RichTextElement, RichTextSegment, ShapeElement } from './canvas.share';
 import { ElementType } from './canvas.share';
 import { Cache } from '../core/cache';
 import { pathParser } from '../core/path-parser';
 import type { TextMeasurement } from '../core/text-measurer';
 import { fontParser } from '../core/font-parser';
+import { IsRGBA, parseColor } from '../core/color';
 
 type CanvasType = HTMLCanvasElement | OffscreenCanvas;
 type ContextType = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -44,6 +45,7 @@ export class Renderer2D implements Renderer {
     console.log('2D Renderer initialized with dpr:', options);
 
     this.ctx.textBaseline = 'top';
+    this.ctx.textRendering = 'auto';
     this.ctx.font = this.defaultFont;
 
     this.resize(options.width, options.height, options.dpr);
@@ -139,11 +141,11 @@ export class Renderer2D implements Renderer {
         }
 
         const isAnimating = element._isAnimating || false;
-        const hasAnimatingAncestor = element._hasAnimatingAncestor || false;
+        const hasAnimatingAncestor = element._isAncestorAnimating || false;
 
         const clipStack = element._clipStack || [];
         for (const clipWithRef of clipStack) {
-          const clipElementHasAnimatingAncestor = clipWithRef.element._hasAnimatingAncestor || false;
+          const clipElementHasAnimatingAncestor = clipWithRef.element._isAncestorAnimating || false;
           this.applyClip(clipWithRef.clip, clipWithRef.element, hasAnimatingAncestor || clipElementHasAnimatingAncestor);
         }
 
@@ -154,21 +156,20 @@ export class Renderer2D implements Renderer {
         switch (element.type) {
           case ElementType.GROUP:
           case ElementType.RECT:
-            this.renderRect(element as RectElement, isAnimating, hasAnimatingAncestor);
+          case ElementType.LINE:
+          case ElementType.PATH:
+            this.renderShape(element as ShapeElement, isAnimating, hasAnimatingAncestor);
             break;
           case ElementType.TEXT:
+            this.renderShape(element as ShapeElement, isAnimating, hasAnimatingAncestor);
             this.renderText(element as TextElement, isAnimating, hasAnimatingAncestor);
             break;
-          case ElementType.LINE:
-            this.renderLine(element as LineElement, isAnimating, hasAnimatingAncestor);
-            break;
-          case ElementType.PATH:
-            this.renderPath(element as PathElement, isAnimating, hasAnimatingAncestor);
-            break;
           case ElementType.IMAGE:
+            this.renderShape(element as ShapeElement, isAnimating, hasAnimatingAncestor);
             this.renderImage(element as ImageElement, isAnimating, hasAnimatingAncestor);
             break;
           case ElementType.RICH_TEXT:
+            this.renderShape(element as ShapeElement, isAnimating, hasAnimatingAncestor);
             this.renderRichText(element as any, isAnimating, hasAnimatingAncestor);
             break;
         }
@@ -177,20 +178,20 @@ export class Renderer2D implements Renderer {
     }
 
     // // 绘制AABB
-    this.ctx.save();
-    this.ctx.resetTransform();
-    this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.ctx.strokeStyle = 'red';
-    this.ctx.lineWidth = 1;
-    this.ctx.setLineDash([4, 4]);
-    for (const renderable of elements) {
-      for (const element of renderable.elements) {
-        if (element._aabb) {
-          this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
-        }
-      }
-    }
-    this.ctx.restore();
+    // this.ctx.save();
+    // this.ctx.resetTransform();
+    // this.ctx.transform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // this.ctx.strokeStyle = 'red';
+    // this.ctx.lineWidth = 1;
+    // this.ctx.setLineDash([4, 4]);
+    // for (const renderable of elements) {
+    //   for (const element of renderable.elements) {
+    //     if (element._aabb) {
+    //       this.ctx.strokeRect(element._aabb.x, element._aabb.y, element._aabb.width, element._aabb.height);
+    //     }
+    //   }
+    // }
+    // this.ctx.restore();
   }
 
   /**
@@ -232,13 +233,12 @@ export class Renderer2D implements Renderer {
     const left = element._renderX ?? element.left ?? 0;
     const top = element._renderY ?? element.top ?? 0;
 
-    const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
+    const snap = (v: number) => element.alwaysSnap || shouldSnap ? this.pixelSnap(v) : v;
 
     this.ctx.beginPath();
 
     switch (clip.type) {
       case 'rect':
-        console.log(clip, element, left + clip.x, top + clip.y);
         this.ctx.rect(
           snap(left + clip.x),
           snap(top + clip.y),
@@ -275,21 +275,19 @@ export class Renderer2D implements Renderer {
   /**
    * Render a rectangle (with caching for rounded rectangles)
    */
-  private renderRect(element: RectElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
+  private renderShape(element: ShapeElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
     if (!this.ctx) return;
 
-    let { fill, stroke, strokeWidth = 0 } = element;
-    if (!fill && !stroke) return;
-
-    const path = element._path2D;
-    if (!path) {
-      console.warn(`Rect element "${element.id}" has no Path2D.`);
-      return;
-    }
+    let { fill, stroke, strokeWidth = 0, _path2D: path } = element;
+    if (!path || (!fill && (!stroke || strokeWidth === 0))) return;
+    const fillColor = parseColor(fill || '');
+    const strokeColor = parseColor(stroke || '');
+    if (!fillColor || !strokeColor) return;
+    if (IsRGBA(fillColor) && fillColor.a === 0 && IsRGBA(strokeColor) && strokeColor.a === 0) return;
 
     let left = element._renderX ?? element.left ?? 0;
     let top = element._renderY ?? element.top ?? 0;
-    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    const shouldSnap = element.alwaysSnap || !isAnimating && !hasAnimatingAncestor;
     if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
@@ -301,6 +299,7 @@ export class Renderer2D implements Renderer {
     if (fill) {
       this.ctx.fillStyle = fill;
       this.ctx.fill(path, element.fillRule);
+      this.ctx.fillStyle = ''
     }
 
     if (stroke) {
@@ -308,7 +307,10 @@ export class Renderer2D implements Renderer {
       this.ctx.lineWidth = strokeWidth;
       this.applyShapeStrokeProps(element as ShapeElement, shouldSnap);
       this.ctx.stroke(path);
+      this.ctx.strokeStyle = ''
+      this.ctx.lineWidth = 0
     }
+    this.ctx.translate(-left, -top);
   }
 
   /**
@@ -335,11 +337,10 @@ export class Renderer2D implements Renderer {
       textDecoration,
       textDecorationColor,
       textDecorationWidth,
-      fill,
-      stroke,
-      strokeWidth = 0,
+      color,
+      outlineColor,
+      outlineWidth = 0,
       textAlign = 'left',
-      textBaseline = 'top',
       verticalAlign = 'top',
       maxLines: _maxLines
     } = element;
@@ -352,30 +353,27 @@ export class Renderer2D implements Renderer {
     const resolvedLineHeight = fp.lineHeight;
 
     let finalFontSize = resolvedFontSize;
-    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    const shouldSnap = element.alwaysSnap || !isAnimating && !hasAnimatingAncestor;
     const snap = (v: number) => shouldSnap ? this.pixelSnap(v) : v;
-    if ( finalFontSize) {
-      finalFontSize = snap(finalFontSize);
-    }
+    // if (finalFontSize) {
+    //   finalFontSize = snap(finalFontSize);
+    // }
 
     let finalLineHeight = resolvedLineHeight;
-    if ( finalLineHeight) {
-      finalLineHeight = snap(finalLineHeight);
-    }
+    // if (finalLineHeight) {
+    //   finalLineHeight = snap(finalLineHeight);
+    // }
 
     this.buildFont(finalFontSize, resolvedFontFamily, resolvedFontWeight);
-
-    this.ctx.textAlign = textAlign;
-    this.ctx.textBaseline = textBaseline;
 
     let actualLineHeight: number;
     const processedMeasurements = element._measurements.lines || [];
     actualLineHeight = element._measurements.lineHeight;
 
-    const totalTextHeight = processedMeasurements.length * actualLineHeight;
+    const totalTextHeight = processedMeasurements.reduce((acc, cur) => acc + cur.height, 0);
 
-    let x = left;
-    let y = top;
+    let x = round0(left);
+    let y = round0(top);
 
     if (verticalAlign === 'middle' && element._finalHeight!) {
       y = top + (element._finalHeight! - totalTextHeight) / 2;
@@ -383,44 +381,53 @@ export class Renderer2D implements Renderer {
       y = top + element._finalHeight! - totalTextHeight;
     }
 
-    const effectiveWidth = element._finalWidth!;
+    const effectiveWidth = round0(element._finalWidth!);
     if (textAlign === 'center') {
       x = left + effectiveWidth / 2;
     } else if (textAlign === 'right') {
       x = left + effectiveWidth;
     }
 
-    let lineX = snap(x);
-    let lineY = y;
+    let lineX = round0(x);
+    let lineY = round0(y);
 
-    const decorationColor = textDecorationColor || fill || '#000000';
-    const decorationWidth = textDecorationWidth ?? strokeWidth;
+    const decorationColor = textDecorationColor || color || '#000000';
+    const decorationWidth = textDecorationWidth || 1;
 
     if (resolvedFontStyle === 'italic') {
       this.ctx.translate(this.pixelSnap(0.25 * y + 2.5), 0);
       this.ctx.transform(1, 0, -0.25, 1, 0, 0);
     }
 
+    this.ctx.textAlign = textAlign;
+    this.ctx.textBaseline = element.textBaseline || 'alphabetic';
+    this.ctx.fontKerning = 'auto';
+    this.ctx.fontVariantCaps = 'normal';
+
     for (let i = 0; i < processedMeasurements.length; i++) {
       const measurement = processedMeasurements[i]!;
       const line = measurement.text || '';
+      // console.log('line', line, measurement); 
+      const ascent = measurement.metrics.fontBoundingBoxAscent;
+      const descent = measurement.metrics.fontBoundingBoxDescent;
+      let tmpY = lineY + measurement.height / 2 + (ascent - descent) / 2;
+      tmpY = round0(tmpY);
 
-      lineY = snap(y + i * actualLineHeight); 
-
-      if (stroke) {
-        this.ctx.strokeStyle = stroke;
-        this.ctx.lineWidth = snap(strokeWidth);
-        this.ctx.strokeText(line, lineX, lineY);
+      if (outlineColor) {
+        this.ctx.strokeStyle = outlineColor;
+        this.ctx.lineWidth = snap(outlineWidth);
+        this.ctx.strokeText(line, lineX, tmpY);
       }
 
-      if (fill) {
-        this.ctx.fillStyle = fill;
-        this.ctx.fillText(line, lineX, lineY);
+      if (color) {
+        this.ctx.fillStyle = color;
+        this.ctx.fillText(line, lineX, tmpY);
       }
 
       if (textDecoration && textDecoration !== 'none') {
         this.renderTextDecoration(lineX, lineY, measurement, textDecoration, decorationColor, decorationWidth, shouldSnap);
       }
+      lineY += measurement.height;
     }
   }
 
@@ -434,6 +441,7 @@ export class Renderer2D implements Renderer {
 
     const parts = [weight, size, family].filter(p => p);
     this.ctx!.font = parts.join(' ');
+    // console.log('buildFont',this.ctx?.font, parts);
   }
 
   /**
@@ -455,55 +463,23 @@ export class Renderer2D implements Renderer {
     this.ctx.lineWidth = snap(thickness);
 
     let decorationY: number;
-    let bottom = y;
-    if (this.ctx.textBaseline === 'top') {
-      bottom = y + measurement.height;
-    } else if (this.ctx.textBaseline === 'middle') {
-      bottom = y + measurement.height / 2;
-    }
+
+    const ascent = measurement.metrics.actualBoundingBoxAscent;
+    const descent = measurement.metrics.actualBoundingBoxDescent;
+    let tmpY = y + measurement.height / 2 + (ascent - descent) / 2;
     if (decoration === 'underline') {
-      decorationY = bottom + 1;
+      decorationY = y + measurement.height -measurement.metrics.fontBoundingBoxDescent / 2;
     } else if (decoration === 'overline') {
-      decorationY = bottom - measurement.height - 1;
+      decorationY = y + (ascent - descent) / 2;
     } else {
-      decorationY = bottom - measurement.height / 2;
+      // console.log('line-through', measurement)
+      decorationY = y + measurement.height / 2 + measurement.metrics.actualBoundingBoxDescent / 2;
     }
 
     this.ctx.beginPath();
     this.ctx.moveTo(snap(x), snap(decorationY));
     this.ctx.lineTo(snap(x + measurement.width), snap(decorationY));
     this.ctx.stroke();
-  }
-
-  /**
-   * Render a line
-   */
-  private renderLine(element: LineElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
-    if (!this.ctx || !element.points || element.points.length < 2) return;
-
-    const path = element._path2D;
-    if (!path) {
-      console.warn(`Line element "${element.id}" has no Path2D.`);
-      return;
-    }
-
-    let left = element._renderX ?? element.left ?? 0;
-    let top = element._renderY ?? element.top ?? 0;
-
-    const { stroke = '#000000', strokeWidth = 1 } = element;
-
-    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
-    if (shouldSnap) {
-      left = this.pixelSnap(left);
-      top = this.pixelSnap(top);
-    }
-
-    this.ctx.strokeStyle = stroke;
-    this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
-    this.applyShapeStrokeProps(element as ShapeElement, shouldSnap);
-
-    this.ctx.translate(left, top);
-    this.ctx.stroke(path);
   }
 
   /**
@@ -537,44 +513,6 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Render a path
-   */
-  private renderPath(element: PathElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
-    if (!this.ctx) return;
-
-    const path = element._path2D;
-    if (!path) {
-      console.warn(`Path element "${element.id}" has no Path2D.`);
-      return;
-    }
-
-    let left = element._renderX ?? element.left ?? 0;
-    let top = element._renderY ?? element.top ?? 0;
-
-    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
-    if (shouldSnap) {
-      left = this.pixelSnap(left);
-      top = this.pixelSnap(top);
-    }
-
-    const { fill, stroke, strokeWidth = 1 } = element;
-
-    this.ctx.translate(left, top);
-
-    if (fill && fill !== 'none') {
-      this.ctx.fillStyle = fill;
-      this.ctx.fill(path, element.fillRule);
-    }
-
-    if (stroke) {
-      this.ctx.strokeStyle = stroke;
-      this.ctx.lineWidth = shouldSnap ? this.pixelSnap(strokeWidth) : strokeWidth;
-      this.applyShapeStrokeProps(element as ShapeElement, shouldSnap);
-      this.ctx.stroke(path);
-    }
-  }
-
-  /**
    * Render an image
    */
   private renderImage(element: ImageElement, isAnimating: boolean, hasAnimatingAncestor: boolean): void {
@@ -585,7 +523,7 @@ export class Renderer2D implements Renderer {
     let width = element.width ?? element.image.width;
     let height = element.height ?? element.image.height;
 
-    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    const shouldSnap = element.alwaysSnap || !isAnimating && !hasAnimatingAncestor;
     if (shouldSnap) {
       left = this.pixelSnap(left);
       top = this.pixelSnap(top);
@@ -764,7 +702,7 @@ export class Renderer2D implements Renderer {
     const textAlign = element.textAlign ?? 'left';
     const defaultFill = element.fill ?? '#000';
 
-    const shouldSnap = !isAnimating && !hasAnimatingAncestor;
+    const shouldSnap = element.alwaysSnap || !isAnimating && !hasAnimatingAncestor;
     this.ctx.textBaseline = element.textBaseline ?? 'bottom';
     const defaultFontFamily = fontParser.parse(this.defaultFont).fontFamily;
     for (let i = 0; i < element._measuredSegments.length; i++) {

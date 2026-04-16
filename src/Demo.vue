@@ -75,7 +75,7 @@ function createBasicDemo() {
     left: 1100,
     top: 460,
     text: 'Group Child Visible Check',
-    fill: '#000',
+    color: '#000',
   });
 
   canvas.addElement(groupChildVisibleCheck);
@@ -113,7 +113,7 @@ function createBasicDemo() {
     left: 1100,
     top: 0,
     text: 'RichText Demo',
-    fill: '#000',
+    color: '#000',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(richTextTitle);
@@ -132,7 +132,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     top: 50,
     width: 292,
     segments: segments,
-    fill: '#000',
+    color: '#000',
     lineGap: 6,
     textBaseline: 'bottom',
   });
@@ -172,7 +172,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     top: 80,
     width: 200,
     text: '更关键的是揭示出多鳃鱼目从半埋藏向表层底栖生活方式演化的重要过渡',
-    fill: '#000',
+    color: '#000',
     maxLines: 2,
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
@@ -185,7 +185,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     top: 320,
     width: 290,
     text: '研究团队通过对多件保存完好的头甲化石进行详细的形态学研究和系统发育分析，确定了短耳鸮甲鱼的一系列形态特征，展现出其"镶嵌演化"模式：既保留了最原始多鳃鱼类的特征，又具备进步类群和多鳃鱼科的典型特征，同时还具有原始盔甲鱼类大庸鱼科特有的短耳状翼角',
-    fill: '#000',
+    color: '#000',
     maxLines: 3,
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
@@ -196,7 +196,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     top: 186,
     width: 188,
     text: 'TypeScript 在构建过程中发现并修复了以下问题',
-    fill: '#000',
+    color: '#000',
     stroke: '#f00',
     strokeWidth: 1,
     font: '24px "阿里巴巴普惠体 3.0", "Courier New", monospace'
@@ -208,7 +208,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 230,
     text: 'Font Styles Demo',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     fontSize: 18
   });
   canvas.addElement(fontStyleTitle);
@@ -217,7 +217,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 260,
     text: 'Bold Text - 粗体文字',
-    fill: '#000000',
+    color: '#000000',
     fontSize: 16,
     fontWeight: 'bold'
   });
@@ -227,7 +227,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 285,
     text: 'Italic Text - 斜体文字',
-    fill: '#000000',
+    color: '#000000',
     fontSize: 16,
     fontStyle: 'italic'
   });
@@ -237,7 +237,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 310,
     text: 'Bold Italic Text - 粗斜体',
-    fill: '#000000',
+    color: '#000000',
     fontSize: 16,
     fontWeight: 'bold',
     fontStyle: 'italic'
@@ -248,7 +248,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 335,
     text: 'Underline Text - 下划线',
-    fill: '#000000',
+    color: '#000000',
     fontSize: 16,
     textDecoration: 'underline',
     textDecorationColor: '#e74c3c',
@@ -260,7 +260,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 360,
     text: 'Line-through Text - 删除线',
-    fill: '#000000',
+    color: '#000000',
     fontSize: 16,
     textDecoration: 'line-through',
     textDecorationColor: '#e74c3c',
@@ -272,7 +272,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 826,
     top: 385,
     text: 'Overline Text - 上划线',
-    fill: '#000000',
+    color: '#000000',
     fontSize: 16,
     textDecoration: 'overline',
     textDecorationColor: '#e74c3c',
@@ -285,7 +285,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 100,
     top: 830,
     text: 'Vertical Align Demo',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     fontSize: 18,
     verticalAlign: 'top'
   });
@@ -304,7 +304,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 100,
     top: 850,
     text: 'Top',
-    fill: '#000',
+    color: '#000',
     fontSize: 14,
     lineHeight: 14,
     width: 120,
@@ -329,7 +329,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 250,
     top: 850,
     text: 'Middle',
-    fill: '#000',
+    color: '#000',
     fontSize: 14,
     lineHeight: 14,
     width: 120,
@@ -353,7 +353,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 450,
     top: 850,
     text: 'Bottom',
-    fill: '#000',
+    color: '#000',
     fontSize: 14,
     lineHeight: 14,
     width: 120,
@@ -424,7 +424,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 400,
     top: 400,
     text: '9-Slice Scaling Demo',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(nineSliceSectionTitle);
@@ -476,7 +476,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 50,
     top: 450,
     text: 'Color Animation Demo',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(colorAnimSectionTitle);
@@ -529,7 +529,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 50,
     top: 570,
     text: 'Fill Color Animation',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '14px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(colorAnimText);
@@ -544,7 +544,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 50,
     top: 620,
     text: 'Clip Demo',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clipSectionTitle);
@@ -581,7 +581,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 50,
     top: 770,
     text: 'Rect Clip',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clipRectText);
@@ -619,7 +619,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 180,
     top: 770,
     text: 'RoundedRect Clip',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clipRoundedRectText);
@@ -654,7 +654,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 310,
     top: 770,
     text: 'Path Clip',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clipPathText);
@@ -688,7 +688,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 440,
     top: 770,
     text: 'Circle Clip',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clipCircleText);
@@ -698,7 +698,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 560,
     top: 650,
     text: 'fillRule 对比 (蝴蝶结)',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(fillRuleTitle);
@@ -726,7 +726,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 560,
     top: 780,
     text: 'nonzero',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(nonzeroText);
@@ -754,7 +754,7 @@ PostgreSQL 是一个强大的开源对象关系型数据库系统。它使用并
     left: 680,
     top: 780,
     text: 'evenodd',
-    fill: '#7f8c8d',
+    color: '#7f8c8d',
     font: '12px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(evenoddText);
@@ -771,7 +771,7 @@ function createFlexDemo() {
     left: 100,
     top: 380,
     text: 'Flex Layout Demo',
-    fill: '#000',
+    color: '#000',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(flexSectionTitle);
@@ -796,7 +796,8 @@ function createFlexDemo() {
       top: 0,
       width: 60,
       height: 50,
-      fill: `hsl(${i * 90}, 70%, 50%)`,
+      // fill: `hsl(${i * 90}, 70%, 50%)`,
+    fill: '#1abc9c',
       borderRadius: 5
     });
     flexContainerRow.addChild(flexItem);
@@ -902,7 +903,7 @@ function createRelativeDemo() {
   //   left: 30,
   //   top: 80,
   //   text: 'Item 1',
-  //   fill: '#000',
+  //   color: '#000',
   //   font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   // });
   // relativeContainer.addChild(relativeText1);
@@ -912,7 +913,7 @@ function createRelativeDemo() {
   //   left: 130,
   //   top: 100,
   //   text: 'Item 2',
-  //   fill: '#000',
+  //   color: '#000',
   //   font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   // });
   // relativeContainer.addChild(relativeText2);
@@ -921,7 +922,7 @@ function createRelativeDemo() {
   //   left: 230,
   //   top: 120,
   //   text: 'Item 3',
-  //   fill: '#000',
+  //   color: '#000',
   //   font: '16px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   // });
   // relativeContainer.addChild(relativeText3);
@@ -937,7 +938,7 @@ function createAnimationDemo() {
     left: 100,
     top: 620,
     text: 'Layout Animation Demo',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     font: '18px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(layoutAnimSectionTitle);
@@ -972,7 +973,7 @@ function createAnimationDemo() {
       left: 0,
       top: 0,
       text: `${i + 1}`,
-      fill: '#ffffff',
+      color: '#ffffff',
       font: '20px  "阿里巴巴普惠体 3.0", "Courier New", monospace'
     });
     layoutAnimContainer.addChild(layoutAnimText);
@@ -989,7 +990,7 @@ function createEventDemo() {
   //   left: 600,
   //   top: 50,
   //   text: 'Event Demo - Click, Hover',
-  //   fill: '#2c3e50',
+  //   color: '#2c3e50',
   //   font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   // });
   // canvas.addElement(eventSectionTitle);
@@ -1012,7 +1013,7 @@ function createEventDemo() {
 
   const eventText = new TextElement({
     text: 'Click Me!',
-    fill: '#f00',
+    color: '#f00',
   });
   eventRect.addChild(eventText);
 
@@ -1047,7 +1048,7 @@ function createClearDemo() {
     left: 50,
     top: 750,
     text: 'Clear Demo - Click button to clear all elements',
-    fill: '#2c3e50',
+    color: '#2c3e50',
     font: '18px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   canvas.addElement(clearSectionTitle);
@@ -1067,7 +1068,7 @@ function createClearDemo() {
     left: 85,
     top: 798,
     text: 'Clear All',
-    fill: '#ffffff',
+    color: '#ffffff',
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   clearButton.addChild(clearButtonText);
@@ -1087,7 +1088,7 @@ function createClearDemo() {
     left: 255,
     top: 798,
     text: 'Add Elements',
-    fill: '#ffffff',
+    color: '#ffffff',
     font: '16px "阿里巴巴普惠体 3.0", "Courier New", monospace'
   });
   addButton.addChild(addButtonText);

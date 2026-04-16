@@ -48,11 +48,22 @@ export class FontParser {
     let parsedLineHeight = defaultResult.lineHeight;
 
     const slashIndex = font.indexOf('/');
-    let sizeAndFamily: string;
+    let sizeAndFamily: string = '';
     let sizeLineHeightParts: string[] = [];
 
     if (slashIndex !== -1) {
       sizeAndFamily = font.substring(0, slashIndex).trim();
+      const prefixParts = sizeAndFamily.split(/\s+/);
+      if (prefixParts.length === 2) {
+        parsedFontWeight = prefixParts[0]!;
+        parsedFontSize = parseFloat(prefixParts[1]!);
+      } else if (prefixParts.length === 3) {
+        parsedFontStyle = prefixParts[0]!;
+        parsedFontWeight = prefixParts[1]!;
+        parsedFontSize = parseFloat(prefixParts[2]!);
+      } else if(prefixParts.length === 1){
+        parsedFontSize = parseFloat(prefixParts[0]!);
+      }
       const afterSlash = font.substring(slashIndex + 1).trim();
       const remainingParts = afterSlash.split(/\s+/);
       let lineHeightPart = remainingParts[0] || '';
@@ -62,31 +73,39 @@ export class FontParser {
       } else {
         parsedFontFamily = afterSlash;
       }
-      sizeLineHeightParts = sizeAndFamily.split(/\s+/);
+      // sizeLineHeightParts = parsedFontFamily.split(/\s+/);
     } else {
-      sizeLineHeightParts = font.split(/\s+/);
-    }
-
-    for (let i = sizeLineHeightParts.length - 1; i >= 0; i--) {
-      const part = sizeLineHeightParts[i]!;
-      if (part.endsWith('px')) {
-        parsedFontSize = parseFloat(part);
-        parsedFontFamily = sizeLineHeightParts.slice(i + 1).join(' ');
-        if (!parsedFontFamily) {
-          parsedFontFamily = defaultResult.fontFamily;
-        }
-
-        for (let j = 0; j < i; j++) {
-          const bp = sizeLineHeightParts[j]!;
-          if (bp === 'italic' || bp === 'oblique') {
-            parsedFontStyle = 'italic';
-          } else if (!isNaN(Number(bp)) || bp === 'bold' || bp === 'lighter' || bp === 'bolder' || bp === 'normal') {
-            parsedFontWeight = bp;
-          }
-        }
-        break;
+      const remainingParts = font.split(/\s+/);
+      let fontSizePart = remainingParts[0] || '';
+      if (fontSizePart.endsWith('px')) {
+        parsedFontSize = parseFloat(fontSizePart);
+        parsedFontFamily = remainingParts.slice(1).join(' ');
+      } else {
+        parsedFontFamily = font;
       }
+      // sizeLineHeightParts = parsedFontFamily.split(/\s+/);
     }
+    console.log('sizeLineHeightParts:', sizeAndFamily, parsedFontFamily, parsedLineHeight, parsedFontSize, sizeLineHeightParts);
+
+    // for (let i = sizeLineHeightParts.length - 1; i >= 0; i--) {
+    //   const part = sizeLineHeightParts[i]!;
+    //   if (part.endsWith('px')) { 
+    //     parsedFontFamily = sizeLineHeightParts.slice(i + 1).join(' ');
+    //     if (!parsedFontFamily) {
+    //       parsedFontFamily = defaultResult.fontFamily;
+    //     }
+
+    //     for (let j = 0; j < i; j++) {
+    //       const bp = sizeLineHeightParts[j]!;
+    //       if (bp === 'italic' || bp === 'oblique') {
+    //         parsedFontStyle = 'italic';
+    //       } else if (!isNaN(Number(bp)) || bp === 'bold' || bp === 'lighter' || bp === 'bolder' || bp === 'normal') {
+    //         parsedFontWeight = bp;
+    //       }
+    //     }
+    //     break;
+    //   }
+    // }
 
     if (parsedLineHeight === defaultResult.lineHeight) {
       parsedLineHeight = parsedFontSize * 1.2;

@@ -1,6 +1,18 @@
 import type { Element } from './canvas.share';
 
 /**
+ * 保留0位小数
+ */
+export function round0(num: number): number {
+  return Math.round(num);
+}
+/**
+ * 保留1位小数
+ */
+export function round1(num: number): number {
+  return Math.round(num * 10) / 10;
+}
+/**
  * 保留2位小数
  */
 export function round2(num: number): number {
@@ -22,7 +34,7 @@ export function pixelSnap(size: number, dpr: number): number {
 }
 
 export function pixelSnapFloor(size: number, dpr: number): number {
-  return  Math.floor(size * dpr) / dpr;
+  return Math.floor(size * dpr) / dpr;
 }
 
 export function pixelSnapCeil(size: number, dpr: number): number {
@@ -32,6 +44,7 @@ export function pixelSnapCeil(size: number, dpr: number): number {
 
 export interface Renderable {
   elements: Element[];
+  hitestableElements: Element[];
   translate: { x: number; y: number }
   scale: { x: number; y: number }
 }
@@ -46,7 +59,7 @@ export interface Renderer {
    * @param canvas The canvas element to render to
    * @param options Initialization options
    */
-  
+
   init(canvas: HTMLCanvasElement | OffscreenCanvas, options: RendererInitOptions): Promise<void>;
 
   /**

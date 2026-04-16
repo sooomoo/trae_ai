@@ -172,7 +172,7 @@ export class FlexGroupElement extends GroupElement {
 
         this._finalWidth = availableWidth;
         this._finalHeight = availableHeight;
-        this._applyDefaultClip();
+        this._applyBoundaryClip();
         this._buildPath();
         this._buildDefaultRelativeAABB();
     }

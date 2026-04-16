@@ -26,6 +26,7 @@ import { pixelSnapFloor, round2, type Renderer } from './canvas.render';
 import { textMeasurer } from '../core/text-measurer';
 import type { EasingName } from './canvas.ease';
 import { ContinuniusAnimate } from '../core/continunius-animate';
+import { fontParser } from '../core/font-parser';
 
 export type Layer = 'background' | 'content' | 'popover';
 
@@ -41,6 +42,7 @@ export class Canvas implements CanvasRef {
   private _height: number = 0;
   private boundClickHandler: (event: MouseEvent) => void = () => { };
   private boundMouseMoveHandler: (event: MouseEvent) => void = () => { };
+  private boundDblClickHandler: (event: MouseEvent) => void = () => { };
   private detectFontTimer: number | null = null;
   private latestFont: string = "";
   private _dpr: number = window.devicePixelRatio;
@@ -66,6 +68,9 @@ export class Canvas implements CanvasRef {
   get height(): number {
     return this._height;
   }
+  get defaultFont(): string {
+    return this.latestFont;
+  }
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this._canvas = canvas;
@@ -90,10 +95,12 @@ export class Canvas implements CanvasRef {
 
   private listenFontChange() {
     this.latestFont = getComputedStyle(this._canvas).font;
+    console.log('Initial font:', this.latestFont, fontParser.parse(this.latestFont));
     const detectFont = () => {
       const font = getComputedStyle(this._canvas).font;
       if (font !== this.latestFont) {
         this.latestFont = font;
+        console.log('New font:', font, fontParser.parse(this.latestFont));
         textMeasurer.setDefaultFont(font);
         this.renderer?.changeDefaultFont(font);
       }
@@ -118,8 +125,12 @@ export class Canvas implements CanvasRef {
   private setupEventListeners(): void {
     this.boundClickHandler = this.handleClick.bind(this);
     this.boundMouseMoveHandler = this.handleMouseMove.bind(this);
+    this.boundDblClickHandler = this.handleDblClick.bind(this);
     this._canvas.addEventListener('click', this.boundClickHandler);
     this._canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
+    this._canvas.addEventListener('mouseleave', this.boundMouseMoveHandler);
+    this._canvas.addEventListener('mouseenter', this.boundMouseMoveHandler);
+    this._canvas.addEventListener('dblclick', this.boundDblClickHandler);
   }
 
   zoomByMouseWheel(event: WheelEvent): void {
@@ -144,9 +155,9 @@ export class Canvas implements CanvasRef {
   private findElementAtPoint(x: number, y: number): AnyElement | null {
     const arr = [this._popoverTree.reanderable, this._contentTree.reanderable, this._backtree.reanderable];
     for (const tree of arr) {
-      for (let i = tree.elements.length - 1; i >= 0; i--) {
-        const element = tree.elements[i]!;
-        if (this.isPointInElement(x, y, element as AnyElement)) {
+      for (let i = tree.hitestableElements.length - 1; i >= 0; i--) {
+        const element = tree.hitestableElements[i]!;
+        if (element.hittest !== 'none' && this.isPointInElement(x, y, element as AnyElement)) {
           return element as AnyElement;
         }
       }
@@ -169,6 +180,15 @@ export class Canvas implements CanvasRef {
 
     if (element) {
       this.triggerEvent('click', { element, x: pos.x, y: pos.y });
+    }
+  }
+
+  private handleDblClick(event: MouseEvent): void {
+    const pos = this.getMousePosition(event);
+    const element = this.findElementAtPoint(pos.x, pos.y);
+
+    if (element) {
+      this.triggerEvent('dblclick', { element, x: pos.x, y: pos.y });
     }
   }
 
@@ -270,7 +290,7 @@ export class Canvas implements CanvasRef {
   // readonly continuniusAnimateTranslate = new ContinuniusAnimate((x, y) => {
   //   this._contentTree.setTranslate(x, y);
   // });
-  readonly continuniusAnimateScale = new ContinuniusAnimate(([ax, ay, scale]: number[]) => { 
+  readonly continuniusAnimateScale = new ContinuniusAnimate(([ax, ay, scale]: number[]) => {
     //  const ax = this._viewport.prevAnchor.x ?? 0;
     // const ay = this._viewport.prevAnchor.y ?? 0;
     this._viewport.left = ax! + scale! * (0 - ax!);
@@ -278,7 +298,7 @@ export class Canvas implements CanvasRef {
     this._viewport.right = ax! + scale! * (this._width - ax!);
     this._viewport.right = ax! + scale! * (this._width - ax!);
     this._viewport.bottom = ay! + scale! * (this._height - ay!);
-    this._viewport.prevScale  = scale!
+    this._viewport.prevScale = scale!
     // console.log('this._viewport', this._viewport);
     this._contentTree.setTranslate(this._viewport.left, this._viewport.top);
     this._contentTree.setScale(this._viewport.prevScale, this._viewport.prevScale);

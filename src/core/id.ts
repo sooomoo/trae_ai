@@ -63,5 +63,19 @@ export function newUUIDv7(withDash: boolean = false): string {
  * @returns 短 ID
  */
 export function newShortId(): string {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return newSecureId();
+}
+
+
+/**
+ * 生成一个安全的 ID, 长度为 num
+ * @param num 长度
+ * @returns 安全 ID
+ */
+export function newSecureId(num: number = 8) {
+    const randomBytes = new Uint8Array(num);
+    crypto.getRandomValues(randomBytes);
+    return Array.from(randomBytes)
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
 }

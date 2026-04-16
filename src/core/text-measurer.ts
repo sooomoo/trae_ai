@@ -85,8 +85,8 @@ export class TextMeasurer {
     } = options;
 
 
-    const fontString = this.buildFontString(fontSize, fontFamily, fontWeight);
-
+    const fontString = this.buildFontString(fontSize, lineHeight || fontSize, fontFamily, fontWeight);
+    // console.log('fontString', fontString)
     const cacheKey: TextMeasureCacheKey = {
       text,
       font: fontString,
@@ -109,50 +109,49 @@ export class TextMeasurer {
     const result = this.doMeasure({
       text,
       font: fontString,
+      fontSize,
       lineHeight,
       maxWidth,
       maxLines,
       textBaseline
     });
-    if (text === 'Color Animation Demo') {
-      console.log('doMeasure', result)
-    }
 
     this.cache.set(cacheKeyStr, result);
     return result;
   }
 
-  private buildFontString(fontSize: number, fontFamily: string, fontWeight: string | number): string {
+  private buildFontString(fontSize: number, lineHeight: number, fontFamily: string, fontWeight: string | number): string {
     const weight = fontWeight && fontWeight !== 'normal' ? `${fontWeight} ` : '';
-    return `${weight}${fontSize}px ${fontFamily}`;
+    return `${weight}${fontSize}px / ${lineHeight}px ${fontFamily}`;
   }
 
   private doMeasure(options: {
     text: string;
     font: string;
+    fontSize: number;
     lineHeight?: number;
     maxWidth?: number;
     maxLines?: number;
     textBaseline?: CanvasTextBaseline;
   }): TextMeasureResult {
-    const { text, font, lineHeight, maxWidth, maxLines, textBaseline } = options;
+    const { text, font, fontSize, lineHeight, maxWidth, maxLines, textBaseline } = options;
 
     if (!this.ctx) {
       return { width: 0, height: 0, lines: [], lineHeight: 0 };
     }
 
     this.ctx.font = font;
-    this.ctx.textBaseline = textBaseline || 'top';
+    this.ctx.textBaseline = textBaseline || 'alphabetic';
 
     if (!maxWidth) {
       const metrics = this.ctx.measureText(text);
       const width = metrics.width;
-      const height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+      const height = metrics.fontBoundingBoxDescent + metrics.fontBoundingBoxAscent;
       return {
         width,
         height,
-        lines: [{ text, width, height, metrics, baseline: 0 }],
-        lineHeight: lineHeight || 0
+        lines: [{ text, width, height: lineHeight || height, metrics, baseline: 0 }],
+        lineHeight: lineHeight || height
       };
     }
 
@@ -163,12 +162,14 @@ export class TextMeasurer {
     while (remainingText.length > 0) {
       const fullMetrics = this.ctx.measureText(remainingText);
       const fullWidth = fullMetrics.width;
+      const fullHeight = fullMetrics.fontBoundingBoxDescent + fullMetrics.fontBoundingBoxAscent;
+      console.log('fullWidth', fullWidth, remainingText, fullMetrics)
 
       if (fullWidth <= maxWidth) {
         lines.push({
           text: remainingText,
           width: fullWidth,
-          height: fullMetrics.actualBoundingBoxAscent + fullMetrics.actualBoundingBoxDescent,
+          height: lineHeight || fullHeight,
           metrics: fullMetrics,
           baseline: 0
         });
@@ -179,12 +180,12 @@ export class TextMeasurer {
       const splitIndex = this.binarySearchSplit(remainingText, maxWidth);
       const lineText = remainingText.slice(0, splitIndex);
       const lineMetrics = this.ctx.measureText(lineText);
+      const lineMetricsHeight = lineMetrics.fontBoundingBoxDescent + lineMetrics.fontBoundingBoxAscent;
       const lineWidth = lineMetrics.width;
-
       lines.push({
         text: lineText,
         width: lineWidth,
-        height: lineMetrics.actualBoundingBoxAscent + lineMetrics.actualBoundingBoxDescent,
+        height: lineHeight || lineMetricsHeight,// lineMetrics.actualBoundingBoxAscent + lineMetrics.actualBoundingBoxDescent,
         metrics: lineMetrics,
         baseline: 0
       });
@@ -215,7 +216,7 @@ export class TextMeasurer {
       remainingText = remainingText.slice(splitIndex);
     }
 
-    const height = lineHeight ?  lines.length * lineHeight : lines.reduce((acc, cur) => acc + cur.height, 0);
+    const height = lines.reduce((acc, cur) => acc + cur.height, 0);
 
     return {
       width: totalWidth,
@@ -263,7 +264,7 @@ export class TextMeasurer {
   }): { fitting: TextMeasureResult; remaining: TextMeasureResult } {
     const { text, fontSize, fontFamily, fontWeight, lineHeight, availableWidth, maxWidth } = options;
 
-    const fontString = this.buildFontString(fontSize, fontFamily, fontWeight);
+    const fontString = this.buildFontString(fontSize, lineHeight || fontSize, fontFamily, fontWeight);
 
     if (availableWidth <= 0 || !text) {
       return {

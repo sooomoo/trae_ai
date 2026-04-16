@@ -5,7 +5,7 @@ import { pathParser } from '../core/path-parser';
 import { Cache } from '../core/cache';
 import { textMeasurer, type TextMeasureResult } from '../core/text-measurer';
 import { getEasing, type EasingName } from './canvas.ease';
-import type { Renderable } from './canvas.render';
+import { pixelSnap, round0, type Renderable } from './canvas.render';
 
 export enum ElementType {
   RECT = 'rect',
@@ -36,7 +36,7 @@ export interface Viewport {
   prevAnchor: { x: number; y: number };
 }
 
-export type ClipType = 'rect' | 'roundedRect' | 'path';
+export type ClipType = 'rect' | 'roundedRect' | 'path' | 'boundary';
 
 export interface ClipRect {
   type: 'rect';
@@ -44,7 +44,6 @@ export interface ClipRect {
   y: number;
   width: number;
   height: number;
-  elementId?: string;
   fillRule?: CanvasFillRule;
 }
 
@@ -55,18 +54,23 @@ export interface ClipRoundedRect {
   width: number;
   height: number;
   borderRadius: number | number[];
-  elementId?: string;
   fillRule?: CanvasFillRule;
 }
 
 export interface ClipPath {
   type: 'path';
   data: string;
-  elementId?: string;
   fillRule?: CanvasFillRule;
 }
 
+export interface ClipBoundary {
+  type: 'boundary';
+}
+
 export type Clip = ClipRect | ClipRoundedRect | ClipPath;
+export const newRectClip = (x: number, y: number, width: number, height: number): ClipRect => ({ type: 'rect', x, y, width, height });
+export const newRoundedRectClip = (x: number, y: number, width: number, height: number, borderRadius: number | number[]): ClipRoundedRect => ({ type: 'roundedRect', x, y, width, height, borderRadius });
+export const newPathClip = (data: string, elementId?: string): ClipPath => ({ type: 'path', data });
 
 export interface ClipWithRef {
   clip: Clip;
@@ -99,11 +103,11 @@ export const measureProps = new Set<string>(['width', 'height', 'fontSize', 'chi
 ]);
 
 export const layoutProps = new Set<string>(['translate', 'scale', 'rotate', 'transformOrigin', 'borderRadius',
-  'left', 'top', 'points', 'commands', 'objectFit', 'slice']);
+  'left', 'top', 'points', 'commands', 'objectFit', 'slice', 'visible']);
 
-export const paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'clip', 'textAlign', 'verticalAlign',
+export const paintProps = new Set<string>(['opacity', 'fill', 'stroke', 'strokeWidth', 'outlineColor', 'outlineWidth', 'clip', 'textAlign', 'verticalAlign',
   'textDecorationWidth', 'fontStyle', 'textDecoration', 'textDecorationColor', 'textDecorationWidth',
-  'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor'
+  'lineCap', 'lineJoin', 'closed', 'color', 'backgroundColor', 'clip', 'alwaysSnap'
 ]);
 
 export interface CanvasRef {
@@ -111,6 +115,7 @@ export interface CanvasRef {
   get width(): number;
   get height(): number;
   get viewport(): Viewport;
+  get defaultFont(): string;
 }
 
 interface Animation {
@@ -139,10 +144,13 @@ export class ElementTree {
   needsUpdateLayout: boolean = true;
   needsUpdatePaint: boolean = true;
   private readonly _canvasRef: CanvasRef;
-  readonly reanderable: Renderable = { elements: [], translate: { x: 0, y: 0 }, scale: { x: 1, y: 1 } }
+  readonly reanderable: Renderable = { elements: [], hitestableElements: [], translate: { x: 0, y: 0 }, scale: { x: 1, y: 1 } }
 
   get dpr(): number {
     return this._canvasRef.dpr;
+  }
+  get defaultFont(): string {
+    return this._canvasRef.defaultFont;
   }
 
   constructor(canvasRef: CanvasRef) {
@@ -182,7 +190,13 @@ export class ElementTree {
     const animationsToRemove: string[] = [];
 
     let checkProp = ''
-    for (const [animId, anim] of this.animations) {
+    const tmpKeys = [...this.animations.keys()];
+    for (const animId of tmpKeys) {
+      const anim = this.animations.get(animId);
+      if (!anim) {
+        animationsToRemove.push(animId);
+        continue
+      }
       const element = this.elements.get(anim.elementId);
       if (!element) {
         animationsToRemove.push(animId);
@@ -285,6 +299,7 @@ export class ElementTree {
   private updateLayout(): void {
     const cache = this.renderableElementsCache;
     const viewportElements: Element[] = [];
+    const hitestableElements: Element[] = [];
 
     for (let i = 0; i < cache.length; i++) {
       const element = cache[i]!;
@@ -298,24 +313,25 @@ export class ElementTree {
 
       element._renderX = absoluteLeft;
       element._renderY = absoluteTop;
-      console.log(element, absoluteLeft, absoluteTop);
       this.calcAABB(element, absoluteLeft, absoluteTop);
-      if (parent && parent._isInViewport) {
-        // 有父元素，且父元素在视口内，则检查子元素是否在父元素AABB、及画布视口内
-        element._isInViewport = this.isInAABB(element, parent._aabb!) && this.isInViewport(element);
-      } else {
-        if (!parent) {
-          // 根元素，直接检查是否在视口内
-          element._isInViewport = this.isInViewport(element);
-        } else {
-          element._isInViewport = false
+
+      // 在视口内，且可见
+      element._isAncestorVisible = element.visible && (parent?._isAncestorVisible ?? true); // 必须所有都可见
+      // console.log(element, element._isAncestorVisible);
+      if (element._isAncestorVisible) {
+        // 如果可见，则需要检查是否在视口内（父元素视口，及画布视口）
+        element._isAncestorVisible = parent ? this.isInAABB(element, parent._aabb!) && this.isInViewport(element) : this.isInViewport(element);
+        if (element._isAncestorVisible) {
+          viewportElements.push(element);
         }
       }
-      // element._isInViewport = this.isInViewport(element);
-      if (element._isInViewport) {
-        viewportElements.push(element);
+
+      // 在视口内，且可见，且可点击
+      element._isAncestorHitTestable = element.hittest !== 'none' && (parent?._isAncestorHitTestable ?? true); // 必须所有都可点击
+      if (element._isAncestorVisible && element._isAncestorHitTestable) {
+        hitestableElements.push(element);
       }
-      element._hasAnimatingAncestor = element._isAnimating || parent?._hasAnimatingAncestor || parent?._isAnimating || false;
+      element._isAncestorAnimating = element._isAnimating || parent?._isAncestorAnimating || parent?._isAnimating || false;
 
       const parentClipStack = parent?._clipStack ?? [];
       const currentClipStack = element.clip
@@ -324,6 +340,7 @@ export class ElementTree {
       element._clipStack = currentClipStack;
     }
     this.reanderable.elements = viewportElements;
+    this.reanderable.hitestableElements = hitestableElements;
   }
 
   calcAABB(element: AnyElement, renderX: number, renderY: number) {
@@ -424,6 +441,14 @@ export class ElementTree {
     element._aabb.height = maxY - minY
     // 对 AABB 进行视口变换，转换到屏幕坐标系用于鼠标命中检测
     element._aabb = scaleAABBByViewport(element._aabb, this._canvasRef.viewport);
+    element._aabb = {
+      x: round0(element._aabb.x),
+      y: round0(element._aabb.y),
+      right: round0(element._aabb.right),
+      bottom: round0(element._aabb.bottom),
+      width: round0(element._aabb.width),
+      height: round0(element._aabb.height),
+    }
   }
 
   private isInViewport(element: AnyElement): boolean {
@@ -565,7 +590,7 @@ export class ElementTree {
     }
   }
 
-  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
+  animate(elementId: string, property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): string {
     const valueType: 'number' | 'color' = isColorValue(from) && isColorValue(to) ? 'color' : 'number';
     const animation: Animation = {
       elementId,
@@ -575,7 +600,7 @@ export class ElementTree {
       duration,
       startTime: performance.now(),
       ease: ease as EasingName,
-      id: `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `anim_${newShortId()}`,
       valueType,
       reverse,
       forever,
@@ -583,6 +608,11 @@ export class ElementTree {
     };
 
     this.animations.set(animation.id, animation);
+    return animation.id
+  }
+
+  cancelAnimation(...animIds: string[]): void {
+    animIds.forEach(id => this.animations.delete(id));
   }
 
   animateTransform(elementId: string, property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
@@ -600,7 +630,9 @@ export class ElementTree {
   }
 }
 
-export class Element {
+export type HitTestType = 'all' | 'fill' | 'stroke' | 'none';
+
+export abstract class Element {
   readonly id: string;
   readonly type: ElementType;
   left: number = 0;
@@ -617,18 +649,28 @@ export class Element {
   rotate?: number;
   transformOrigin?: { x: number; y: number };
   clip?: Clip;
+  hittest?: HitTestType = 'all';
+  visible?: boolean = true;
+  alwaysSnap?: boolean = true;
   _aabb?: AABB;
   _relativeAABB?: AABB;
-  _isInViewport?: boolean = false;
+  // _isInViewport?: boolean = false;
+  _isAncestorVisible?: boolean = true;
+  _isAncestorHitTestable?: boolean = true;
   _renderX?: number;
   _renderY?: number;
   _isAnimating?: boolean = false;
-  _hasAnimatingAncestor?: boolean = false;
+  _isAncestorAnimating?: boolean = false;
   _clipStack?: ClipWithRef[];
   _parent?: Element;
   _finalWidth?: number;
   _finalHeight?: number;
   _tree?: ElementTree;
+  [key: string]: any;
+
+  get bounds(): AABB {
+    return this._aabb ? { ...this._aabb } : { x: 0, y: 0, width: 0, height: 0, right: 0, bottom: 0 };
+  }
 
   constructor(type: ElementType, id?: string) {
     this.id = id || `${type}_${newShortId()}`;
@@ -659,8 +701,12 @@ export class Element {
     this._tree?.updateElement(this.id, properties);
   }
 
-  animate(property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
-    this._tree?.animate(this.id, property, from, to, duration, ease, reverse, forever);
+  animate(property: string, from: number | string, to: number | string, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): string {
+    return this._tree?.animate(this.id, property, from, to, duration, ease, reverse, forever) || '';
+  }
+
+  cancelAnimation(...animIds: string[]): void {
+    this._tree?.cancelAnimation(this.id, ...animIds);
   }
 
   animateTransform(property: 'translate' | 'scale' | 'rotate', from: { x: number; y: number } | number, to: { x: number; y: number } | number, duration: number, ease: EasingName = 'linear', reverse: boolean = false, forever: boolean = false): void {
@@ -705,6 +751,9 @@ export class RectElement extends ShapeElement {
     lineJoin?: 'miter' | 'round' | 'bevel';
     lineDashOffset?: number;
     miterLimit?: number;
+    hittest?: HitTestType;
+    visible?: boolean;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.RECT, options.id);
     this.left = options.left ?? 0;
@@ -727,6 +776,9 @@ export class RectElement extends ShapeElement {
     this.lineJoin = options.lineJoin;
     this.lineDashOffset = options.lineDashOffset;
     this.miterLimit = options.miterLimit;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.alwaysSnap = options.alwaysSnap ?? true;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -740,11 +792,14 @@ export class RectElement extends ShapeElement {
       right: this._finalWidth,
       bottom: this._finalHeight,
     };
+    const snap = (x: number) => pixelSnap(x, this._tree?.dpr ?? 1);
+    const width = snap(this._finalWidth);
+    const height = snap(this._finalHeight);
     this._path2D = new Path2D();
     if (this.borderRadius) {
-      this._path2D.roundRect(0, 0, this._finalWidth, this._finalHeight, this.borderRadius);
+      this._path2D.roundRect(0, 0, width, height, this.borderRadius);
     } else {
-      this._path2D.rect(0, 0, this._finalWidth, this._finalHeight);
+      this._path2D.rect(0, 0, width, height);
     }
   }
 }
@@ -772,6 +827,9 @@ export class LineElement extends ShapeElement {
     clip?: Clip;
     lineDashOffset?: number;
     miterLimit?: number;
+    hittest?: HitTestType;
+    visible?: boolean;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.LINE, options.id);
     this.left = options.left ?? 0;
@@ -791,6 +849,9 @@ export class LineElement extends ShapeElement {
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
     this.closePath = options.closePath;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.alwaysSnap = options.alwaysSnap ?? true;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -826,11 +887,12 @@ export class LineElement extends ShapeElement {
       right: maxX,
       bottom: maxY,
     };
+    const snap = (x: number) => pixelSnap(x, this._tree?.dpr ?? 1);
     const [start, ...rest] = this.points;
     this._path2D = new Path2D();
-    this._path2D.moveTo(start![0], start![1]);
+    this._path2D.moveTo(snap(start![0]), snap(start![1]));
     for (const [x, y] of rest) {
-      this._path2D.lineTo(x, y);
+      this._path2D.lineTo(snap(x), snap(y));
     }
     if (this.closePath) {
       this._path2D.closePath();
@@ -861,6 +923,9 @@ export class PathElement extends ShapeElement {
     lineJoin?: 'miter' | 'round' | 'bevel';
     lineDashOffset?: number;
     miterLimit?: number;
+    hittest?: HitTestType;
+    visible?: boolean;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.PATH, options.id);
     this.left = options.left ?? 0;
@@ -881,6 +946,9 @@ export class PathElement extends ShapeElement {
     this.lineJoin = options.lineJoin;
     this.lineDashOffset = options.lineDashOffset;
     this.miterLimit = options.miterLimit;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.alwaysSnap = options.alwaysSnap ?? true;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -935,6 +1003,9 @@ export class ImageElement extends Element {
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    hittest?: HitTestType;
+    visible?: boolean;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.IMAGE, options.id);
     this.left = options.left ?? 0;
@@ -950,6 +1021,9 @@ export class ImageElement extends Element {
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.alwaysSnap = options.alwaysSnap ?? true;
   }
 
   measure(availableWidth: number, availableHeight: number) {
@@ -971,8 +1045,11 @@ export class ImageElement extends Element {
   }
 }
 
-export class TextElement extends Element {
+export class TextElement extends ShapeElement {
   text: string;
+  color?: string;
+  outlineColor?: string;
+  outlineWidth?: number;
   font?: string;
   fontSize?: number;
   fontFamily?: string;
@@ -982,10 +1059,11 @@ export class TextElement extends Element {
   textDecorationColor?: string;
   textDecorationWidth?: number;
   textAlign?: 'left' | 'center' | 'right' = 'left';
-  textBaseline?: 'top' | 'middle' | 'bottom' | 'alphabetic' | 'ideographic' | 'hanging' = 'top';
+  textBaseline?: CanvasTextBaseline = 'alphabetic';
   verticalAlign?: 'top' | 'middle' | 'bottom' = 'top';
   lineHeight?: number;
   maxLines?: number;
+  borderRadius?: number | number[];
   _measurements?: TextMeasureResult;
 
   constructor(options: {
@@ -1003,6 +1081,7 @@ export class TextElement extends Element {
     textDecoration?: 'none' | 'underline' | 'overline' | 'line-through';
     textDecorationColor?: string;
     textDecorationWidth?: number;
+    color?: string;
     fill?: string;
     stroke?: string;
     strokeWidth?: number;
@@ -1014,6 +1093,12 @@ export class TextElement extends Element {
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     clip?: Clip;
+    hittest?: HitTestType;
+    visible?: boolean;
+    borderRadius?: number | number[];
+    outlineColor?: string;
+    outlineWidth?: number;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.TEXT, options.id);
     this.left = options.left ?? 0;
@@ -1023,10 +1108,11 @@ export class TextElement extends Element {
     this.fontSize = options.fontSize;
     this.fontFamily = options.fontFamily;
     this.fontWeight = options.fontWeight;
-    this.fontStyle = options.fontStyle ?? 'normal';
+    this.fontStyle = options.fontStyle;
     this.textDecoration = options.textDecoration;
     this.textDecorationColor = options.textDecorationColor;
     this.textDecorationWidth = options.textDecorationWidth;
+    this.color = options.color;
     this.fill = options.fill;
     this.stroke = options.stroke;
     this.strokeWidth = options.strokeWidth;
@@ -1040,12 +1126,22 @@ export class TextElement extends Element {
     this.translate = options.translate;
     this.scale = options.scale;
     this.clip = options.clip;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.borderRadius = options.borderRadius;
+    this.outlineColor = options.outlineColor;
+    this.outlineWidth = options.outlineWidth;
+    this.alwaysSnap = options.alwaysSnap ?? true;
   }
 
   measure(availableWidth: number, availableHeight: number) {
+    this._measureText(availableWidth, availableHeight);
+    this._buildPath();
+  }
+  _measureText(availableWidth: number, availableHeight: number) {
     const {
       text = '',
-      font,
+      font = this._tree?.defaultFont ?? '',
       fontSize,
       fontFamily,
       fontWeight,
@@ -1057,6 +1153,8 @@ export class TextElement extends Element {
     const specifiedHeight = this.height ?? availableHeight
 
     const parsedFont = fontParser.parse(font);
+    // console.log('parsedFont', parsedFont)
+
     const resolvedFontSize = fontSize ?? parsedFont.fontSize;
     const resolvedFontFamily = fontFamily ?? parsedFont.fontFamily;
     const resolvedFontWeight = fontWeight ?? parsedFont.fontWeight;
@@ -1069,7 +1167,8 @@ export class TextElement extends Element {
       fontWeight: resolvedFontWeight,
       lineHeight: resolvedLineHeight,
       maxWidth: specifiedWidth || Infinity,
-      maxLines
+      maxLines,
+      textBaseline: this.textBaseline,
     });
 
     let renderWidth: number;
@@ -1089,8 +1188,8 @@ export class TextElement extends Element {
       renderHeight = this._measurements.height;
     }
 
-    this._finalWidth = renderWidth;
-    this._finalHeight = renderHeight;
+    this._finalWidth = round0(renderWidth);
+    this._finalHeight = round0(renderHeight);
     this._relativeAABB = {
       x: 0,
       y: 0,
@@ -1100,15 +1199,30 @@ export class TextElement extends Element {
       bottom: renderHeight,
     };
   }
+  _buildPath() {
+    if (!this._finalWidth || !this._finalHeight) {
+      return;
+    }
+    const snapedWidth = pixelSnap(this._finalWidth, this._tree?.dpr ?? 1);
+    const snapedHeight = pixelSnap(this._finalHeight, this._tree?.dpr ?? 1);
+    this._path2D = new Path2D();
+    if (this.borderRadius) {
+      this._path2D.roundRect(0, 0, snapedWidth, snapedHeight, this.borderRadius);
+    } else {
+      this._path2D.rect(0, 0, snapedWidth, snapedHeight);
+    }
+  }
 }
 
-export class RichTextElement extends Element {
+export class RichTextElement extends ShapeElement {
+  color?: string;
   segments: RichTextSegment[];
   _measuredSegments: RichTextSegment[] = [];
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
   textBaseline?: CanvasTextBaseline;
   lineGap: number;
+  borderRadius?: number | number[] | number[];
 
   constructor(options: {
     id?: string;
@@ -1120,13 +1234,20 @@ export class RichTextElement extends Element {
     lineGap?: number;
     textAlign?: 'left' | 'center' | 'right';
     textBaseline?: CanvasTextBaseline;
-    fill?: string;
+    color?: string;
     opacity?: number;
     translate?: { x: number; y: number };
     scale?: { x: number; y: number };
     rotate?: number;
     transformOrigin?: { x: number; y: number };
     clip?: Clip;
+    hittest?: HitTestType;
+    visible?: boolean;
+    borderRadius?: number | number[];
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.RICH_TEXT, options.id);
     this.left = options.left;
@@ -1137,16 +1258,27 @@ export class RichTextElement extends Element {
     this.lineGap = options.lineGap || 0;
     this.textAlign = options.textAlign;
     this.textBaseline = options.textBaseline;
+    this.color = options.color;
     this.fill = options.fill;
+    this.stroke = options.stroke;
+    this.strokeWidth = options.strokeWidth;
     this.opacity = options.opacity;
     this.translate = options.translate;
     this.scale = options.scale;
     this.rotate = options.rotate;
     this.transformOrigin = options.transformOrigin;
     this.clip = options.clip;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.borderRadius = options.borderRadius;
+    this.alwaysSnap = options.alwaysSnap ?? true;
   }
 
   measure(availableWidth: number, availableHeight: number) {
+    this._measureText(availableWidth, availableHeight);
+    this._buildPath();
+  }
+  _measureText(availableWidth: number, availableHeight: number) {
     console.log('measure rich text element', this);
     const { segments, width: specifiedWidth, lineHeight: elementLineHeight, textBaseline } = this;
     if (!segments || segments.length === 0) {
@@ -1277,6 +1409,19 @@ export class RichTextElement extends Element {
     };
     console.log('this.segments', measuredLines, this._measuredSegments);
   }
+  _buildPath() {
+    if (!this._finalWidth || !this._finalHeight) {
+      return;
+    }
+    const snapedWidth = pixelSnap(this._finalWidth, this._tree?.dpr ?? 1);
+    const snapedHeight = pixelSnap(this._finalHeight, this._tree?.dpr ?? 1);
+    this._path2D = new Path2D();
+    if (this.borderRadius) {
+      this._path2D.roundRect(0, 0, snapedWidth, snapedHeight, this.borderRadius);
+    } else {
+      this._path2D.rect(0, 0, snapedWidth, snapedHeight);
+    }
+  }
 }
 
 export class GroupElement extends ShapeElement {
@@ -1306,6 +1451,9 @@ export class GroupElement extends ShapeElement {
     lineJoin?: 'miter' | 'round' | 'bevel';
     lineDashOffset?: number;
     miterLimit?: number;
+    hittest?: HitTestType;
+    visible?: boolean;
+    alwaysSnap?: boolean;
   }) {
     super(ElementType.GROUP, options.id);
     this.left = options.left ?? 0;
@@ -1328,6 +1476,9 @@ export class GroupElement extends ShapeElement {
     this.lineJoin = options.lineJoin;
     this.lineDashOffset = options.lineDashOffset;
     this.miterLimit = options.miterLimit;
+    this.hittest = options.hittest ?? 'all';
+    this.visible = options.visible ?? true;
+    this.alwaysSnap = options.alwaysSnap ?? true;
     if (options.children) {
       this.children = options.children;
     }
@@ -1335,28 +1486,30 @@ export class GroupElement extends ShapeElement {
 
   measure(availableWidth: number, availableHeight: number) {
     super.measure(availableWidth, availableHeight);
-    this._applyDefaultClip();
+    this._applyBoundaryClip();
     this._buildPath();
   }
 
-  _applyDefaultClip() {
+  _applyBoundaryClip() {
     if (!this.clip) {
       if (this.borderRadius) {
-        this.clip = { elementId: this.id, type: 'roundedRect', x: 0, y: 0, width: this._finalWidth, height: this._finalHeight, borderRadius: this.borderRadius } as ClipRoundedRect;
+        this.clip = newRoundedRectClip(0, 0, this._finalWidth!, this._finalHeight!, this.borderRadius);
       } else {
-        this.clip = { elementId: this.id, type: 'rect', x: 0, y: 0, width: this._finalWidth, height: this._finalHeight } as ClipRect;
+        this.clip = newRectClip(0, 0, this._finalWidth!, this._finalHeight!);
       }
     }
   }
   _buildPath() {
-    this._path2D = new Path2D();
     if (!this._finalWidth || !this._finalHeight) {
       return;
     }
+    this._path2D = new Path2D();
+    const snapedWidth = pixelSnap(this._finalWidth, this._tree?.dpr ?? 1);
+    const snapedHeight = pixelSnap(this._finalHeight, this._tree?.dpr ?? 1);
     if (this.borderRadius) {
-      this._path2D.roundRect(0, 0, this._finalWidth, this._finalHeight, this.borderRadius);
+      this._path2D.roundRect(0, 0, snapedWidth, snapedHeight, this.borderRadius);
     } else {
-      this._path2D.rect(0, 0, this._finalWidth, this._finalHeight);
+      this._path2D.rect(0, 0, snapedWidth, snapedHeight);
     }
   }
 
@@ -1382,6 +1535,9 @@ export class GroupElement extends ShapeElement {
         this.children.splice(index, 1);
       }
     }
+  }
+  clearChildren() {
+    this.children.forEach(child => this.removeChild(child));
   }
 
   _setTreeRef(tree: ElementTree): void {
