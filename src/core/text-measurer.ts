@@ -177,8 +177,9 @@ export class TextMeasurer {
         break;
       }
 
-      const splitIndex = this.binarySearchSplit(remainingText, maxWidth);
-      const lineText = remainingText.slice(0, splitIndex);
+      const tmpRemain = [...remainingText]
+      const splitIndex = this.binarySearchSplit(tmpRemain, maxWidth);
+      const lineText = tmpRemain.slice(0, splitIndex).join('');
       const lineMetrics = this.ctx.measureText(lineText);
       const lineMetricsHeight = lineMetrics.fontBoundingBoxDescent + lineMetrics.fontBoundingBoxAscent;
       const lineWidth = lineMetrics.width;
@@ -213,7 +214,7 @@ export class TextMeasurer {
         break;
       }
 
-      remainingText = remainingText.slice(splitIndex);
+      remainingText = tmpRemain.slice(splitIndex).join('');
     }
 
     const height = lines.reduce((acc, cur) => acc + cur.height, 0);
@@ -226,7 +227,7 @@ export class TextMeasurer {
     };
   }
 
-  private binarySearchSplit(text: string, maxWidth: number): number {
+  private binarySearchSplit(text: string[], maxWidth: number): number {
     if (!this.ctx) return text.length;
 
     let low = 0;
@@ -236,8 +237,8 @@ export class TextMeasurer {
     while (low < high) {
       mid = Math.floor((low + high + 1) / 2);
       const testText = text.slice(0, mid);
-      const testMetrics = this.ctx.measureText(testText);
-      const testWidth = testMetrics.actualBoundingBoxRight - testMetrics.actualBoundingBoxLeft;
+      const testMetrics = this.ctx.measureText(testText.join(''));
+      const testWidth = testMetrics.width;
 
       if (testWidth <= maxWidth) {
         low = mid;
@@ -293,7 +294,7 @@ export class TextMeasurer {
       };
     }
 
-    let splitIndex = this.binarySearchSplit(text, availableWidth);
+    let splitIndex = this.binarySearchSplit([...text], availableWidth);
     let fittingText = text.slice(0, splitIndex);
     let fittingMetrics = this.ctx.measureText(fittingText);
     let fittingWidth = fittingMetrics.actualBoundingBoxRight - fittingMetrics.actualBoundingBoxLeft;
